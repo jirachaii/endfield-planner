@@ -26,6 +26,7 @@ import type {
   TeamResult,
   WeaponPoolMode,
 } from './types';
+import { getOperatorIconUrl } from './ui/assets';
 import { BaselineCompareView } from './ui/BaselineCompareView';
 import { KitInspectorModal } from './ui/components/KitInspectorModal';
 import { OperatorPlate } from './ui/components/OperatorPlate';
@@ -1197,6 +1198,7 @@ export default function App() {
                             {ordered4.map((m) => {
                               const isSquadPilot = m.operator.id === team.controlledId;
                               const el = ELEMENT_STYLES[m.operator.element];
+                              const thumb = getOperatorIconUrl(m.operator.id);
                               return (
                                 <div
                                   key={m.operator.id}
@@ -1206,20 +1208,35 @@ export default function App() {
                                       : 'border-ef-border bg-ef-well'
                                   }`}
                                 >
-                                  <div className="flex items-center justify-between gap-0.5">
-                                    <ElementIcon
-                                      element={m.operator.element}
-                                      size={10}
-                                      className={el.text}
-                                    />
-                                    {isSquadPilot && (
+                                  <div className="flex items-center justify-between gap-1">
+                                    {thumb ? (
+                                      <img
+                                        src={thumb}
+                                        alt=""
+                                        decoding="async"
+                                        className="h-5 w-5 shrink-0 border border-ef-border-hi bg-ef-void object-cover object-top"
+                                      />
+                                    ) : (
+                                      <ElementIcon
+                                        element={m.operator.element}
+                                        size={10}
+                                        className={el.text}
+                                      />
+                                    )}
+                                    {isSquadPilot ? (
                                       <span className="font-mono text-[8px] font-bold uppercase text-ef-yellow">
                                         PILOT
                                       </span>
+                                    ) : (
+                                      <ElementIcon
+                                        element={m.operator.element}
+                                        size={10}
+                                        className={el.text}
+                                      />
                                     )}
                                   </div>
                                   <div
-                                    className={`mt-0.5 truncate font-display text-[10.5px] font-bold leading-tight tracking-tight ${
+                                    className={`mt-1 truncate font-display text-[10.5px] font-bold leading-tight tracking-tight ${
                                       isSquadPilot ? 'text-ef-yellow' : 'text-ef-ink'
                                     }`}
                                     title={m.operator.name}
@@ -1281,7 +1298,8 @@ export default function App() {
         <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-2 font-mono text-[10px] text-ef-dim">
           <span>
             UNOFFICIAL FAN TOOL · Not affiliated with Hypergryph, Mountain Contour, or Gryphline.
-            All roster &amp; settings data stays locally in your browser.
+            Game data and visual assets belong to their respective owners. All roster &amp; settings
+            data stays locally in your browser.
           </span>
           <div className="flex flex-wrap items-center gap-3">
             <span>

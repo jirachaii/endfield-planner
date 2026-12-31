@@ -27,6 +27,7 @@ import {
   RARITY_BAR_COLORS,
   RARITY_COLORS,
 } from './constants';
+import { EssenceIcon, GearIcon, WeaponIcon } from './components/ItemIcon';
 import { OperatorPlate } from './components/OperatorPlate';
 import { SectionHeader } from './components/SectionHeader';
 import {
@@ -344,25 +345,35 @@ function MemberDossier({
               </div>
             </div>
 
-            <div className="mt-1.5 flex flex-wrap items-center gap-2">
-              <span className="font-display text-base font-bold text-ef-ink">
-                {member.weapon.name}
-              </span>
-              <span
-                className={`px-1.5 py-0.2 font-mono text-[10px] font-bold ${
-                  member.weaponPotential > 0
-                    ? 'border border-ef-cyan/50 bg-ef-cyan/15 text-ef-cyan'
-                    : 'border border-ef-border bg-ef-panel text-ef-muted'
-                }`}
-              >
-                P{member.weaponPotential}
-              </span>
+            <div className="mt-2 flex items-center gap-3">
+              <WeaponIcon weapon={member.weapon} size="lg" />
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-display text-base font-bold leading-tight text-ef-ink">
+                    {member.weapon.name}
+                  </span>
+                  <span
+                    className={`px-1.5 py-0.2 font-mono text-[10px] font-bold ${
+                      member.weaponPotential > 0
+                        ? 'border border-ef-cyan/50 bg-ef-cyan/15 text-ef-cyan'
+                        : 'border border-ef-border bg-ef-panel text-ef-muted'
+                    }`}
+                  >
+                    P{member.weaponPotential}
+                  </span>
+                </div>
+                <div className="mt-1 font-mono text-[10px] uppercase text-ef-muted">
+                  {member.weapon.weaponType} · BASE ATK{' '}
+                  <strong className="tabular-nums text-ef-ink">{weaponAtk}</strong>
+                </div>
+              </div>
             </div>
 
             {/* Official Essence Pre-Engraving */}
             <div className="mt-2.5 border-t border-ef-border/80 pt-2">
-              <div className="font-mono text-[10px] uppercase tracking-wider text-ef-dim">
-                ESSENCE PRE-ENGRAVING
+              <div className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-ef-dim">
+                <EssenceIcon rarity={5} size={16} />
+                <span>ESSENCE PRE-ENGRAVING</span>
               </div>
               <div className="mt-1.5 flex flex-wrap gap-1.5">
                 {essencePills.length > 0 ? (
@@ -473,11 +484,14 @@ function MemberDossier({
 
                     {/* Piece Body */}
                     <div className="flex-1 p-2.5">
-                      <div
-                        className="truncate font-display text-sm font-bold text-ef-ink"
-                        title={piece.name}
-                      >
-                        {piece.name}
+                      <div className="flex items-center gap-2.5">
+                        <GearIcon piece={piece} partSlot={part} isFlex={isFlex} size="md" />
+                        <div
+                          className="min-w-0 flex-1 font-display text-sm font-bold leading-snug text-ef-ink"
+                          title={piece.name}
+                        >
+                          {piece.name}
+                        </div>
                       </div>
                       <div className="mt-2 space-y-1 font-mono text-[11px]">
                         {statPairs.map((sp) => (
@@ -607,39 +621,44 @@ function MemberDossier({
                                   aria-hidden="true"
                                   className={`absolute inset-y-0 left-0 w-[3px] ${rBar}`}
                                 />
-                                <div className="flex flex-wrap items-center justify-between gap-1">
-                                  <div className="flex min-w-0 items-center gap-1.5">
-                                    <span className={`shrink-0 font-mono text-[10px] font-bold ${RARITY_COLORS[alt.weapon.rarity]}`}>
-                                      {alt.weapon.rarity}★
-                                    </span>
-                                    <span className="font-display text-xs font-bold leading-snug text-ef-ink">
-                                      {alt.weapon.name}
-                                    </span>
-                                    <span className="shrink-0 font-mono text-[9px] text-ef-dim">
-                                      P{alt.weaponPotential}
-                                    </span>
+                                <div className="flex items-center gap-2">
+                                  <WeaponIcon weapon={alt.weapon} size="sm" />
+                                  <div className="min-w-0 flex-1">
+                                    <div className="flex flex-wrap items-center justify-between gap-1">
+                                      <div className="flex min-w-0 items-center gap-1.5">
+                                        <span className={`shrink-0 font-mono text-[10px] font-bold ${RARITY_COLORS[alt.weapon.rarity]}`}>
+                                          {alt.weapon.rarity}★
+                                        </span>
+                                        <span className="font-display text-xs font-bold leading-snug text-ef-ink">
+                                          {alt.weapon.name}
+                                        </span>
+                                        <span className="shrink-0 font-mono text-[9px] text-ef-dim">
+                                          P{alt.weaponPotential}
+                                        </span>
+                                      </div>
+                                      {alt.isBudgetChoice && (
+                                        <span className="shrink-0 border border-ef-cyan/50 bg-ef-cyan/15 px-1 py-0.2 font-mono text-[9px] font-bold uppercase text-ef-cyan">
+                                          ≤5★ BUDGET
+                                        </span>
+                                      )}
+                                    </div>
+                                    <div className="mt-1 flex items-center justify-between font-mono text-[10px] tabular-nums">
+                                      <span className="text-ef-muted">
+                                        TEAM{' '}
+                                        <strong className={teamDelta >= 0 ? 'text-ef-ok' : 'text-ef-danger'}>
+                                          {teamDelta >= 0 ? '+' : ''}
+                                          {teamDelta.toFixed(1)}%
+                                        </strong>
+                                      </span>
+                                      <span className="text-ef-dim">
+                                        SELF{' '}
+                                        <strong className={selfDelta >= 0 ? 'text-ef-ok' : 'text-ef-muted'}>
+                                          {selfDelta >= 0 ? '+' : ''}
+                                          {selfDelta.toFixed(1)}%
+                                        </strong>
+                                      </span>
+                                    </div>
                                   </div>
-                                  {alt.isBudgetChoice && (
-                                    <span className="shrink-0 border border-ef-cyan/50 bg-ef-cyan/15 px-1 py-0.2 font-mono text-[9px] font-bold uppercase text-ef-cyan">
-                                      ≤5★ BUDGET
-                                    </span>
-                                  )}
-                                </div>
-                                <div className="mt-1 flex items-center justify-between font-mono text-[10px] tabular-nums">
-                                  <span className="text-ef-muted">
-                                    TEAM{' '}
-                                    <strong className={teamDelta >= 0 ? 'text-ef-ok' : 'text-ef-danger'}>
-                                      {teamDelta >= 0 ? '+' : ''}
-                                      {teamDelta.toFixed(1)}%
-                                    </strong>
-                                  </span>
-                                  <span className="text-ef-dim">
-                                    SELF{' '}
-                                    <strong className={selfDelta >= 0 ? 'text-ef-ok' : 'text-ef-muted'}>
-                                      {selfDelta >= 0 ? '+' : ''}
-                                      {selfDelta.toFixed(1)}%
-                                    </strong>
-                                  </span>
                                 </div>
                               </div>
                             );
@@ -665,29 +684,32 @@ function MemberDossier({
                             return (
                               <div
                                 key={`${alt.suit?.id || 'flex'}-${i}`}
-                                className="border border-ef-border bg-ef-panel px-2.5 py-2"
+                                className="flex items-center gap-2 border border-ef-border bg-ef-panel px-2.5 py-2"
                               >
-                                <div className="truncate font-display text-xs font-bold text-ef-ink">
-                                  {alt.suit ? `3pc ${alt.suit.name}` : 'Raw Stat Flex Mix'}
-                                </div>
-                                <div className="mt-0.5 truncate font-mono text-[9px] text-ef-dim">
-                                  {alt.gear.body.name} · {alt.gear.gloves.name}
-                                </div>
-                                <div className="mt-1 flex items-center justify-between font-mono text-[10px] tabular-nums">
-                                  <span className="text-ef-muted">
-                                    TEAM{' '}
-                                    <strong className={teamDelta >= 0 ? 'text-ef-ok' : 'text-ef-danger'}>
-                                      {teamDelta >= 0 ? '+' : ''}
-                                      {teamDelta.toFixed(1)}%
-                                    </strong>
-                                  </span>
-                                  <span className="text-ef-dim">
-                                    SELF{' '}
-                                    <strong className={selfDelta >= 0 ? 'text-ef-ok' : 'text-ef-muted'}>
-                                      {selfDelta >= 0 ? '+' : ''}
-                                      {selfDelta.toFixed(1)}%
-                                    </strong>
-                                  </span>
+                                <GearIcon piece={alt.gear.body} partSlot="body" size="sm" />
+                                <div className="min-w-0 flex-1">
+                                  <div className="truncate font-display text-xs font-bold text-ef-ink">
+                                    {alt.suit ? `3pc ${alt.suit.name}` : 'Raw Stat Flex Mix'}
+                                  </div>
+                                  <div className="mt-0.5 truncate font-mono text-[9px] text-ef-dim">
+                                    {alt.gear.body.name} · {alt.gear.gloves.name}
+                                  </div>
+                                  <div className="mt-1 flex items-center justify-between font-mono text-[10px] tabular-nums">
+                                    <span className="text-ef-muted">
+                                      TEAM{' '}
+                                      <strong className={teamDelta >= 0 ? 'text-ef-ok' : 'text-ef-danger'}>
+                                        {teamDelta >= 0 ? '+' : ''}
+                                        {teamDelta.toFixed(1)}%
+                                      </strong>
+                                    </span>
+                                    <span className="text-ef-dim">
+                                      SELF{' '}
+                                      <strong className={selfDelta >= 0 ? 'text-ef-ok' : 'text-ef-muted'}>
+                                        {selfDelta >= 0 ? '+' : ''}
+                                        {selfDelta.toFixed(1)}%
+                                      </strong>
+                                    </span>
+                                  </div>
                                 </div>
                               </div>
                             );
@@ -1056,6 +1078,7 @@ export function TeamDetail({
               className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left transition hover:bg-ef-elevated"
             >
               <span className="inline-flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-wider text-ef-ink">
+                <EssenceIcon rarity={5} size={16} />
                 <span>SQUAD ESSENCE FARMING ROUTE</span>
                 {essenceFarmingSummary.sharedDomainCount > 0 && (
                   <span className="bg-ef-yellow px-1.5 py-0.2 font-mono text-[9px] font-bold text-ef-void">
@@ -1195,12 +1218,15 @@ export function TeamDetail({
                   </div>
                 </div>
 
-                <div className="mt-2 space-y-0.5 border-t border-ef-border/70 pt-1.5 font-mono text-[10px]">
-                  <div className="truncate text-ef-ink" title={m.weapon.name}>
-                    {m.weapon.name}
-                  </div>
-                  <div className="truncate text-[9.5px] text-ef-muted" title={m.gear.activeSuit?.name || 'Flex'}>
-                    {m.gear.activeSuit ? `3pc ${m.gear.activeSuit.name}` : 'Flex Stat-Stick'}
+                <div className="mt-2 flex items-center gap-2 border-t border-ef-border/70 pt-1.5 font-mono text-[10px]">
+                  <WeaponIcon weapon={m.weapon} size="xs" />
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <div className="truncate text-ef-ink" title={m.weapon.name}>
+                      {m.weapon.name}
+                    </div>
+                    <div className="truncate text-[9.5px] text-ef-muted" title={m.gear.activeSuit?.name || 'Flex'}>
+                      {m.gear.activeSuit ? `3pc ${m.gear.activeSuit.name}` : 'Flex Stat-Stick'}
+                    </div>
                   </div>
                 </div>
               </button>

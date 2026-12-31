@@ -1,5 +1,6 @@
-import type { CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import type { OperatorRaw } from '../../types';
+import { getOperatorIconUrl } from '../assets';
 import { ELEMENT_STYLES, RARITY_BAR_COLORS } from '../constants';
 import { ElementIcon } from '../icons/EndfieldIcons';
 
@@ -139,6 +140,14 @@ export function OperatorPlate({
   const rarityBar = RARITY_BAR_COLORS[operator.rarity] ?? 'bg-ef-muted';
   const callsign = getOperatorCallsign(operator);
   const serial = getOperatorSerial(operator.id);
+  const imgUrl = getOperatorIconUrl(operator.id);
+  const [imgFailed, setImgFailed] = useState(false);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [operator.id]);
+
+  const showImg = Boolean(imgUrl && !imgFailed);
 
   const hatchStyle: CSSProperties = unowned
     ? {
@@ -161,43 +170,68 @@ export function OperatorPlate({
       style={hatchStyle}
       title={`${operator.name} [${callsign}-${serial}]`}
     >
+      {/* Official Operator Headshot Portrait (with callsign fallback) */}
+      {showImg ? (
+        <>
+          <img
+            src={imgUrl!}
+            alt={operator.name}
+            loading="lazy"
+            decoding="async"
+            onError={() => setImgFailed(true)}
+            className={`h-full w-full object-cover object-top transition ${
+              unowned ? 'grayscale opacity-45' : ''
+            }`}
+          />
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-ef-void/80 via-ef-void/20 to-transparent"
+          />
+        </>
+      ) : (
+        <span
+          className={`font-display font-bold leading-none ${cfg.monogram} ${cfg.monogramOffset} ${
+            unowned ? 'text-ef-dim' : isPilot ? 'text-ef-yellow' : 'text-ef-ink'
+          }`}
+        >
+          {callsign}
+        </span>
+      )}
+
       {/* 3px left vertical rarity bar */}
       <span
         aria-hidden="true"
-        className={`absolute inset-y-0 left-0 w-[3px] ${unowned ? 'bg-ef-border' : rarityBar}`}
+        className={`pointer-events-none absolute inset-y-0 left-0 z-10 w-[3px] ${
+          unowned ? 'bg-ef-border' : rarityBar
+        }`}
       />
 
       {/* Pilot corner indicator pip */}
       {isPilot && !unowned && (
         <span
           aria-hidden="true"
-          className="absolute top-0 left-[3px] h-[3px] w-2.5 bg-ef-yellow"
+          className="pointer-events-none absolute top-0 left-[3px] z-10 h-[3px] w-2.5 bg-ef-yellow"
         />
       )}
 
       {/* Element icon in top-right corner */}
       <span
-        className={`pointer-events-none absolute leading-none ${cfg.iconPos} ${
-          unowned ? 'text-ef-dim/60' : elStyle.text
-        }`}
+        className={`pointer-events-none absolute z-10 leading-none ${cfg.iconPos} ${
+          showImg ? 'rounded-[2px] bg-ef-void/75 p-[2px]' : ''
+        } ${unowned ? 'text-ef-dim/60' : elStyle.text}`}
       >
         <ElementIcon element={operator.element} size={cfg.iconSize} />
-      </span>
-
-      {/* Bold 2-letter uppercase callsign monogram */}
-      <span
-        className={`font-display font-bold leading-none ${cfg.monogram} ${cfg.monogramOffset} ${
-          unowned ? 'text-ef-dim' : isPilot ? 'text-ef-yellow' : 'text-ef-ink'
-        }`}
-      >
-        {callsign}
       </span>
 
       {/* Micro serial code in bottom-left */}
       {cfg.showSerial && (
         <span
-          className={`pointer-events-none absolute font-mono leading-none tracking-tight tabular-nums ${cfg.serialClass} ${
-            unowned ? 'text-ef-dim/70' : 'text-ef-muted/80'
+          className={`pointer-events-none absolute z-10 font-mono leading-none tracking-tight tabular-nums ${cfg.serialClass} ${
+            unowned
+              ? 'text-ef-dim/75'
+              : showImg
+                ? 'text-ef-ink/90 drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]'
+                : 'text-ef-muted/80'
           }`}
         >
           {serial}

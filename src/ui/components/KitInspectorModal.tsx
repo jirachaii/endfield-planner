@@ -4,6 +4,7 @@ import { getOperatorKit, WEAPONS_BY_ID } from '../../engine/optimizer';
 import type { AttributeKey, LevelPreset, OperatorRaw } from '../../types';
 import { ELEMENT_STYLES, RARITY_BAR_COLORS, RARITY_COLORS } from '../constants';
 import { ElementIcon, ProfessionIcon, WeaponTypeIcon } from '../icons/EndfieldIcons';
+import { WeaponIcon } from './ItemIcon';
 import { OperatorPlate } from './OperatorPlate';
 import { SectionHeader } from './SectionHeader';
 
@@ -386,39 +387,44 @@ export function KitInspectorModal({
                         aria-hidden="true"
                         className={`absolute inset-y-0 left-0 w-[3px] ${rarityBar}`}
                       />
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono text-[10px] text-ef-dim">
-                          REC 0{idx + 1} ·{' '}
-                          <span className={`font-bold ${RARITY_COLORS[w.rarity]}`}>{w.rarity}★</span>
-                        </span>
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-mono text-[10px] tabular-nums text-ef-muted">
-                            ATK {statTier === 'lv80' ? w.baseAtkLv80 : w.baseAtkLv90}
-                          </span>
-                          {owned && (
-                            <span
-                              title="Owned in Manifest"
-                              className="inline-flex items-center gap-0.5 bg-ef-ok/15 px-1 py-0.2 font-mono text-[9px] font-bold text-ef-ok"
-                            >
-                              <Check className="h-2.5 w-2.5" /> OWN
+                      <div className="flex items-start gap-2.5">
+                        <WeaponIcon weapon={w} size="md" />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-mono text-[10px] text-ef-dim">
+                              REC 0{idx + 1} ·{' '}
+                              <span className={`font-bold ${RARITY_COLORS[w.rarity]}`}>{w.rarity}★</span>
                             </span>
-                          )}
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-mono text-[10px] tabular-nums text-ef-muted">
+                                ATK {statTier === 'lv80' ? w.baseAtkLv80 : w.baseAtkLv90}
+                              </span>
+                              {owned && (
+                                <span
+                                  title="Owned in Manifest"
+                                  className="inline-flex items-center gap-0.5 bg-ef-ok/15 px-1 py-0.2 font-mono text-[9px] font-bold text-ef-ok"
+                                >
+                                  <Check className="h-2.5 w-2.5" /> OWN
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                          <div className="mt-1 truncate font-display text-sm font-bold text-ef-ink">
+                            {w.name}
+                          </div>
+                          <div className="mt-1.5 flex flex-wrap gap-1">
+                            {[w.essenceTerms.attr, w.essenceTerms.secondary, w.essenceTerms.skill]
+                              .filter(Boolean)
+                              .map((term) => (
+                                <span
+                                  key={term}
+                                  className="border border-ef-border bg-ef-panel px-1.5 py-0.2 font-mono text-[9px] text-ef-muted"
+                                >
+                                  {term}
+                                </span>
+                              ))}
+                          </div>
                         </div>
-                      </div>
-                      <div className="mt-1 truncate font-display text-sm font-bold text-ef-ink">
-                        {w.name}
-                      </div>
-                      <div className="mt-1.5 flex flex-wrap gap-1">
-                        {[w.essenceTerms.attr, w.essenceTerms.secondary, w.essenceTerms.skill]
-                          .filter(Boolean)
-                          .map((term) => (
-                            <span
-                              key={term}
-                              className="border border-ef-border bg-ef-panel px-1.5 py-0.2 font-mono text-[9px] text-ef-muted"
-                            >
-                              {term}
-                            </span>
-                          ))}
                       </div>
                     </div>
                   );

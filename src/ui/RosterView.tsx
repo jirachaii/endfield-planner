@@ -3,6 +3,7 @@ import { BookOpen, Check, Download, RotateCcw, Search, Upload } from 'lucide-rea
 import { GAME_DATA } from '../engine/optimizer';
 import type { Element, WeaponType } from '../types';
 import { ELEMENT_STYLES, RARITY_BAR_COLORS, RARITY_COLORS } from './constants';
+import { EssenceIcon, WeaponIcon } from './components/ItemIcon';
 import { OperatorPlate } from './components/OperatorPlate';
 import { SectionHeader } from './components/SectionHeader';
 import { ElementIcon, ProfessionIcon, WeaponTypeIcon } from './icons/EndfieldIcons';
@@ -587,49 +588,57 @@ export function RosterView({
 
                 <div className="py-2.5 pl-3.5 pr-2.5">
                   <button onClick={() => toggleWpn(w.id)} className="w-full text-left">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 font-mono text-[11px]">
-                        <WeaponTypeIcon
-                          weaponType={w.weaponType}
-                          size={12}
-                          className={owned ? 'text-ef-yellow' : 'text-ef-dim'}
-                        />
-                        <span className={`font-bold ${RARITY_COLORS[w.rarity]}`}>{w.rarity}★</span>
-                        <span className="text-ef-muted">{w.weaponType}</span>
-                      </span>
-                      <span
-                        className={`flex h-5 w-5 items-center justify-center border ${
-                          owned
-                            ? 'border-ef-yellow bg-ef-yellow text-ef-void'
-                            : 'border-ef-border-hi bg-ef-void text-transparent'
-                        }`}
-                      >
-                        <Check className="h-3.5 w-3.5 stroke-[3]" />
-                      </span>
-                    </div>
+                    <div className="flex items-start gap-2.5">
+                      <WeaponIcon weapon={w} size="md" dimmed={!owned} />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1.5 font-mono text-[11px]">
+                            <WeaponTypeIcon
+                              weaponType={w.weaponType}
+                              size={11}
+                              className={owned ? 'text-ef-yellow' : 'text-ef-dim'}
+                            />
+                            <span className={`font-bold ${RARITY_COLORS[w.rarity]}`}>{w.rarity}★</span>
+                            <span className="truncate text-ef-muted">{w.weaponType}</span>
+                          </span>
+                          <span
+                            className={`flex h-5 w-5 shrink-0 items-center justify-center border ${
+                              owned
+                                ? 'border-ef-yellow bg-ef-yellow text-ef-void'
+                                : 'border-ef-border-hi bg-ef-void text-transparent'
+                            }`}
+                          >
+                            <Check className="h-3.5 w-3.5 stroke-[3]" />
+                          </span>
+                        </div>
 
-                    <div
-                      className={`mt-1 truncate font-display text-sm font-bold ${
-                        owned ? 'text-ef-ink' : 'text-ef-muted'
-                      }`}
-                    >
-                      {w.name}
-                    </div>
+                        <div
+                          className={`mt-1 truncate font-display text-sm font-bold ${
+                            owned ? 'text-ef-ink' : 'text-ef-muted'
+                          }`}
+                        >
+                          {w.name}
+                        </div>
 
-                    <div className="mt-1 flex items-center justify-between gap-2 font-mono text-[10px]">
-                      <span className="shrink-0 whitespace-nowrap font-semibold tabular-nums text-ef-ink">
-                        ATK {w.baseAtkLv90}
-                      </span>
-                      <span
-                        className="min-w-0 truncate text-ef-dim"
-                        title={[w.essenceTerms.attr, w.essenceTerms.secondary, w.essenceTerms.skill]
-                          .filter(Boolean)
-                          .join(' / ')}
-                      >
-                        {[w.essenceTerms.attr, w.essenceTerms.secondary, w.essenceTerms.skill]
-                          .filter(Boolean)
-                          .join(' · ')}
-                      </span>
+                        <div className="mt-1 flex items-center justify-between gap-2 font-mono text-[10px]">
+                          <span className="shrink-0 whitespace-nowrap font-semibold tabular-nums text-ef-ink">
+                            ATK {w.baseAtkLv90}
+                          </span>
+                          <span
+                            className="inline-flex min-w-0 items-center gap-1 truncate text-ef-dim"
+                            title={[w.essenceTerms.attr, w.essenceTerms.secondary, w.essenceTerms.skill]
+                              .filter(Boolean)
+                              .join(' / ')}
+                          >
+                            <EssenceIcon rarity={5} size={12} />
+                            <span className="truncate">
+                              {[w.essenceTerms.attr, w.essenceTerms.secondary, w.essenceTerms.skill]
+                                .filter(Boolean)
+                                .join(' · ')}
+                            </span>
+                          </span>
+                        </div>
+                      </div>
                     </div>
                   </button>
 

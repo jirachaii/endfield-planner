@@ -1,0 +1,4310 @@
+import rawData from '../data/game-data.json';
+import { OPERATOR_KITS } from './operatorKits';
+import {
+  applyOperatorPotential,
+  applyPotentialBonusToBag,
+  type PotentialAdjustedKit,
+} from './operatorPotentials';
+import {
+  applyBakedGearStats,
+  applySuitBonus,
+  applyWeaponSkills,
+  ARTS_INFLICT_MASK,
+  ARTS_REACTION_MASK,
+  bakeGearLoadoutStats,
+  createEmptyStatBag,
+  getElementDmgFromBag,
+  getGearStats,
+  getWeaponEssenceTargets,
+  PHYS_STATUS_MASK,
+  resetStatBag,
+  STATUS_BIT,
+  VULN_APPLY_MASK,
+  type GearStatVector,
+  type MemberContext,
+  type NonStackStatKey,
+  type StatBag,
+} from './weaponGearEffects';
+import type {
+  AttributeKey,
+  BaselineEvalResult,
+  BaselineSquad,
+  BuffEffect,
+  ComboTrigger,
+  CustomGearOverride,
+  Element,
+  FindBestTeamsResult,
+  GameData,
+  GearArtifice,
+  GearLoadout,
+  GearPieceRaw,
+  GearSuitAlternative,
+  GearSuitRaw,
+  MemberAlternatives,
+  MemberResult,
+  OperatorKit,
+  OperatorRaw,
+  OptimizerSettings,
+  RotationStep,
+  StatusTag,
+  TargetMode,
+  TeamResult,
+  WeaponAlternative,
+  WeaponRaw,
+} from '../types';
+
+export const GAME_DATA = rawData as unknown as GameData;
+
+export const OPERATORS_BY_ID = new Map<string, OperatorRaw>(
+  GAME_DATA.operators.map((o) => [o.id, o])
+);
+export const WEAPONS_BY_ID = new Map<string, WeaponRaw>(
+  GAME_DATA.weapons.map((w) => [w.id, w])
+);
+export const SUITS_BY_ID = new Map<string, GearSuitRaw>(
+  GAME_DATA.gearSuits.map((s) => [s.id, s])
+);
+export const PIECES_BY_ID = new Map<string, GearPieceRaw>(
+  GAME_DATA.gearPieces.map((p) => [p.id, p])
+);
+
+const OP_INDEX_BY_ID = new Map<string, number>(
+  GAME_DATA.operators.map((o, idx) => [o.id, idx])
+);
+
+const BODIES = GAME_DATA.gearPieces.filter((p) => p.part === 'body');
+const GLOVES = GAME_DATA.gearPieces.filter((p) => p.part === 'gloves');
+const KITS = GAME_DATA.gearPieces.filter((p) => p.part === 'kit');
+
+const PIECES_BY_SUIT = new Map<
+  string,
+  { body: GearPieceRaw[]; gloves: GearPieceRaw[]; kit: GearPieceRaw[] }
+>();
+for (const suit of GAME_DATA.gearSuits) {
+  PIECES_BY_SUIT.set(suit.id, {
+    body: BODIES.filter((p) => p.suitId === suit.id),
+    gloves: GLOVES.filter((p) => p.suitId === suit.id),
+    kit: KITS.filter((p) => p.suitId === suit.id),
+  });
+}
+
+const WEAPONS_BY_TYPE = new Map<string, WeaponRaw[]>();
+for (const w of GAME_DATA.weapons) {
+  const list = WEAPONS_BY_TYPE.get(w.weaponType) || [];
+  list.push(w);
+  WEAPONS_BY_TYPE.set(w.weaponType, list);
+}
+
+const CYCLE_SEC = 30;
+const PASSIVE_SP_PER_SEC = 8;
+const AI_BASIC_DPS_RATIO = 0.16;
+
+const M_LV_PHYS_90 = 1 + 89 / 392; // 1.2270408
+const M_LV_ARTS_90 = 1 + 89 / 196; // 1.4540816
+const M_LV_PHYS_80 = 1 + 79 / 392; // 1.2015306
+const M_LV_ARTS_80 = 1 + 79 / 196; // 1.4030612
+
+function calcEE(ai: number): number {
+  return ai <= 0 ? 1 : 1 + (2 * ai) / (ai + 300);
+}
+
+export function getOperatorKit(id: string): OperatorKit {
+  const k = OPERATOR_KITS[id];
+  if (!k) throw new Error(`Missing kit for operator ${id}`);
+  return k;
+}
+
+const SUSTAIN_OP_FLAGS = GAME_DATA.operators.map((o) => {
+  const kit = OPERATOR_KITS[o.id];
+  if (!kit) return false;
+  return (
+    kit.battle.inflicts.includes('heal') ||
+    kit.battle.inflicts.includes('shield') ||
+    kit.combo.inflicts.includes('heal') ||
+    kit.combo.inflicts.includes('shield') ||
+    kit.ultimate.inflicts.includes('heal') ||
+    kit.ultimate.inflicts.includes('shield')
+  );
+});
+
+const SUSTAIN_OP_SET = new Set<string>(
+  GAME_DATA.operators.filter((_, idx) => SUSTAIN_OP_FLAGS[idx]).map((o) => o.id)
+);
+
+export function isSustainOperator(id: string): boolean {
+  return SUSTAIN_OP_SET.has(id);
+}
+
+export function resolveOperatorPotential(opId: string, settings: OptimizerSettings): number {
+  if (settings.potentialMode === 'all_p0') return 0;
+  if (settings.potentialMode === 'all_p5') return 5;
+  return Math.max(0, Math.min(5, settings.operatorPotentials?.[opId] ?? 0));
+}
+
+export function resolveWeaponPotential(weaponId: string, settings: OptimizerSettings): number {
+  if (settings.potentialMode === 'all_p0') return 0;
+  if (settings.potentialMode === 'all_p5') return 5;
+  return Math.max(0, Math.min(5, settings.weaponPotentials?.[weaponId] ?? 0));
+}
+
+function precomputeAdjustedKits(settings: OptimizerSettings): PotentialAdjustedKit[] {
+  const targetMode: TargetMode = settings.targetMode ?? 'boss';
+  return GAME_DATA.operators.map((op) => {
+    const pot = resolveOperatorPotential(op.id, settings);
+    return applyOperatorPotential(getOperatorKit(op.id), op, pot, targetMode);
+  });
+}
+
+interface StatusRates {
+  vulnPer30s: number;
+  physStatusPer30s: number;
+  elecInflictPer30s: number;
+  heatInflictPer30s: number;
+  cryoInflictPer30s: number;
+  natureInflictPer30s: number;
+  electrificationPer30s: number;
+  combustionPer30s: number;
+  solidificationPer30s: number;
+  corrosionPer30s: number;
+  artsReactionPer30s: number;
+  artsInflictPer30s: number;
+}
+
+function resetRates(r: StatusRates): void {
+  r.vulnPer30s = 0;
+  r.physStatusPer30s = 0;
+  r.elecInflictPer30s = 0;
+  r.heatInflictPer30s = 0;
+  r.cryoInflictPer30s = 0;
+  r.natureInflictPer30s = 0;
+  r.electrificationPer30s = 0;
+  r.combustionPer30s = 0;
+  r.solidificationPer30s = 0;
+  r.corrosionPer30s = 0;
+  r.artsReactionPer30s = 0;
+  r.artsInflictPer30s = 0;
+}
+
+function checkComboMaxTriggers(
+  trigger: ComboTrigger,
+  opId: string,
+  teamStatusMask: number,
+  otherComboCastsEst: number,
+  rates: StatusRates
+): number {
+  const hasAnyArtsInflict = rates.artsInflictPer30s >= 0.8;
+  const hasAnyReaction = rates.artsReactionPer30s >= 0.6;
+
+  switch (trigger) {
+    case 'controlled_final_strike':
+      return 12;
+    case 'controlled_final_strike_on_electric':
+      return rates.elecInflictPer30s + rates.electrificationPer30s >= 1.0 ? 10 : 0;
+    case 'controlled_final_strike_on_phys_debuff':
+      return (teamStatusMask & (STATUS_BIT.susceptibility | STATUS_BIT.breach)) !== 0 ||
+        opId === 'chr_0015_lifeng'
+        ? 10
+        : 0;
+    case 'controlled_final_strike_on_solidification':
+      return rates.solidificationPer30s >= 0.8 ? 10 : 0;
+    case 'controlled_final_strike_on_clean':
+      return 2.2;
+    case 'on_electrification_or_consume':
+      return rates.electrificationPer30s >= 0.8
+        ? Math.max(1, rates.electrificationPer30s * 1.6)
+        : 0;
+    case 'on_arts_reaction':
+      return hasAnyReaction ? Math.max(1, rates.artsReactionPer30s * 1.3) : 0;
+    case 'on_arts_infliction':
+      return hasAnyArtsInflict ? rates.artsInflictPer30s : 0;
+    case 'on_reaction_consume':
+      return hasAnyReaction || (teamStatusMask & STATUS_BIT.originium_crystal) !== 0
+        ? Math.max(1.5, rates.artsReactionPer30s)
+        : 0;
+    case 'on_heat_consume':
+      return rates.heatInflictPer30s >= 1.2 &&
+        (rates.combustionPer30s >= 0.5 || rates.artsReactionPer30s >= 0.8)
+        ? rates.heatInflictPer30s
+        : 0;
+    case 'on_cryo_or_heat_consume':
+      return rates.cryoInflictPer30s + rates.heatInflictPer30s >= 1.5
+        ? rates.cryoInflictPer30s + rates.heatInflictPer30s
+        : 0;
+    case 'on_combustion_or_corrosion':
+      return rates.combustionPer30s + rates.corrosionPer30s >= 0.8
+        ? (rates.combustionPer30s + rates.corrosionPer30s) * 1.4
+        : 0;
+    case 'on_solidification':
+      return rates.solidificationPer30s >= 0.8 ? rates.solidificationPer30s * 1.2 : 0;
+    case 'on_cryo_stacks_3':
+      return rates.cryoInflictPer30s >= 3.2 ? rates.cryoInflictPer30s / 2.5 : 0;
+    case 'on_cryo_or_nature_stacks_2':
+      return rates.cryoInflictPer30s + rates.natureInflictPer30s >= 2.0
+        ? (rates.cryoInflictPer30s + rates.natureInflictPer30s) / 2
+        : 0;
+    case 'on_cryo_or_burst':
+      return rates.cryoInflictPer30s >= 1.0 || rates.artsInflictPer30s >= 2.5
+        ? Math.max(rates.cryoInflictPer30s, rates.artsInflictPer30s * 0.6)
+        : 0;
+    case 'on_nature_or_burst':
+      return rates.natureInflictPer30s >= 1.0 || rates.artsInflictPer30s >= 2.5
+        ? Math.max(rates.natureInflictPer30s, rates.artsInflictPer30s * 0.6)
+        : 0;
+    case 'on_nature_burst_signs':
+      return rates.natureInflictPer30s >= 1.8 ||
+        (opId === 'chr_0034_typhoea' && rates.natureInflictPer30s >= 1.2)
+        ? Math.max(1.2, rates.natureInflictPer30s * 0.65)
+        : 0;
+    case 'on_vulnerability':
+      return rates.vulnPer30s >= 1.0 ? rates.vulnPer30s : 0;
+    case 'on_vulnerability_and_arts':
+      return rates.vulnPer30s >= 1.2 && hasAnyArtsInflict
+        ? Math.min(rates.vulnPer30s, rates.artsInflictPer30s)
+        : 0;
+    case 'on_vulnerability_3plus':
+      return rates.vulnPer30s >= 3.5 ? rates.vulnPer30s / 2.5 : 0;
+    case 'on_vulnerability_4':
+      return rates.vulnPer30s >= 4.2 ? rates.vulnPer30s / 3.2 : 0;
+    case 'on_crush_or_breach':
+      return (teamStatusMask & (STATUS_BIT.crush | STATUS_BIT.breach)) !== 0 &&
+        rates.vulnPer30s >= 1.2
+        ? Math.min(3, rates.vulnPer30s * 0.75)
+        : 0;
+    case 'on_teammate_combo':
+      return otherComboCastsEst >= 0.5 ? Math.min(6, otherComboCastsEst) : 0;
+    case 'on_stagger':
+      return 2.2;
+    case 'on_controlled_hit':
+      return 1.2;
+    case 'on_own_battle_setup':
+      return 3.0;
+    case 'on_cc_on_marked':
+      return rates.vulnPer30s >= 1.0 ||
+        rates.solidificationPer30s >= 0.8 ||
+        (teamStatusMask & STATUS_BIT.immobilization) !== 0
+        ? 2.0
+        : 0;
+  }
+}
+
+function describeComboTriggerReason(
+  trigger: ComboTrigger,
+  ok: boolean,
+  rates: StatusRates
+): string {
+  if (ok) {
+    switch (trigger) {
+      case 'controlled_final_strike':
+        return 'Triggered reliably by Pilot Final Strikes';
+      case 'controlled_final_strike_on_electric':
+        return 'Pilot Final Strike on Electric/Electrified target';
+      case 'controlled_final_strike_on_phys_debuff':
+        return 'Pilot Final Strike on Physical Susceptibility/Breach';
+      case 'controlled_final_strike_on_solidification':
+        return 'Pilot Final Strike on Solidified target';
+      case 'controlled_final_strike_on_clean':
+        return 'Pilot Final Strike triggers Corrosion opener/cycle';
+      case 'on_electrification_or_consume':
+        return `Electrification events (~${rates.electrificationPer30s.toFixed(1)}×/30s)`;
+      case 'on_arts_reaction':
+        return `Triggered by squad Arts Reactions (~${rates.artsReactionPer30s.toFixed(1)}×/30s)`;
+      case 'on_arts_infliction':
+        return 'Triggered by squad Arts Inflictions';
+      case 'on_reaction_consume':
+        return 'Triggered when Reaction or Crystal is consumed';
+      case 'on_heat_consume':
+        return 'Triggered when Heat Infliction is consumed';
+      case 'on_cryo_or_heat_consume':
+        return 'Triggered when Cryo/Heat Infliction is consumed';
+      case 'on_combustion_or_corrosion':
+        return 'Triggered by Combustion or Corrosion';
+      case 'on_solidification':
+        return 'Triggered by Solidification';
+      case 'on_cryo_stacks_3':
+        return 'Triggered on 3+ Cryo Infliction stacks';
+      case 'on_cryo_or_nature_stacks_2':
+        return 'Triggered on 2+ Cryo/Nature stacks';
+      case 'on_cryo_or_burst':
+        return 'Triggered by Cryo Infliction or Arts Burst';
+      case 'on_nature_or_burst':
+        return 'Triggered by Nature Infliction or Arts Burst';
+      case 'on_nature_burst_signs':
+        return 'Triggered at max Signs from Nature Bursts';
+      case 'on_vulnerability':
+        return `Triggered on Vulnerability (~${rates.vulnPer30s.toFixed(1)} stacks/30s)`;
+      case 'on_vulnerability_and_arts':
+        return 'Triggered on Vulnerability + Arts Infliction';
+      case 'on_vulnerability_3plus':
+        return `Triggered at 3+ Vulnerability (~${rates.vulnPer30s.toFixed(1)} stacks/30s)`;
+      case 'on_vulnerability_4':
+        return `Triggered at 4 Vulnerability (~${rates.vulnPer30s.toFixed(1)} stacks/30s)`;
+      case 'on_crush_or_breach':
+        return `Crush/Breach consuming Vulnerability (~${rates.vulnPer30s.toFixed(1)} stacks/30s)`;
+      case 'on_teammate_combo':
+        return 'Triggered by any teammate Combo Skill';
+      case 'on_stagger':
+        return 'Triggered on enemy Stagger / Stagger Nodes';
+      case 'on_controlled_hit':
+        return 'Reactive trigger when Controlled Operator takes hits';
+      case 'on_own_battle_setup':
+        return 'Triggered after Pilot Final Strikes use Crystal';
+      case 'on_cc_on_marked':
+        return 'Triggered by Lift/Knock Down/Solidification on marked target';
+    }
+  } else {
+    switch (trigger) {
+      case 'controlled_final_strike_on_electric':
+        return 'Needs Electric Infliction or Electrification on target';
+      case 'controlled_final_strike_on_phys_debuff':
+        return 'Needs Physical Susceptibility or Breach';
+      case 'controlled_final_strike_on_solidification':
+        return 'Needs Solidification on target';
+      case 'on_electrification_or_consume':
+        return 'Requires reliable Electrification source in squad';
+      case 'on_arts_reaction':
+        return 'Requires an Arts Reaction (Electrification/Combustion/Corrosion/Solidification)';
+      case 'on_arts_infliction':
+        return 'Requires Arts Infliction in squad';
+      case 'on_reaction_consume':
+        return 'Requires Reaction or Originium Crystal consumption';
+      case 'on_heat_consume':
+        return 'Requires Heat Infliction consumption';
+      case 'on_cryo_or_heat_consume':
+        return 'Requires Cryo or Heat Infliction';
+      case 'on_combustion_or_corrosion':
+        return 'Requires Combustion or Corrosion';
+      case 'on_solidification':
+        return 'Requires Solidification';
+      case 'on_cryo_stacks_3':
+        return 'Needs strong Cryo Infliction stacking (2+ Cryo appliers)';
+      case 'on_cryo_or_nature_stacks_2':
+        return 'Requires 2+ Cryo or Nature Infliction';
+      case 'on_cryo_or_burst':
+        return 'Requires Cryo Infliction or Arts Burst';
+      case 'on_nature_or_burst':
+        return 'Requires Nature Infliction or Arts Burst';
+      case 'on_nature_burst_signs':
+        return 'Requires Nature Infliction / Nature Bursts';
+      case 'on_vulnerability':
+        return 'Requires Lift / Knock Down / Vulnerability';
+      case 'on_vulnerability_and_arts':
+        return 'Requires both Vulnerability AND Arts Infliction';
+      case 'on_vulnerability_3plus':
+        return 'Needs 2+ Vulnerability stackers (Lift/Knock Down)';
+      case 'on_vulnerability_4':
+        return 'Needs heavy Vulnerability stacking (4 stacks)';
+      case 'on_crush_or_breach':
+        return 'Requires Vulnerability stacks (Lift/Knock Down) for Breach/Crush to consume';
+      case 'on_teammate_combo':
+        return 'Needs at least one teammate Combo triggering';
+      case 'on_cc_on_marked':
+        return 'Requires Lift, Knock Down, Solidification, or Immobilization';
+      default:
+        return 'Condition not met';
+    }
+  }
+}
+
+export interface LoadoutMap {
+  weapons: Record<string, WeaponRaw>;
+  gear: Record<string, GearLoadout>;
+}
+
+export interface BakedGearCandidate {
+  loadout: GearLoadout;
+  gearStats: GearStatVector;
+}
+
+const GEAR_CANDIDATE_CACHE = new Map<string, BakedGearCandidate[]>();
+const FAST_GEAR_CANDIDATE_CACHE = new Map<string, BakedGearCandidate[]>();
+const BAKED_VEC_BY_LOADOUT = new WeakMap<GearLoadout, { base?: GearStatVector; max?: GearStatVector }>();
+const BAKED_VEC_BY_KEY = new Map<string, GearStatVector>();
+
+function getBakedGearStats(gear: GearLoadout, artifice: GearArtifice): GearStatVector {
+  let pair = BAKED_VEC_BY_LOADOUT.get(gear);
+  if (pair) {
+    const hit = artifice === 'max' ? pair.max : pair.base;
+    if (hit) return hit;
+  } else {
+    pair = {};
+    BAKED_VEC_BY_LOADOUT.set(gear, pair);
+  }
+  const key = `${gear.body.id}|${gear.gloves.id}|${gear.kit1.id}|${gear.kit2.id}|${artifice}`;
+  let vec = BAKED_VEC_BY_KEY.get(key);
+  if (!vec) {
+    vec = bakeGearLoadoutStats(gear.body, gear.gloves, gear.kit1, gear.kit2, artifice);
+    BAKED_VEC_BY_KEY.set(key, vec);
+  }
+  if (artifice === 'max') pair.max = vec;
+  else pair.base = vec;
+  return vec;
+}
+
+function tallyMaskRates(mask: number, casts: number, r: StatusRates): void {
+  if (casts <= 0 || mask === 0) return;
+  if ((mask & VULN_APPLY_MASK) !== 0) {
+    const both = (mask & STATUS_BIT.lift) !== 0 && (mask & STATUS_BIT.knockdown) !== 0;
+    const mult = both ? 2 : 1;
+    r.vulnPer30s += casts * mult;
+    r.physStatusPer30s += casts * mult;
+  }
+  if ((mask & (STATUS_BIT.crush | STATUS_BIT.breach)) !== 0) {
+    r.physStatusPer30s += casts;
+  }
+  if ((mask & STATUS_BIT.electric_inflict) !== 0) r.elecInflictPer30s += casts;
+  if ((mask & STATUS_BIT.heat_inflict) !== 0) r.heatInflictPer30s += casts;
+  if ((mask & STATUS_BIT.cryo_inflict) !== 0) r.cryoInflictPer30s += casts;
+  if ((mask & STATUS_BIT.nature_inflict) !== 0) r.natureInflictPer30s += casts;
+  if ((mask & STATUS_BIT.electrification) !== 0) r.electrificationPer30s += casts;
+  if ((mask & STATUS_BIT.combustion) !== 0) r.combustionPer30s += casts;
+  if ((mask & STATUS_BIT.solidification) !== 0) r.solidificationPer30s += casts;
+  if ((mask & STATUS_BIT.corrosion) !== 0) r.corrosionPer30s += casts;
+}
+
+function finalizeCrossElementRates(r: StatusRates): void {
+  const e0 = r.elecInflictPer30s;
+  const e1 = r.heatInflictPer30s;
+  const e2 = r.cryoInflictPer30s;
+  const e3 = r.natureInflictPer30s;
+
+  let activeEls = 0;
+  let totalEl = 0;
+  let max1 = 0;
+  let max2 = 0;
+
+  if (e0 >= 0.6) {
+    activeEls++;
+    totalEl += e0;
+    max1 = e0;
+  }
+  if (e1 >= 0.6) {
+    activeEls++;
+    totalEl += e1;
+    if (e1 >= max1) {
+      max2 = max1;
+      max1 = e1;
+    } else max2 = e1;
+  }
+  if (e2 >= 0.6) {
+    activeEls++;
+    totalEl += e2;
+    if (e2 >= max1) {
+      max2 = max1;
+      max1 = e2;
+    } else if (e2 > max2) max2 = e2;
+  }
+  if (e3 >= 0.6) {
+    activeEls++;
+    totalEl += e3;
+    if (e3 >= max1) {
+      max2 = max1;
+      max1 = e3;
+    } else if (e3 > max2) max2 = e3;
+  }
+
+  if (activeEls >= 2 && totalEl > 0) {
+    const crossRate = Math.min(max1, max2) * 0.65;
+    if (e0 >= 0.6) r.electrificationPer30s += (e0 / totalEl) * crossRate;
+    if (e1 >= 0.6) r.combustionPer30s += (e1 / totalEl) * crossRate;
+    if (e2 >= 0.6) r.solidificationPer30s += (e2 / totalEl) * crossRate;
+    if (e3 >= 0.6) r.corrosionPer30s += (e3 / totalEl) * crossRate;
+  }
+  r.artsInflictPer30s = e0 + e1 + e2 + e3;
+  r.artsReactionPer30s =
+    r.electrificationPer30s + r.combustionPer30s + r.solidificationPer30s + r.corrosionPer30s;
+}
+
+function getBattleBonusScale(
+  opId: string,
+  kit: OperatorKit,
+  teamStatusMask: number,
+  avgVulnStacks: number,
+  elecConsumeRatio: number,
+  rates: StatusRates,
+  battleCastsForOp = 2,
+  comboCastsForOp = 1.5,
+  ultCastsForOp = 1.0
+): number {
+  if (!kit.battle.bonusCondition || !kit.battle.bonusMult) return 0;
+  if (opId === 'chr_0007_ikut') return elecConsumeRatio;
+  if (opId === 'chr_0030_zhuangfy') return elecConsumeRatio;
+  if (opId === 'chr_0037_minghe') return Math.min(1, comboCastsForOp / Math.max(0.8, battleCastsForOp));
+  if (opId === 'chr_0031_mifu') return Math.min(1, avgVulnStacks / 3.0);
+  if (opId === 'chr_0028_wulfa') return Math.min(1, rates.vulnPer30s / 2.0);
+  if (opId === 'chr_0006_wolfgd')
+    return Math.min(1, (rates.combustionPer30s + rates.electrificationPer30s) / 2.0);
+  if (opId === 'chr_0016_laevat') {
+    const ultHeat = rates.heatInflictPer30s >= 0.8 ? ultCastsForOp * 1.8 : ultCastsForOp * 0.6;
+    const meltingStacks = battleCastsForOp * 0.65 + comboCastsForOp + rates.heatInflictPer30s * 1.25 + ultHeat;
+    return Math.min(1, Math.max(0, (meltingStacks - 0.8) / (4 * Math.max(0.8, battleCastsForOp))));
+  }
+  if (opId === 'chr_0003_endminf') {
+    if (rates.vulnPer30s < 0.7 && rates.physStatusPer30s < 1.2) return 0;
+    const remCrystals = Math.max(0, comboCastsForOp - ultCastsForOp);
+    const shatterAvail = Math.min(remCrystals, rates.vulnPer30s * 0.9 + 0.35);
+    return Math.min(1.5, shatterAvail / Math.max(0.6, battleCastsForOp));
+  }
+  if (opId === 'chr_0017_yvonne')
+    return Math.min(1, (rates.cryoInflictPer30s + rates.natureInflictPer30s) / 2.2);
+  if (opId === 'chr_0034_typhoea') return Math.min(1, rates.natureInflictPer30s / 2.2);
+  if (opId === 'chr_0025_ardelia') return Math.min(1, rates.corrosionPer30s / 1.2);
+  if (opId === 'chr_0012_avywen')
+    return Math.min(1, (rates.elecInflictPer30s + rates.electrificationPer30s) / 1.5);
+  for (let i = 0; i < kit.battle.bonusCondition.length; i++) {
+    if ((teamStatusMask & STATUS_BIT[kit.battle.bonusCondition[i]]) !== 0) return 1;
+  }
+  return 0;
+}
+
+function applyBuffToBag(bag: StatBag, stat: BuffEffect['stat'], val: number): void {
+  if (stat === 'atkPct') bag.atkPct += val;
+  else if (stat === 'allDmgPct') bag.allDmgPct += val;
+  else if (stat === 'artsDmgPct') bag.artsDmgPct += val;
+  else if (stat === 'physDmgPct') bag.physDmgPct += val;
+  else if (stat === 'heatDmgPct') bag.heatDmgPct += val;
+  else if (stat === 'electricDmgPct') bag.electricDmgPct += val;
+  else if (stat === 'cryoDmgPct') bag.cryoDmgPct += val;
+  else if (stat === 'natureDmgPct') bag.natureDmgPct += val;
+  else if (stat === 'basicDmgPct') bag.basicDmgPct += val;
+  else if (stat === 'battleDmgPct') bag.battleDmgPct += val;
+  else if (stat === 'comboDmgPct') bag.comboDmgPct += val;
+  else if (stat === 'ultDmgPct') bag.ultDmgPct += val;
+  else if (stat === 'critRate') bag.critRate += val;
+  else if (stat === 'critDmg') bag.critDmg += val;
+  else if (stat === 'artsIntensity') bag.artsIntensity += val;
+  else if (stat === 'ultGainEff') bag.ultGainEff += val;
+  else if (stat === 'comboCdr') bag.comboCdr += val;
+  else if (stat === 'staggerDmgPct') bag.staggerDmgPct += val;
+}
+
+interface ExtraBuffAccumulator {
+  atkPct: number;
+  allDmgPct: number;
+  artsDmgPct: number;
+  physDmgPct: number;
+  heatDmgPct: number;
+  electricDmgPct: number;
+  cryoDmgPct: number;
+  natureDmgPct: number;
+  artsIntensity: number;
+  ampAll: number;
+  ampArts: number;
+  ampPhysical: number;
+  ampHeat: number;
+  ampElectric: number;
+  ampCryo: number;
+  ampNature: number;
+  suscAll: number;
+  suscArts: number;
+  suscPhysical: number;
+  suscHeat: number;
+  suscElectric: number;
+  suscCryo: number;
+  suscNature: number;
+  resShredAll: number;
+  resShredArts: number;
+}
+
+function createExtraBuffAcc(): ExtraBuffAccumulator {
+  return {
+    atkPct: 0,
+    allDmgPct: 0,
+    artsDmgPct: 0,
+    physDmgPct: 0,
+    heatDmgPct: 0,
+    electricDmgPct: 0,
+    cryoDmgPct: 0,
+    natureDmgPct: 0,
+    artsIntensity: 0,
+    ampAll: 0,
+    ampArts: 0,
+    ampPhysical: 0,
+    ampHeat: 0,
+    ampElectric: 0,
+    ampCryo: 0,
+    ampNature: 0,
+    suscAll: 0,
+    suscArts: 0,
+    suscPhysical: 0,
+    suscHeat: 0,
+    suscElectric: 0,
+    suscCryo: 0,
+    suscNature: 0,
+    resShredAll: 0,
+    resShredArts: 0,
+  };
+}
+
+function resetExtraBuffAcc(a: ExtraBuffAccumulator): void {
+  a.atkPct = 0;
+  a.allDmgPct = 0;
+  a.artsDmgPct = 0;
+  a.physDmgPct = 0;
+  a.heatDmgPct = 0;
+  a.electricDmgPct = 0;
+  a.cryoDmgPct = 0;
+  a.natureDmgPct = 0;
+  a.artsIntensity = 0;
+  a.ampAll = 0;
+  a.ampArts = 0;
+  a.ampPhysical = 0;
+  a.ampHeat = 0;
+  a.ampElectric = 0;
+  a.ampCryo = 0;
+  a.ampNature = 0;
+  a.suscAll = 0;
+  a.suscArts = 0;
+  a.suscPhysical = 0;
+  a.suscHeat = 0;
+  a.suscElectric = 0;
+  a.suscCryo = 0;
+  a.suscNature = 0;
+  a.resShredAll = 0;
+  a.resShredArts = 0;
+}
+
+// ==================== ZERO-ALLOCATION MODULE-LEVEL SCRATCH BUFFERS ====================
+const S_OPS: OperatorRaw[] = new Array(4);
+const S_OP_POTS = [0, 0, 0, 0];
+const S_POT_ADJ: PotentialAdjustedKit[] = new Array(4);
+const S_KITS: OperatorKit[] = new Array(4);
+const S_SELF_INF = [0, 0, 0, 0];
+const S_SELF_CON = [0, 0, 0, 0];
+const S_COMBO_MAX = [0, 0, 0, 0];
+const S_PRE_CDR = [0, 0, 0, 0];
+const S_COMBO_CASTS = [0, 0, 0, 0];
+const S_BATTLE_CASTS = [0, 0, 0, 0];
+const S_ULT_CASTS = [0, 0, 0, 0];
+const S_PRE_ULT = [0, 0, 0, 0];
+const S_BS_RET = [0, 0, 0, 0];
+const S_CB_RET = [0, 0, 0, 0];
+const S_ULT_RET = [0, 0, 0, 0];
+const S_SETUP_SCORES = [0, 0, 0, 0];
+const S_SETUP_ORDER = [0, 1, 2, 3];
+const S_SPEND_VAL = [0, 0, 0, 0];
+const S_SPEND_COST = [0, 0, 0, 0];
+const S_SPEND_MAX = [0, 0, 0, 0];
+const S_SPEND_ORDER = [0, 1, 2, 3];
+const S_RATES: StatusRates = {
+  vulnPer30s: 0,
+  physStatusPer30s: 0,
+  elecInflictPer30s: 0,
+  heatInflictPer30s: 0,
+  cryoInflictPer30s: 0,
+  natureInflictPer30s: 0,
+  electrificationPer30s: 0,
+  combustionPer30s: 0,
+  solidificationPer30s: 0,
+  corrosionPer30s: 0,
+  artsReactionPer30s: 0,
+  artsInflictPer30s: 0,
+};
+const S_SELF_ARTS_INF = [0, 0, 0, 0];
+const S_SELF_ARTS_BURST = [0, 0, 0, 0];
+const S_SELF_REACT_APP = [0, 0, 0, 0];
+const S_SELF_COMB_APP = [0, 0, 0, 0];
+const S_SELF_REACT_CON = [0, 0, 0, 0];
+const S_SELF_PHYS_STAT = [0, 0, 0, 0];
+const S_SELF_VULN_APP = [0, 0, 0, 0];
+const S_SELF_LIFT_APP = [0, 0, 0, 0];
+const S_SELF_HEAT_INF = [0, 0, 0, 0];
+const S_SELF_CRYS_SOL = [0, 0, 0, 0];
+
+const S_BAGS: StatBag[] = [
+  createEmptyStatBag(),
+  createEmptyStatBag(),
+  createEmptyStatBag(),
+  createEmptyStatBag(),
+];
+const S_EXTRA: ExtraBuffAccumulator[] = [
+  createExtraBuffAcc(),
+  createExtraBuffAcc(),
+  createExtraBuffAcc(),
+  createExtraBuffAcc(),
+];
+const S_ATTRS: Array<Record<AttributeKey, number>> = [
+  { str: 0, agi: 0, int: 0, wil: 0 },
+  { str: 0, agi: 0, int: 0, wil: 0 },
+  { str: 0, agi: 0, int: 0, wil: 0 },
+  { str: 0, agi: 0, int: 0, wil: 0 },
+];
+const S_CTX: MemberContext = {
+  op: GAME_DATA.operators[0],
+  baseStats: GAME_DATA.operators[0].statsLv90,
+  kit: getOperatorKit(GAME_DATA.operators[0].id),
+  isControlled: false,
+  comboTriggered: false,
+  selfInflictMask: 0,
+  selfConsumeMask: 0,
+  teamStatusMask: 0,
+  battleInflictMask: 0,
+  comboInflictMask: 0,
+  ultInflictMask: 0,
+  battleConsumeMask: 0,
+  comboConsumeMask: 0,
+  hasHeatSuscBuff: false,
+  targetMode: 'boss',
+  kitCritRateAvg: 0,
+  battleCasts: 0,
+  comboCasts: 0,
+  estUltCasts: 0,
+  totalTeamBsCasts: 0,
+  avgVulnStacks: 0,
+  maxVulnStacksWindow: 0,
+  vulnProcFrac: 0,
+  vulnPer30s: 0,
+  vulnConsumersCount: 1,
+  consumedReactionLevel: 1,
+  consumedInflictStacks: 0,
+  selfArtsInflictPer30s: 0,
+  selfArtsBurstPer30s: 0,
+  selfReactionAppsPer30s: 0,
+  selfReactionConsumesPer30s: 0,
+  selfPhysStatusAppsPer30s: 0,
+  selfVulnAppsPer30s: 0,
+  selfLiftAppsPer30s: 0,
+  selfHeatInflictPer30s: 0,
+  selfCrystalOrSolidPer30s: 0,
+  combustAndCorrodePer30s: 0,
+};
+
+interface NsDedupeSlot {
+  key: string;
+  label: string;
+  stat: NonStackStatKey;
+  value: number;
+  providerIdx: number;
+  excludeSelf: boolean;
+  excludeElement: Element | null;
+}
+const S_NS_POOL: NsDedupeSlot[] = Array.from({ length: 24 }, () => ({
+  key: '',
+  label: '',
+  stat: 'teamAtkPct',
+  value: 0,
+  providerIdx: 0,
+  excludeSelf: false,
+  excludeElement: null,
+}));
+
+const S_FINAL_ATKS = [0, 0, 0, 0];
+const S_CRIT_RATES = [0, 0, 0, 0];
+const S_CRIT_DMGS = [0, 0, 0, 0];
+const S_AIS = [0, 0, 0, 0];
+const S_BASIC_30 = [0, 0, 0, 0];
+const S_BATTLE_30 = [0, 0, 0, 0];
+const S_COMBO_30 = [0, 0, 0, 0];
+const S_ULT_30 = [0, 0, 0, 0];
+const S_REACT_30 = [0, 0, 0, 0];
+const S_EFF_BASIC_CYC = [0, 0, 0, 0];
+
+const S_LINK_MEM = new Int32Array(8);
+const S_LINK_IS_BS = new Uint8Array(8);
+const S_LINK_CASTS = new Float64Array(8);
+const S_LINK_GAIN = new Float64Array(8);
+const S_LINK_ORDER = new Int32Array(8);
+
+function sort4IndicesDesc(order: number[], scores: number[]): void {
+  order[0] = 0;
+  order[1] = 1;
+  order[2] = 2;
+  order[3] = 3;
+  for (let i = 1; i < 4; i++) {
+    const cur = order[i];
+    const curSc = scores[cur];
+    let j = i - 1;
+    while (j >= 0 && scores[order[j]] < curSc) {
+      order[j + 1] = order[j];
+      j--;
+    }
+    order[j + 1] = cur;
+  }
+}
+
+// ==================== HOISTED TOP-LEVEL HELPERS (ZERO CLOSURES!) ====================
+function estimateRatesScratch(pilotIdx: number): void {
+  resetRates(S_RATES);
+  for (let i = 0; i < 4; i++) {
+    const p = S_POT_ADJ[i];
+    const k = S_KITS[i];
+    const estBs = k.battle.minRecastSec >= 20 ? 1.0 : i === pilotIdx ? 2.2 : 1.4;
+    const estUlt = Math.min(
+      CYCLE_SEC / Math.max(12, k.ultimate.cd),
+      120 / Math.max(70, k.ultimate.energyCost)
+    );
+    tallyMaskRates(p.battleInflictMask, estBs, S_RATES);
+    tallyMaskRates(p.ultInflictMask, estUlt, S_RATES);
+    if (S_COMBO_MAX[i] > 0) {
+      const estCb = Math.min(S_COMBO_MAX[i], CYCLE_SEC / Math.max(6, k.combo.cd));
+      tallyMaskRates(p.comboInflictMask, estCb, S_RATES);
+    }
+  }
+  finalizeCrossElementRates(S_RATES);
+}
+
+function applyKitBuffListScratch(
+  providerIdx: number,
+  pilotIdx: number,
+  buffs: BuffEffect[] | undefined,
+  casts: number,
+  reliability: number,
+  buildFullResult: boolean,
+  teamBuffSummary: string[] | null,
+  activeBuffsByMember: string[][] | null
+): void {
+  if (!buffs || casts * reliability <= 0.05) return;
+  const providerAttrs = S_ATTRS[providerIdx];
+  const providerOp = S_OPS[providerIdx];
+
+  for (let b = 0; b < buffs.length; b++) {
+    const bf = buffs[b];
+    if (bf.stat === 'link') {
+      if (buildFullResult) {
+        const tag = `${providerOp.name}: ${bf.label}`;
+        activeBuffsByMember![providerIdx].push(bf.label);
+        if (!teamBuffSummary!.includes(tag)) teamBuffSummary!.push(tag);
+      }
+      continue;
+    }
+
+    const uptime =
+      (bf.durationSec ? Math.min(1, (casts * bf.durationSec) / CYCLE_SEC) : 1) * reliability;
+    let rawVal = bf.value;
+    if (bf.scaleAttr && bf.scalePerPoint) {
+      const sa = bf.scaleAttr;
+      const attrVal =
+        sa === 'str'
+          ? providerAttrs.str
+          : sa === 'agi'
+            ? providerAttrs.agi
+            : sa === 'int'
+              ? providerAttrs.int
+              : providerAttrs.wil;
+      const scaled = attrVal * bf.scalePerPoint;
+      rawVal = bf.scaleMax ? Math.min(bf.scaleMax, rawVal + scaled) : rawVal + scaled;
+    }
+    const effVal = rawVal * uptime;
+    if (effVal <= 0.001) continue;
+
+    if (buildFullResult && bf.target !== 'self') {
+      const pctStr =
+        bf.stat === 'artsIntensity'
+          ? `+${Math.round(effVal)}`
+          : `+${Math.round(effVal * 100)}%`;
+      const tag = `${providerOp.name}: ${bf.label} (${pctStr} avg)`;
+      activeBuffsByMember![providerIdx].push(bf.label);
+      if (!teamBuffSummary!.includes(tag)) teamBuffSummary!.push(tag);
+    }
+
+    for (let j = 0; j < 4; j++) {
+      if (bf.target === 'self' && j !== providerIdx) continue;
+      if (bf.target === 'other_teammates' && j === providerIdx) continue;
+      if (bf.target === 'controlled' && j !== pilotIdx) continue;
+      if (bf.professions && !bf.professions.includes(S_OPS[j].profession)) continue;
+
+      const m = S_EXTRA[j];
+      if (bf.stat === 'atkPct') m.atkPct += effVal;
+      else if (bf.stat === 'allDmgPct') m.allDmgPct += effVal;
+      else if (bf.stat === 'artsDmgPct') m.artsDmgPct += effVal;
+      else if (bf.stat === 'physDmgPct') m.physDmgPct += effVal;
+      else if (bf.stat === 'heatDmgPct') m.heatDmgPct += effVal;
+      else if (bf.stat === 'electricDmgPct') m.electricDmgPct += effVal;
+      else if (bf.stat === 'cryoDmgPct') m.cryoDmgPct += effVal;
+      else if (bf.stat === 'natureDmgPct') m.natureDmgPct += effVal;
+      else if (bf.stat === 'artsIntensity') m.artsIntensity += effVal;
+      else if (bf.stat === 'ampAll') m.ampAll += effVal;
+      else if (bf.stat === 'ampArts') m.ampArts += effVal;
+      else if (bf.stat === 'ampPhysical') m.ampPhysical += effVal;
+      else if (bf.stat === 'ampHeat') m.ampHeat += effVal;
+      else if (bf.stat === 'ampElectric') m.ampElectric += effVal;
+      else if (bf.stat === 'ampCryo') m.ampCryo += effVal;
+      else if (bf.stat === 'ampNature') m.ampNature += effVal;
+      else if (bf.stat === 'suscAll') m.suscAll += effVal;
+      else if (bf.stat === 'suscArts') m.suscArts += effVal;
+      else if (bf.stat === 'suscPhysical') m.suscPhysical += effVal;
+      else if (bf.stat === 'suscHeat') m.suscHeat += effVal;
+      else if (bf.stat === 'suscElectric') m.suscElectric += effVal;
+      else if (bf.stat === 'suscCryo') m.suscCryo += effVal;
+      else if (bf.stat === 'suscNature') m.suscNature += effVal;
+      else if (bf.stat === 'resShredAll') m.resShredAll += effVal;
+      else if (bf.stat === 'resShredArts') m.resShredArts += effVal;
+      else if (bf.stat === 'critRate') S_BAGS[j].critRate += effVal;
+      else if (bf.stat === 'critDmg') S_BAGS[j].critDmg += effVal;
+    }
+  }
+}
+
+function getAmpTop(extra: ExtraBuffAccumulator, el: Element): number {
+  return (
+    1 +
+    extra.ampAll +
+    (el === 'Physical'
+      ? extra.ampPhysical
+      : extra.ampArts +
+        (el === 'Heat'
+          ? extra.ampHeat
+          : el === 'Electric'
+            ? extra.ampElectric
+            : el === 'Cryo'
+              ? extra.ampCryo
+              : extra.ampNature))
+  );
+}
+
+function getSuscTop(extra: ExtraBuffAccumulator, el: Element): number {
+  return (
+    1 +
+    extra.suscAll +
+    (el === 'Physical'
+      ? extra.suscPhysical
+      : extra.suscArts +
+        (el === 'Heat'
+          ? extra.suscHeat
+          : el === 'Electric'
+            ? extra.suscElectric
+            : el === 'Cryo'
+              ? extra.suscCryo
+              : extra.suscNature))
+  );
+}
+
+function getResFactorTop(
+  enemyRes: number,
+  extra: ExtraBuffAccumulator,
+  opEl: Element,
+  resIgnoreSelf: number,
+  el: Element
+): number {
+  const elIgnore = el === opEl ? resIgnoreSelf : 0;
+  const shred = extra.resShredAll + (el === 'Physical' ? 0 : extra.resShredArts);
+  return Math.max(0.1, (100 - (enemyRes - shred - elIgnore)) / 100);
+}
+
+function calcDirectDmgTop(
+  finalAtk: number,
+  mult: number,
+  el: Element,
+  skillTypeBonus: number,
+  cMult: number,
+  bag: StatBag,
+  extra: ExtraBuffAccumulator,
+  staggerUptime: number,
+  staggerMult: number,
+  defFactor: number,
+  enemyRes: number,
+  opEl: Element,
+  resIgnoreSelf: number
+): number {
+  if (mult <= 0) return 0;
+  const elDmg =
+    getElementDmgFromBag(bag, el) +
+    (el === 'Physical'
+      ? extra.physDmgPct
+      : extra.artsDmgPct +
+        (el === 'Heat'
+          ? extra.heatDmgPct
+          : el === 'Electric'
+            ? extra.electricDmgPct
+            : el === 'Cryo'
+              ? extra.cryoDmgPct
+              : extra.natureDmgPct));
+  const dmgBonus =
+    1 + bag.allDmgPct + extra.allDmgPct + elDmg + skillTypeBonus + bag.staggerDmgPct * staggerUptime;
+  return (
+    finalAtk *
+    mult *
+    cMult *
+    dmgBonus *
+    getAmpTop(extra, el) *
+    getSuscTop(extra, el) *
+    defFactor *
+    getResFactorTop(enemyRes, extra, opEl, resIgnoreSelf, el) *
+    staggerMult
+  );
+}
+
+function calcTransformativeDmgTop(
+  finalAtk: number,
+  multTimesLv: number,
+  el: Element,
+  artsIntensity: number,
+  reactBoost: number,
+  extraScale: number,
+  extra: ExtraBuffAccumulator,
+  staggerMult: number,
+  defFactor: number,
+  enemyRes: number,
+  opEl: Element,
+  resIgnoreSelf: number
+): number {
+  if (multTimesLv <= 0) return 0;
+  return (
+    finalAtk *
+    multTimesLv *
+    (1 + artsIntensity / 100 + reactBoost) *
+    extraScale *
+    getAmpTop(extra, el) *
+    getSuscTop(extra, el) *
+    staggerMult *
+    defFactor *
+    getResFactorTop(enemyRes, extra, opEl, resIgnoreSelf, el)
+  );
+}
+
+/**
+ * Shared game-accurate combat evaluator with ZERO nested closures and ZERO heap allocations
+ * when `buildFullResult === false`.
+ */
+function evaluateTeamByIndices(
+  pilotIdx: number,
+  i0: number,
+  i1: number,
+  i2: number,
+  i3: number,
+  weaponsArr: WeaponRaw[],
+  wPotsArr: number[],
+  gearArr: GearLoadout[],
+  gearVecArr: GearStatVector[],
+  settings: OptimizerSettings,
+  precomputedKits: PotentialAdjustedKit[] | null,
+  buildFullResult: false
+): number;
+function evaluateTeamByIndices(
+  pilotIdx: number,
+  i0: number,
+  i1: number,
+  i2: number,
+  i3: number,
+  weaponsArr: WeaponRaw[],
+  wPotsArr: number[],
+  gearArr: GearLoadout[],
+  gearVecArr: GearStatVector[],
+  settings: OptimizerSettings,
+  precomputedKits: PotentialAdjustedKit[] | null,
+  buildFullResult: true
+): TeamResult;
+function evaluateTeamByIndices(
+  pilotIdx: number,
+  i0: number,
+  i1: number,
+  i2: number,
+  i3: number,
+  weaponsArr: WeaponRaw[],
+  wPotsArr: number[],
+  gearArr: GearLoadout[],
+  gearVecArr: GearStatVector[],
+  settings: OptimizerSettings,
+  precomputedKits: PotentialAdjustedKit[] | null,
+  buildFullResult: boolean
+): number | TeamResult {
+  const isLv80 = settings.levelPreset === 'lv80';
+  const targetMode: TargetMode = settings.targetMode ?? 'boss';
+  const isAoe = targetMode === 'aoe';
+  const enemyDef = settings.enemyDef ?? 100;
+  const enemyRes = settings.enemyRes ?? 20;
+
+  const allOps = GAME_DATA.operators;
+  S_OPS[0] = allOps[i0];
+  S_OPS[1] = allOps[i1];
+  S_OPS[2] = allOps[i2];
+  S_OPS[3] = allOps[i3];
+
+  if (precomputedKits) {
+    S_POT_ADJ[0] = precomputedKits[i0];
+    S_POT_ADJ[1] = precomputedKits[i1];
+    S_POT_ADJ[2] = precomputedKits[i2];
+    S_POT_ADJ[3] = precomputedKits[i3];
+    S_OP_POTS[0] = S_POT_ADJ[0].pot;
+    S_OP_POTS[1] = S_POT_ADJ[1].pot;
+    S_OP_POTS[2] = S_POT_ADJ[2].pot;
+    S_OP_POTS[3] = S_POT_ADJ[3].pot;
+  } else {
+    S_OP_POTS[0] = resolveOperatorPotential(S_OPS[0].id, settings);
+    S_OP_POTS[1] = resolveOperatorPotential(S_OPS[1].id, settings);
+    S_OP_POTS[2] = resolveOperatorPotential(S_OPS[2].id, settings);
+    S_OP_POTS[3] = resolveOperatorPotential(S_OPS[3].id, settings);
+    S_POT_ADJ[0] = applyOperatorPotential(getOperatorKit(S_OPS[0].id), S_OPS[0], S_OP_POTS[0], targetMode);
+    S_POT_ADJ[1] = applyOperatorPotential(getOperatorKit(S_OPS[1].id), S_OPS[1], S_OP_POTS[1], targetMode);
+    S_POT_ADJ[2] = applyOperatorPotential(getOperatorKit(S_OPS[2].id), S_OPS[2], S_OP_POTS[2], targetMode);
+    S_POT_ADJ[3] = applyOperatorPotential(getOperatorKit(S_OPS[3].id), S_OPS[3], S_OP_POTS[3], targetMode);
+  }
+
+  S_KITS[0] = S_POT_ADJ[0].kit;
+  S_KITS[1] = S_POT_ADJ[1].kit;
+  S_KITS[2] = S_POT_ADJ[2].kit;
+  S_KITS[3] = S_POT_ADJ[3].kit;
+
+  const pilotOp = S_OPS[pilotIdx];
+  const pilotKit = S_KITS[pilotIdx];
+
+  // 1. Seed status bitmasks & resolve 2-pass Combo triggers
+  let teamStatusMask = 0;
+  for (let i = 0; i < 4; i++) {
+    const p = S_POT_ADJ[i];
+    const inf = p.battleInflictMask | p.ultInflictMask;
+    S_SELF_INF[i] = inf;
+    S_SELF_CON[i] = p.battleConsumeMask | p.ultConsumeMask;
+    S_COMBO_MAX[i] = 0;
+    teamStatusMask |= inf;
+  }
+
+  estimateRatesScratch(pilotIdx);
+
+  for (let pass = 0; pass < 2; pass++) {
+    if (S_RATES.vulnPer30s >= 0.8) teamStatusMask |= STATUS_BIT.vulnerability;
+    if (S_RATES.electrificationPer30s >= 0.6) teamStatusMask |= STATUS_BIT.electrification;
+    if (S_RATES.combustionPer30s >= 0.6) teamStatusMask |= STATUS_BIT.combustion;
+    if (S_RATES.solidificationPer30s >= 0.6) teamStatusMask |= STATUS_BIT.solidification;
+    if (S_RATES.corrosionPer30s >= 0.6) teamStatusMask |= STATUS_BIT.corrosion;
+    if (S_RATES.artsInflictPer30s >= 1.5) teamStatusMask |= STATUS_BIT.arts_burst;
+
+    let totalEstCb = 0;
+    for (let i = 0; i < 4; i++) {
+      if (S_COMBO_MAX[i] > 0) {
+        totalEstCb += Math.min(S_COMBO_MAX[i], CYCLE_SEC / Math.max(6, S_KITS[i].combo.cd));
+      }
+    }
+
+    let anyCombo = false;
+    for (let i = 0; i < 4; i++) {
+      const ownEst =
+        S_COMBO_MAX[i] > 0
+          ? Math.min(S_COMBO_MAX[i], CYCLE_SEC / Math.max(6, S_KITS[i].combo.cd))
+          : 0;
+      const otherEst = Math.max(totalEstCb - ownEst, pass === 0 ? 1.5 : 0);
+      const cm = checkComboMaxTriggers(
+        S_KITS[i].combo.trigger,
+        S_OPS[i].id,
+        teamStatusMask,
+        otherEst,
+        S_RATES
+      );
+      S_COMBO_MAX[i] = cm;
+      if (cm > 0) anyCombo = true;
+    }
+
+    if (!anyCombo) break;
+
+    let addedComboInflict = 0;
+    for (let i = 0; i < 4; i++) {
+      if (S_COMBO_MAX[i] > 0) {
+        const cim = S_POT_ADJ[i].comboInflictMask;
+        addedComboInflict |= cim & ~S_SELF_INF[i];
+        S_SELF_INF[i] |= cim;
+        S_SELF_CON[i] |= S_POT_ADJ[i].comboConsumeMask;
+        teamStatusMask |= cim;
+      }
+    }
+
+    if (pass === 0 || addedComboInflict !== 0) {
+      estimateRatesScratch(pilotIdx);
+    }
+    if (
+      pass === 0 &&
+      addedComboInflict === 0 &&
+      S_KITS[0].combo.trigger !== 'on_teammate_combo' &&
+      S_KITS[1].combo.trigger !== 'on_teammate_combo' &&
+      S_KITS[2].combo.trigger !== 'on_teammate_combo' &&
+      S_KITS[3].combo.trigger !== 'on_teammate_combo'
+    ) {
+      break;
+    }
+  }
+
+  // 2. Pre-resolve Combo CDR -> EXACT comboCasts & battleCasts BEFORE StatBag build!
+  S_PRE_CDR[0] = 0;
+  S_PRE_CDR[1] = 0;
+  S_PRE_CDR[2] = 0;
+  S_PRE_CDR[3] = 0;
+
+  for (let i = 0; i < 4; i++) {
+    const suit = gearArr[i].activeSuit;
+    if (suit && (suit.id === 'suit_atb01' || suit.id === 'suit_combo_cd01')) {
+      S_PRE_CDR[i] += 1 - (suit.bb.comboskill_cooldown ?? 0.85);
+    }
+    const pbs = S_KITS[i].talents.passiveBuffs;
+    if (pbs) {
+      for (let b = 0; b < pbs.length; b++) {
+        const bf = pbs[b];
+        if (bf.stat !== 'comboCdr') continue;
+        if (bf.target === 'self') S_PRE_CDR[i] += bf.value;
+        else if (bf.target === 'controlled') S_PRE_CDR[pilotIdx] += bf.value;
+        else if (bf.target === 'team') {
+          S_PRE_CDR[0] += bf.value;
+          S_PRE_CDR[1] += bf.value;
+          S_PRE_CDR[2] += bf.value;
+          S_PRE_CDR[3] += bf.value;
+        }
+      }
+    }
+  }
+
+  for (let i = 0; i < 4; i++) {
+    if (S_COMBO_MAX[i] > 0) {
+      const effCd = Math.max(2.5, S_KITS[i].combo.cd * (1 - Math.min(0.65, S_PRE_CDR[i])));
+      S_COMBO_CASTS[i] = Math.min(CYCLE_SEC / effCd, S_COMBO_MAX[i]);
+    } else {
+      S_COMBO_CASTS[i] = 0;
+    }
+  }
+
+  let vulnConsumersCount = 0;
+  for (let i = 0; i < 4; i++) {
+    if ((S_SELF_CON[i] & STATUS_BIT.vulnerability) !== 0) vulnConsumersCount++;
+  }
+  let avgVulnStacksPerConsume =
+    vulnConsumersCount > 0
+      ? Math.min(4, Math.max(0, S_RATES.vulnPer30s / Math.max(1.4, vulnConsumersCount * 1.6)))
+      : 0;
+  let steelOathRatio = Math.min(1, Math.max(0.15, S_RATES.physStatusPer30s / 5.5));
+  let elecConsumeRatio = Math.min(1, S_RATES.electrificationPer30s / 2.2);
+
+  const pilotFsCyclesForSp = (CYCLE_SEC * 0.72) / pilotKit.basicCycleSec;
+  const pilotFinalStrikeSp = pilotFsCyclesForSp * pilotOp.basicChain.finalStrikeSp;
+
+  let comboSpTotal = 0;
+  let estUltSpTotal = 0;
+
+  for (let i = 0; i < 4; i++) {
+    const id = S_OPS[i].id;
+    const rawBs = S_KITS[i].battle.spReturn;
+    if (id === 'chr_0029_pograni') {
+      const stackSp =
+        avgVulnStacksPerConsume <= 0.3
+          ? 0
+          : Math.min(35, Math.max(5, avgVulnStacksPerConsume * 9 - 2));
+      const p1Extra = S_OP_POTS[i] >= 1 ? (isAoe ? 15 : 5) : 0;
+      S_BS_RET[i] = stackSp + p1Extra;
+    } else if (rawBs > 0) {
+      if (id === 'chr_0007_ikut') S_BS_RET[i] = rawBs * elecConsumeRatio;
+      else if (id === 'chr_0003_endminf')
+        S_BS_RET[i] = rawBs * Math.min(1, S_COMBO_CASTS[i] / 2.0);
+      else if (id === 'chr_0024_deepfin')
+        S_BS_RET[i] = rawBs * Math.min(1, S_RATES.cryoInflictPer30s / 2);
+      else S_BS_RET[i] = rawBs;
+    } else {
+      S_BS_RET[i] = 0;
+    }
+
+    const rawCb = S_KITS[i].combo.spReturn;
+    S_CB_RET[i] =
+      rawCb > 0
+        ? id === 'chr_0029_pograni'
+          ? rawCb * Math.min(1, avgVulnStacksPerConsume / 3.5)
+          : rawCb
+        : 0;
+    comboSpTotal += S_COMBO_CASTS[i] * S_CB_RET[i];
+
+    const rawUlt = S_KITS[i].ultimate.spReturn;
+    S_ULT_RET[i] = rawUlt > 0 ? (id === 'chr_0029_pograni' ? rawUlt * steelOathRatio : rawUlt) : 0;
+    if (S_ULT_RET[i] > 0) {
+      estUltSpTotal +=
+        S_ULT_RET[i] * Math.min(1.25, CYCLE_SEC / Math.max(22, S_KITS[i].ultimate.cd));
+    }
+  }
+
+  const totalSpGenerated =
+    CYCLE_SEC * PASSIVE_SP_PER_SEC + pilotFinalStrikeSp + comboSpTotal + estUltSpTotal;
+
+  S_BATTLE_CASTS[0] = 0;
+  S_BATTLE_CASTS[1] = 0;
+  S_BATTLE_CASTS[2] = 0;
+  S_BATTLE_CASTS[3] = 0;
+  let remainingSp = totalSpGenerated;
+
+  for (let i = 0; i < 4; i++) {
+    S_SETUP_SCORES[i] =
+      (i === pilotIdx ? 15 : 0) +
+      S_KITS[i].battle.priority +
+      (S_BS_RET[i] >= 20 ? 4 : 0) +
+      (S_KITS[i].battle.spCost <= 50 ? 4 : 0);
+  }
+  sort4IndicesDesc(S_SETUP_ORDER, S_SETUP_SCORES);
+
+  for (let idx = 0; idx < 4; idx++) {
+    const i = S_SETUP_ORDER[idx];
+    const netCost = Math.max(25, S_KITS[i].battle.spCost - S_BS_RET[i]);
+    const desiredMin = Math.min(CYCLE_SEC / Math.max(S_KITS[i].battle.minRecastSec, 15), 1.5);
+    const affordMin = Math.min(desiredMin, Math.max(0, (remainingSp - 15) / netCost));
+    if (affordMin >= 0.45) {
+      S_BATTLE_CASTS[i] += affordMin;
+      remainingSp -= netCost * affordMin;
+    }
+  }
+
+  for (let i = 0; i < 4; i++) {
+    const k = S_KITS[i];
+    const bonusScale = getBattleBonusScale(
+      S_OPS[i].id,
+      k,
+      teamStatusMask,
+      avgVulnStacksPerConsume,
+      elecConsumeRatio,
+      S_RATES,
+      1.8,
+      S_COMBO_CASTS[i]
+    );
+    const effMult = k.battle.mult + (k.battle.bonusMult || 0) * bonusScale;
+    const netCost = Math.max(30, k.battle.spCost - S_BS_RET[i]);
+    S_SPEND_COST[i] = netCost;
+    S_SPEND_MAX[i] = CYCLE_SEC / Math.max(4.5, k.battle.minRecastSec);
+    S_SPEND_VAL[i] =
+      (effMult / netCost) * (i === pilotIdx ? 1.35 : 1.0) * (k.battle.priority / 7);
+  }
+  sort4IndicesDesc(S_SPEND_ORDER, S_SPEND_VAL);
+
+  for (let idx = 0; idx < 4; idx++) {
+    if (remainingSp <= 20) break;
+    const i = S_SPEND_ORDER[idx];
+    const headroom = Math.max(0, S_SPEND_MAX[i] - S_BATTLE_CASTS[i]);
+    const canAfford = remainingSp / S_SPEND_COST[i];
+    const add = Math.min(headroom, canAfford);
+    if (add > 0) {
+      S_BATTLE_CASTS[i] += add;
+      remainingSp -= add * S_SPEND_COST[i];
+    }
+  }
+
+  const totalTeamBsCasts =
+    S_BATTLE_CASTS[0] + S_BATTLE_CASTS[1] + S_BATTLE_CASTS[2] + S_BATTLE_CASTS[3];
+  let totalSpSpent = 0;
+  let totalBsSpReturn = 0;
+  for (let i = 0; i < 4; i++) {
+    totalSpSpent += S_BATTLE_CASTS[i] * S_KITS[i].battle.spCost;
+    totalBsSpReturn += S_BATTLE_CASTS[i] * S_BS_RET[i];
+  }
+
+  const teamSharedBsUsp = totalSpSpent * 0.065;
+  const prevHeatInflict = S_RATES.heatInflictPer30s;
+  const prevCryoNatInflict = S_RATES.cryoInflictPer30s + S_RATES.natureInflictPer30s;
+  const prevNatInflict = S_RATES.natureInflictPer30s;
+
+  resetRates(S_RATES);
+  for (let i = 0; i < 4; i++) {
+    const k = S_KITS[i];
+    const id = S_OPS[i].id;
+    let selfExtraUsp = k.talents.extraUspPerCycle || 0;
+    if (id === 'chr_0016_laevat') {
+      const ultHeat = prevHeatInflict >= 0.8 ? 1.4 : 0.4;
+      const mStacks = S_BATTLE_CASTS[i] * 0.65 + S_COMBO_CASTS[i] + prevHeatInflict * 1.25 + ultHeat;
+      const enh4Casts = Math.min(S_BATTLE_CASTS[i], Math.max(0, (mStacks - 0.8) / 4));
+      selfExtraUsp += enh4Casts * 100;
+      const bsE = teamSharedBsUsp;
+      const cbE = S_COMBO_CASTS[i] * k.combo.uspGain;
+      S_PRE_ULT[i] = Math.min(
+        CYCLE_SEC / Math.max(10, k.ultimate.cd),
+        ((bsE + cbE + selfExtraUsp) * 1.15) / Math.max(40, k.ultimate.energyCost)
+      );
+      tallyMaskRates(S_POT_ADJ[i].battleInflictMask, enh4Casts, S_RATES);
+      tallyMaskRates(S_POT_ADJ[i].comboInflictMask, S_COMBO_CASTS[i], S_RATES);
+      tallyMaskRates(S_POT_ADJ[i].ultInflictMask, S_PRE_ULT[i], S_RATES);
+      continue;
+    } else if (id === 'chr_0017_yvonne') {
+      if (prevCryoNatInflict >= 0.6) {
+        const enhBs = Math.min(S_BATTLE_CASTS[i], prevCryoNatInflict);
+        const avgLayers = Math.min(2.5, Math.max(1, prevCryoNatInflict / Math.max(1, enhBs)));
+        selfExtraUsp += enhBs * (10 + 30 * avgLayers);
+      }
+    } else if (id === 'chr_0034_typhoea') {
+      selfExtraUsp += Math.min(S_BATTLE_CASTS[i] * 5, prevNatInflict) * 12;
+    } else if (id === 'chr_0030_zhuangfy') {
+      selfExtraUsp += S_BATTLE_CASTS[i] * (9 + 18 * elecConsumeRatio);
+    }
+
+    const bsE = k.ultimate.selfEnergyOnly ? S_BATTLE_CASTS[i] * 16 : teamSharedBsUsp;
+    const cbE = S_COMBO_CASTS[i] * k.combo.uspGain;
+    S_PRE_ULT[i] = Math.min(
+      CYCLE_SEC / Math.max(10, k.ultimate.cd),
+      ((bsE + cbE + selfExtraUsp) * 1.15) / Math.max(40, k.ultimate.energyCost)
+    );
+
+    tallyMaskRates(S_POT_ADJ[i].battleInflictMask, S_BATTLE_CASTS[i], S_RATES);
+    tallyMaskRates(S_POT_ADJ[i].comboInflictMask, S_COMBO_CASTS[i], S_RATES);
+    tallyMaskRates(S_POT_ADJ[i].ultInflictMask, S_PRE_ULT[i], S_RATES);
+  }
+  finalizeCrossElementRates(S_RATES);
+
+  // Re-clamp infliction/reaction-gated Combos against actual post-SP infliction rates
+  let postClamped = false;
+  for (let i = 0; i < 4; i++) {
+    if (S_COMBO_CASTS[i] <= 0) continue;
+    const tr = S_KITS[i].combo.trigger;
+    if (
+      tr === 'on_vulnerability_and_arts' ||
+      tr === 'on_heat_consume' ||
+      tr === 'on_cryo_or_heat_consume' ||
+      tr === 'on_electrification_or_consume'
+    ) {
+      const postMax = checkComboMaxTriggers(tr, S_OPS[i].id, teamStatusMask, 2.0, S_RATES);
+      if (postMax < S_COMBO_CASTS[i]) {
+        S_COMBO_CASTS[i] = postMax;
+        if (postMax <= 0) S_COMBO_MAX[i] = 0;
+        postClamped = true;
+      }
+    }
+  }
+  if (postClamped) {
+    resetRates(S_RATES);
+    for (let i = 0; i < 4; i++) {
+      tallyMaskRates(S_POT_ADJ[i].battleInflictMask, S_BATTLE_CASTS[i], S_RATES);
+      tallyMaskRates(S_POT_ADJ[i].comboInflictMask, S_COMBO_CASTS[i], S_RATES);
+      tallyMaskRates(S_POT_ADJ[i].ultInflictMask, S_PRE_ULT[i], S_RATES);
+    }
+    finalizeCrossElementRates(S_RATES);
+  }
+
+  let totalVulnConsumeCasts = 0;
+  for (let i = 0; i < 4; i++) {
+    const p = S_POT_ADJ[i];
+    if ((p.battleConsumeMask & STATUS_BIT.vulnerability) !== 0)
+      totalVulnConsumeCasts += S_BATTLE_CASTS[i];
+    if ((p.comboConsumeMask & STATUS_BIT.vulnerability) !== 0)
+      totalVulnConsumeCasts += S_COMBO_CASTS[i];
+    if ((p.ultConsumeMask & STATUS_BIT.vulnerability) !== 0)
+      totalVulnConsumeCasts += S_PRE_ULT[i];
+  }
+  const vTotal = S_RATES.vulnPer30s;
+  const vulnEffStacksOnHit =
+    vTotal >= 0.7 && totalVulnConsumeCasts > 0
+      ? Math.min(4, Math.max(1, Math.min(vTotal, 1.0 + vTotal * 0.58)))
+      : 0;
+  const vulnProcFrac =
+    vulnEffStacksOnHit > 0 && totalVulnConsumeCasts > 0
+      ? Math.min(1, vTotal / Math.max(0.5, totalVulnConsumeCasts * vulnEffStacksOnHit))
+      : 0;
+  avgVulnStacksPerConsume =
+    vulnEffStacksOnHit > 0 ? vulnEffStacksOnHit * Math.min(1, vulnProcFrac * 1.35) : 0;
+  // Max Vulnerability stacks consumed in a 20s window (for 20s max-stack passives like Grizzled Edge & Amaranthine Tassel)
+  const maxVulnStacksWindow =
+    vTotal >= 0.7 ? Math.min(4, Math.max(vulnEffStacksOnHit, vTotal * 0.85)) : 0;
+
+  steelOathRatio = Math.min(1, Math.max(0.15, S_RATES.physStatusPer30s / 5.5));
+  elecConsumeRatio = Math.min(1, S_RATES.electrificationPer30s / 2.2);
+
+  let hasZhuangCombo = false;
+  for (let i = 0; i < 4; i++) {
+    if (S_OPS[i].id === 'chr_0030_zhuangfy' && S_COMBO_MAX[i] > 0) hasZhuangCombo = true;
+  }
+  const sElec = Math.min(
+    4,
+    1 + Math.max(0, (S_RATES.elecInflictPer30s - 1.5) * 0.4) + (hasZhuangCombo ? 0.85 : 0)
+  );
+  const sCorr = Math.min(4, 1 + Math.max(0, (S_RATES.natureInflictPer30s - 1.2) * 0.45));
+  const sComb = Math.min(4, 1 + Math.max(0, (S_RATES.heatInflictPer30s - 1.5) * 0.4));
+  const sSolid = Math.min(4, 1 + Math.max(0, (S_RATES.cryoInflictPer30s - 1.5) * 0.4));
+
+  for (let i = 0; i < 4; i++) {
+    S_SELF_ARTS_INF[i] = 0;
+    S_SELF_ARTS_BURST[i] = 0;
+    S_SELF_REACT_APP[i] = 0;
+    S_SELF_COMB_APP[i] = 0;
+    S_SELF_REACT_CON[i] = 0;
+    S_SELF_PHYS_STAT[i] = 0;
+    S_SELF_VULN_APP[i] = 0;
+    S_SELF_LIFT_APP[i] = 0;
+    S_SELF_HEAT_INF[i] = 0;
+    S_SELF_CRYS_SOL[i] = 0;
+
+    const p = S_POT_ADJ[i];
+    const id = S_OPS[i].id;
+    const el = S_OPS[i].element;
+    const elRate =
+      el === 'Electric'
+        ? S_RATES.elecInflictPer30s
+        : el === 'Heat'
+          ? S_RATES.heatInflictPer30s
+          : el === 'Cryo'
+            ? S_RATES.cryoInflictPer30s
+            : el === 'Nature'
+              ? S_RATES.natureInflictPer30s
+              : 0;
+
+    for (let s = 0; s < 3; s++) {
+      const c = s === 0 ? S_BATTLE_CASTS[i] : s === 1 ? S_COMBO_CASTS[i] : S_PRE_ULT[i];
+      if (c <= 0) continue;
+      const im = s === 0 ? p.battleInflictMask : s === 1 ? p.comboInflictMask : p.ultInflictMask;
+      const cm = s === 0 ? p.battleConsumeMask : s === 1 ? p.comboConsumeMask : p.ultConsumeMask;
+
+      if ((im & ARTS_INFLICT_MASK) !== 0) {
+        S_SELF_ARTS_INF[i] += c;
+        if (elRate >= 1.6) {
+          S_SELF_ARTS_BURST[i] += c * Math.min(0.85, Math.max(0, (elRate - 1.1) / elRate));
+        }
+      }
+      if ((im & STATUS_BIT.arts_burst) !== 0) {
+        if (id === 'chr_0034_typhoea' && s === 0) {
+          const extraArrows = Math.min(
+            2.8,
+            S_RATES.natureInflictPer30s * 0.85 + S_COMBO_CASTS[i] * 0.6
+          );
+          S_SELF_ARTS_BURST[i] += c * ((i === pilotIdx ? 1.0 : 0.4) + extraArrows);
+        } else if (id === 'chr_0034_typhoea' && s === 2) {
+          S_SELF_ARTS_BURST[i] += c * 2.0;
+        } else {
+          S_SELF_ARTS_BURST[i] += c;
+        }
+      }
+      if ((im & ARTS_REACTION_MASK) !== 0) {
+        if (id === 'chr_0016_laevat' && s === 0) {
+          const bScale = getBattleBonusScale(
+            id,
+            S_KITS[i],
+            teamStatusMask,
+            avgVulnStacksPerConsume,
+            elecConsumeRatio,
+            S_RATES,
+            S_BATTLE_CASTS[i],
+            S_COMBO_CASTS[i]
+          );
+          S_SELF_REACT_APP[i] += c * bScale;
+          S_SELF_COMB_APP[i] += c * bScale;
+        } else {
+          S_SELF_REACT_APP[i] += c;
+          if ((im & STATUS_BIT.combustion) !== 0) S_SELF_COMB_APP[i] += c;
+        }
+      }
+      if ((cm & ARTS_REACTION_MASK) !== 0) {
+        const avail =
+          ((cm & STATUS_BIT.electrification) !== 0 ? S_RATES.electrificationPer30s : 0) +
+          ((cm & STATUS_BIT.corrosion) !== 0 ? S_RATES.corrosionPer30s : 0) +
+          ((cm & STATUS_BIT.combustion) !== 0 ? S_RATES.combustionPer30s : 0) +
+          ((cm & STATUS_BIT.solidification) !== 0 ? S_RATES.solidificationPer30s : 0);
+        S_SELF_REACT_CON[i] += Math.min(c, avail);
+      }
+      if ((im & PHYS_STATUS_MASK) !== 0) {
+        const both = (im & STATUS_BIT.lift) !== 0 && (im & STATUS_BIT.knockdown) !== 0;
+        S_SELF_PHYS_STAT[i] += c * (both ? 2 : 1);
+      }
+      if ((im & VULN_APPLY_MASK) !== 0) {
+        const both = (im & STATUS_BIT.lift) !== 0 && (im & STATUS_BIT.knockdown) !== 0;
+        S_SELF_VULN_APP[i] += c * (both ? 2 : 1);
+      }
+      if ((im & STATUS_BIT.lift) !== 0) S_SELF_LIFT_APP[i] += c;
+      if ((im & STATUS_BIT.heat_inflict) !== 0) S_SELF_HEAT_INF[i] += c;
+      if ((im & (STATUS_BIT.originium_crystal | STATUS_BIT.solidification)) !== 0) {
+        S_SELF_CRYS_SOL[i] += c;
+      }
+    }
+  }
+
+  const explicitReactSum =
+    S_SELF_REACT_APP[0] + S_SELF_REACT_APP[1] + S_SELF_REACT_APP[2] + S_SELF_REACT_APP[3];
+  const crossPool = Math.max(0, S_RATES.artsReactionPer30s - explicitReactSum);
+  if (crossPool > 0 && S_RATES.artsInflictPer30s > 0) {
+    for (let i = 0; i < 4; i++) {
+      if (S_SELF_ARTS_INF[i] > 0 && (S_SELF_INF[i] & ARTS_REACTION_MASK) === 0) {
+        const share = (S_SELF_ARTS_INF[i] / S_RATES.artsInflictPer30s) * crossPool * 0.5;
+        S_SELF_REACT_APP[i] += share;
+        if (S_OPS[i].element === 'Heat') S_SELF_COMB_APP[i] += share;
+      }
+    }
+  }
+
+  // 3. Build StatBags in-place
+  const combustAndCorrodePer30s = S_RATES.combustionPer30s + S_RATES.corrosionPer30s;
+  const hasEssence = settings.weaponHasEssence;
+
+  for (let i = 0; i < 4; i++) {
+    const op = S_OPS[i];
+    const pAdj = S_POT_ADJ[i];
+    const baseStats = isLv80 ? op.statsLv80 : op.statsLv90;
+    const bag = S_BAGS[i];
+    resetStatBag(bag);
+    const kit = S_KITS[i];
+    const isControlled = i === pilotIdx;
+
+    let kitCritAvg = 0;
+    if (kit.combo.buffs && S_COMBO_CASTS[i] > 0) {
+      for (let b = 0; b < kit.combo.buffs.length; b++) {
+        const bf = kit.combo.buffs[b];
+        if (bf.stat === 'critRate') {
+          kitCritAvg += bf.value * Math.min(1, (S_COMBO_CASTS[i] * (bf.durationSec ?? 12)) / CYCLE_SEC);
+        }
+      }
+    }
+    if (kit.ultimate.buffs && S_PRE_ULT[i] > 0) {
+      for (let b = 0; b < kit.ultimate.buffs.length; b++) {
+        const bf = kit.ultimate.buffs[b];
+        if (bf.stat === 'critRate') {
+          kitCritAvg += bf.value * Math.min(1, (S_PRE_ULT[i] * (bf.durationSec ?? 10)) / CYCLE_SEC);
+        }
+      }
+    }
+
+    applyBakedGearStats(bag, gearVecArr[i]);
+    applyPotentialBonusToBag(bag, pAdj.bonusStats);
+
+    S_CTX.op = op;
+    S_CTX.baseStats = baseStats;
+    S_CTX.kit = kit;
+    S_CTX.isControlled = isControlled;
+    S_CTX.comboTriggered = S_COMBO_MAX[i] > 0;
+    S_CTX.selfInflictMask = S_SELF_INF[i];
+    S_CTX.selfConsumeMask = S_SELF_CON[i];
+    S_CTX.teamStatusMask = teamStatusMask;
+    S_CTX.battleInflictMask = pAdj.battleInflictMask;
+    S_CTX.comboInflictMask = pAdj.comboInflictMask;
+    S_CTX.ultInflictMask = pAdj.ultInflictMask;
+    S_CTX.battleConsumeMask = pAdj.battleConsumeMask;
+    S_CTX.comboConsumeMask = pAdj.comboConsumeMask;
+    S_CTX.hasHeatSuscBuff = pAdj.hasHeatSuscBuff;
+    S_CTX.targetMode = targetMode;
+    S_CTX.kitCritRateAvg = kitCritAvg;
+    S_CTX.battleCasts = S_BATTLE_CASTS[i];
+    S_CTX.comboCasts = S_COMBO_CASTS[i];
+    S_CTX.estUltCasts = S_PRE_ULT[i];
+    S_CTX.totalTeamBsCasts = totalTeamBsCasts;
+    S_CTX.avgVulnStacks = avgVulnStacksPerConsume;
+    S_CTX.maxVulnStacksWindow = maxVulnStacksWindow;
+    S_CTX.vulnProcFrac = vulnProcFrac;
+    S_CTX.vulnPer30s = S_RATES.vulnPer30s;
+    S_CTX.vulnConsumersCount = vulnConsumersCount;
+    S_CTX.consumedReactionLevel =
+      (S_SELF_CON[i] & STATUS_BIT.electrification) !== 0
+        ? sElec
+        : (S_SELF_CON[i] & STATUS_BIT.corrosion) !== 0
+          ? sCorr
+          : 1;
+    S_CTX.consumedInflictStacks =
+      (S_SELF_CON[i] & ARTS_INFLICT_MASK) !== 0
+        ? Math.min(
+            4,
+            Math.max(1, S_RATES.artsInflictPer30s / Math.max(1, S_BATTLE_CASTS[i] + S_COMBO_CASTS[i]))
+          )
+        : 0;
+    S_CTX.selfArtsInflictPer30s = S_SELF_ARTS_INF[i];
+    S_CTX.selfArtsBurstPer30s = S_SELF_ARTS_BURST[i];
+    S_CTX.selfReactionAppsPer30s = S_SELF_REACT_APP[i];
+    S_CTX.selfReactionConsumesPer30s = S_SELF_REACT_CON[i];
+    S_CTX.selfPhysStatusAppsPer30s = S_SELF_PHYS_STAT[i];
+    S_CTX.selfVulnAppsPer30s = S_SELF_VULN_APP[i];
+    S_CTX.selfLiftAppsPer30s = S_SELF_LIFT_APP[i];
+    S_CTX.selfHeatInflictPer30s = S_SELF_HEAT_INF[i];
+    S_CTX.selfCrystalOrSolidPer30s = S_SELF_CRYS_SOL[i];
+    S_CTX.combustAndCorrodePer30s = combustAndCorrodePer30s;
+
+    applyWeaponSkills(bag, weaponsArr[i], wPotsArr[i], hasEssence, S_CTX);
+    applySuitBonus(bag, gearArr[i].activeSuit, S_CTX);
+
+    const pbs = kit.talents.passiveBuffs;
+    if (pbs) {
+      for (let b = 0; b < pbs.length; b++) {
+        const bf = pbs[b];
+        if (bf.target === 'self' && !bf.scaleAttr) {
+          applyBuffToBag(bag, bf.stat, bf.value);
+        }
+      }
+    }
+  }
+
+  // 4. Resolve ALL 4 attributes with exact (1 + allAttrPct) scaling on str, agi, int, AND wil!
+  for (let i = 0; i < 4; i++) {
+    const op = S_OPS[i];
+    const b = S_BAGS[i];
+    const base = isLv80 ? op.statsLv80 : op.statsLv90;
+    const attrs = S_ATTRS[i];
+    const ma = op.mainAttr;
+    const sa = op.subAttr;
+    attrs.str =
+      (base.str + b.str) *
+      (1 + b.allAttrPct + (ma === 'str' ? b.mainAttrPct : sa === 'str' ? b.subAttrPct : 0));
+    attrs.agi =
+      (base.agi + b.agi) *
+      (1 + b.allAttrPct + (ma === 'agi' ? b.mainAttrPct : sa === 'agi' ? b.subAttrPct : 0));
+    attrs.int =
+      (base.int + b.int) *
+      (1 + b.allAttrPct + (ma === 'int' ? b.mainAttrPct : sa === 'int' ? b.subAttrPct : 0));
+    attrs.wil =
+      (base.wil + b.wil) *
+      (1 + b.allAttrPct + (ma === 'wil' ? b.mainAttrPct : sa === 'wil' ? b.subAttrPct : 0));
+
+    const pbs = S_KITS[i].talents.passiveBuffs;
+    if (pbs) {
+      for (let t = 0; t < pbs.length; t++) {
+        const tb = pbs[t];
+        if (tb.target === 'self' && tb.scaleAttr && tb.scalePerPoint) {
+          const scA = tb.scaleAttr;
+          const attrV =
+            scA === 'str'
+              ? attrs.str
+              : scA === 'agi'
+                ? attrs.agi
+                : scA === 'int'
+                  ? attrs.int
+                  : attrs.wil;
+          const val = Math.min(tb.scaleMax ?? 10, attrV * tb.scalePerPoint);
+          applyBuffToBag(b, tb.stat, val);
+        }
+      }
+    }
+  }
+
+  // Team/controlled passive ultGainEff & comboCdr
+  for (let i = 0; i < 4; i++) {
+    const pbs = S_KITS[i].talents.passiveBuffs;
+    if (!pbs) continue;
+    for (let t = 0; t < pbs.length; t++) {
+      const bf = pbs[t];
+      if (bf.target === 'team' || bf.target === 'controlled') {
+        for (let j = 0; j < 4; j++) {
+          if (bf.target === 'controlled' && j !== pilotIdx) continue;
+          if (bf.professions && !bf.professions.includes(S_OPS[j].profession)) continue;
+          applyBuffToBag(S_BAGS[j], bf.stat, bf.value);
+        }
+      }
+    }
+  }
+
+  // 5. Exact Ultimate casts per 30s
+  for (let i = 0; i < 4; i++) {
+    const k = S_KITS[i];
+    const id = S_OPS[i].id;
+    const bsEnergy = k.ultimate.selfEnergyOnly ? S_BATTLE_CASTS[i] * 16 : teamSharedBsUsp;
+    const comboEnergy = S_COMBO_CASTS[i] * k.combo.uspGain;
+    let extraSkillUsp = 0;
+    let unscaledUsp = 0;
+
+    if (id === 'chr_0016_laevat') {
+      const ultHeat = S_RATES.heatInflictPer30s >= 0.8 ? S_PRE_ULT[i] * 1.8 : S_PRE_ULT[i] * 0.6;
+      const mStacks = S_BATTLE_CASTS[i] * 0.65 + S_COMBO_CASTS[i] + S_RATES.heatInflictPer30s * 1.25 + ultHeat;
+      const enh4Casts = Math.min(S_BATTLE_CASTS[i], Math.max(0, (mStacks - 0.8) / 4));
+      extraSkillUsp += enh4Casts * 100;
+    } else if (id === 'chr_0017_yvonne') {
+      const layers = S_RATES.cryoInflictPer30s + S_RATES.natureInflictPer30s;
+      if (layers >= 0.6) {
+        const enhBs = Math.min(S_BATTLE_CASTS[i], layers);
+        const avgLayers = Math.min(2.5, Math.max(1, layers / Math.max(1, enhBs)));
+        extraSkillUsp += enhBs * (10 + 30 * avgLayers);
+      }
+    } else if (id === 'chr_0034_typhoea') {
+      extraSkillUsp += Math.min(S_BATTLE_CASTS[i] * 5, S_RATES.natureInflictPer30s) * 12;
+    } else if (id === 'chr_0030_zhuangfy') {
+      extraSkillUsp += S_BATTLE_CASTS[i] * (9 + 18 * elecConsumeRatio);
+    }
+
+    if (k.talents.extraUspPerCycle) {
+      if (id === 'chr_0003_endminf') unscaledUsp += k.talents.extraUspPerCycle;
+      else extraSkillUsp += k.talents.extraUspPerCycle;
+    }
+
+    const totalEnergy =
+      (bsEnergy + comboEnergy + extraSkillUsp) * (1 + S_BAGS[i].ultGainEff) + unscaledUsp;
+    S_ULT_CASTS[i] = Math.min(
+      totalEnergy / Math.max(40, k.ultimate.energyCost),
+      CYCLE_SEC / Math.max(10, k.ultimate.cd)
+    );
+  }
+
+  // Exact Stagger Uptime
+  const teamPilotFsExtraPoise =
+    S_POT_ADJ[0].pilotFinalStrikeExtraPoise +
+    S_POT_ADJ[1].pilotFinalStrikeExtraPoise +
+    S_POT_ADJ[2].pilotFinalStrikeExtraPoise +
+    S_POT_ADJ[3].pilotFinalStrikeExtraPoise;
+
+  let totalPoisePer30s =
+    pilotFsCyclesForSp *
+    (pilotOp.basicChain.finalStrikeStagger * (1 + S_BAGS[pilotIdx].finalStrikeStaggerPct) +
+      teamPilotFsExtraPoise) *
+    (1 + S_BAGS[pilotIdx].staggerEffPct);
+
+  for (let i = 0; i < 4; i++) {
+    const k = S_KITS[i];
+    const memberPoise =
+      S_BATTLE_CASTS[i] * k.battle.poise +
+      S_COMBO_CASTS[i] * k.combo.poise +
+      S_ULT_CASTS[i] * k.ultimate.poise +
+      S_BAGS[i].extraPoisePer30s;
+    totalPoisePer30s += memberPoise * (1 + S_BAGS[i].staggerEffPct);
+  }
+  const breaksPer30s = totalPoisePer30s / 180;
+  const staggerUptime = Math.min(
+    isAoe ? 0.5 : 0.45,
+    (breaksPer30s * 6 * (isAoe ? 1.2 : 1.0)) / CYCLE_SEC
+  );
+
+  // 6. Aggregate Non-Stacking Gear/Weapon Team Buffs & Operator Kit Buffs
+  resetExtraBuffAcc(S_EXTRA[0]);
+  resetExtraBuffAcc(S_EXTRA[1]);
+  resetExtraBuffAcc(S_EXTRA[2]);
+  resetExtraBuffAcc(S_EXTRA[3]);
+
+  const teamBuffSummary: string[] | null = buildFullResult ? [] : null;
+  const activeBuffsByMember: string[][] | null = buildFullResult ? [[], [], [], []] : null;
+
+  let nsCount = 0;
+  for (let i = 0; i < 4; i++) {
+    const cnt = S_BAGS[i].nonStackCount;
+    const nsList = S_BAGS[i].nonStackBuffs;
+    for (let n = 0; n < cnt; n++) {
+      const ns = nsList[n];
+      let foundIdx = -1;
+      for (let b = 0; b < nsCount; b++) {
+        if (S_NS_POOL[b].key === ns.key) {
+          foundIdx = b;
+          break;
+        }
+      }
+      if (foundIdx === -1) {
+        if (nsCount < S_NS_POOL.length) {
+          const slot = S_NS_POOL[nsCount++];
+          slot.key = ns.key;
+          slot.label = ns.label;
+          slot.stat = ns.stat;
+          slot.value = ns.value;
+          slot.providerIdx = i;
+          slot.excludeSelf = ns.excludeSelf;
+          slot.excludeElement = ns.excludeElement;
+        }
+      } else if (ns.value > S_NS_POOL[foundIdx].value) {
+        const slot = S_NS_POOL[foundIdx];
+        slot.label = ns.label;
+        slot.value = ns.value;
+        slot.providerIdx = i;
+        slot.excludeSelf = ns.excludeSelf;
+        slot.excludeElement = ns.excludeElement;
+      }
+    }
+  }
+
+  for (let b = 0; b < nsCount; b++) {
+    const ns = S_NS_POOL[b];
+    if (buildFullResult) {
+      teamBuffSummary!.push(ns.label);
+      activeBuffsByMember![ns.providerIdx].push(ns.label);
+    }
+    for (let j = 0; j < 4; j++) {
+      if (ns.excludeSelf && j === ns.providerIdx) continue;
+      if (ns.excludeElement && S_OPS[j].element === ns.excludeElement) continue;
+      const m = S_EXTRA[j];
+      if (ns.stat === 'teamAtkPct') m.atkPct += ns.value;
+      else if (ns.stat === 'teamAllDmgPct') m.allDmgPct += ns.value;
+      else if (ns.stat === 'teamArtsDmgPct') m.artsDmgPct += ns.value;
+      else if (ns.stat === 'teamPhysDmgPct') m.physDmgPct += ns.value;
+      else if (ns.stat === 'teamHeatDmgPct') m.heatDmgPct += ns.value;
+      else if (ns.stat === 'teamElectricDmgPct') m.electricDmgPct += ns.value;
+      else if (ns.stat === 'teamArtsIntensity') m.artsIntensity += ns.value;
+      else if (ns.stat === 'enemyArtsTakenPct') m.suscArts += ns.value;
+      else if (ns.stat === 'enemyCryoTakenPct') m.suscCryo += ns.value;
+      else if (ns.stat === 'enemyAllTakenPct') m.suscAll += ns.value;
+    }
+  }
+
+  let linkProcsPer30s = 0;
+  for (let i = 0; i < 4; i++) {
+    const p = S_POT_ADJ[i];
+    if ((p.battleInflictMask & STATUS_BIT.link) !== 0) linkProcsPer30s += S_BATTLE_CASTS[i];
+    if ((p.comboInflictMask & STATUS_BIT.link) !== 0) linkProcsPer30s += S_COMBO_CASTS[i];
+    if ((p.ultInflictMask & STATUS_BIT.link) !== 0) linkProcsPer30s += S_ULT_CASTS[i];
+  }
+
+  for (let i = 0; i < 4; i++) {
+    const id = S_OPS[i].id;
+    const bsRel =
+      id === 'chr_0007_ikut'
+        ? elecConsumeRatio
+        : id === 'chr_0037_minghe'
+          ? Math.min(1, S_COMBO_CASTS[i] / Math.max(0.8, S_BATTLE_CASTS[i]))
+          : id === 'chr_0003_endminf'
+            ? S_RATES.vulnPer30s < 0.7 && S_RATES.physStatusPer30s < 1.2
+              ? 0
+              : Math.min(
+                  1,
+                  Math.min(S_COMBO_CASTS[i], S_RATES.vulnPer30s * 0.9 + 0.3) /
+                    Math.max(0.8, S_BATTLE_CASTS[i])
+                )
+            : 1;
+    const ultRel = id === 'chr_0029_pograni' ? steelOathRatio : 1;
+    applyKitBuffListScratch(
+      i,
+      pilotIdx,
+      S_KITS[i].battle.buffs,
+      S_BATTLE_CASTS[i],
+      bsRel,
+      buildFullResult,
+      teamBuffSummary,
+      activeBuffsByMember
+    );
+    applyKitBuffListScratch(
+      i,
+      pilotIdx,
+      S_KITS[i].combo.buffs,
+      S_COMBO_CASTS[i],
+      1,
+      buildFullResult,
+      teamBuffSummary,
+      activeBuffsByMember
+    );
+    applyKitBuffListScratch(
+      i,
+      pilotIdx,
+      S_KITS[i].ultimate.buffs,
+      S_ULT_CASTS[i],
+      ultRel,
+      buildFullResult,
+      teamBuffSummary,
+      activeBuffsByMember
+    );
+  }
+
+  // 7. Exact Hyperbolic Effect Enhancement EE(AI) for Breach, Electrification & Corrosion!
+  const reactionsTriggered: string[] | null = buildFullResult ? [] : null;
+
+  if ((teamStatusMask & STATUS_BIT.breach) !== 0 && vulnProcFrac > 0.1) {
+    let breachCasts = 0;
+    let breachAiSum = 0;
+    let breachProviderIdx = -1;
+    for (let i = 0; i < 4; i++) {
+      const p = S_POT_ADJ[i];
+      let c = 0;
+      if ((p.battleInflictMask & STATUS_BIT.breach) !== 0) c += S_BATTLE_CASTS[i];
+      if ((p.comboInflictMask & STATUS_BIT.breach) !== 0) c += S_COMBO_CASTS[i];
+      if ((p.ultInflictMask & STATUS_BIT.breach) !== 0) c += S_ULT_CASTS[i];
+      if (c > 0) {
+        breachProviderIdx = i;
+        breachCasts += c;
+        breachAiSum += c * (S_BAGS[i].artsIntensity + S_EXTRA[i].artsIntensity);
+      }
+    }
+    if (breachCasts > 0) {
+      const breachAi = breachAiSum / breachCasts;
+      const sBreach = vulnEffStacksOnHit;
+      const breachDebuff = (0.08 + 0.04 * sBreach) * calcEE(breachAi);
+      const breachDur = 6 + 6 * sBreach;
+      const breachUptime = Math.min(1, (breachCasts * vulnProcFrac * breachDur) / CYCLE_SEC);
+      const effBreach = breachDebuff * breachUptime;
+      for (let j = 0; j < 4; j++) S_EXTRA[j].suscPhysical += effBreach;
+      if (buildFullResult && breachProviderIdx >= 0) {
+        const label = `Breach (+${Math.round(effBreach * 100)}% Phys Taken avg)`;
+        activeBuffsByMember![breachProviderIdx].push(label);
+        teamBuffSummary!.push(`${S_OPS[breachProviderIdx].name}: ${label}`);
+      }
+    }
+  }
+
+  if (S_RATES.electrificationPer30s >= 0.5) {
+    let elecWeight = 0;
+    let elecAiSum = 0;
+    let elecScale = 1;
+    let elecDurScale = 1;
+    let teamConsumesElec = false;
+    for (let i = 0; i < 4; i++) {
+      if (S_POT_ADJ[i].electrificationDebuffScale > elecScale) {
+        elecScale = S_POT_ADJ[i].electrificationDebuffScale;
+      }
+      if (S_POT_ADJ[i].electrificationDurationScale > elecDurScale) {
+        elecDurScale = S_POT_ADJ[i].electrificationDurationScale;
+      }
+      if ((S_SELF_CON[i] & STATUS_BIT.electrification) !== 0) teamConsumesElec = true;
+      const w =
+        ((S_SELF_INF[i] & STATUS_BIT.electrification) !== 0 ? 2.0 : 0) +
+        ((S_SELF_INF[i] & STATUS_BIT.electric_inflict) !== 0 ? 1.0 : 0);
+      if (w > 0) {
+        elecWeight += w;
+        elecAiSum += w * (S_BAGS[i].artsIntensity + S_EXTRA[i].artsIntensity);
+      }
+    }
+    const elecAi = elecWeight > 0 ? elecAiSum / elecWeight : 0;
+    const elecDebuff = (0.08 + 0.04 * sElec) * calcEE(elecAi) * elecScale;
+    const elecDur = (6 + 6 * sElec) * elecDurScale;
+    const elecUptime = Math.min(
+      0.94,
+      (S_RATES.electrificationPer30s * elecDur) / (teamConsumesElec ? CYCLE_SEC * 1.35 : CYCLE_SEC)
+    );
+    const effElec = elecDebuff * elecUptime;
+    for (let j = 0; j < 4; j++) S_EXTRA[j].suscArts += effElec;
+    if (buildFullResult) {
+      reactionsTriggered!.push(
+        elecScale > 1
+          ? `Electrification (${elecScale}×, +${Math.round(effElec * 100)}% Arts Taken)`
+          : `Electrification (+${Math.round(effElec * 100)}% Arts Taken)`
+      );
+    }
+  }
+
+  if (S_RATES.corrosionPer30s >= 0.5) {
+    let corrWeight = 0;
+    let corrAiSum = 0;
+    let corrCapMult = 1;
+    let corrExtraDur = 0;
+    let teamConsumesCorr = false;
+    for (let i = 0; i < 4; i++) {
+      if (S_POT_ADJ[i].corrosionCapMult > corrCapMult) corrCapMult = S_POT_ADJ[i].corrosionCapMult;
+      if (S_POT_ADJ[i].corrosionExtraDurSec > corrExtraDur)
+        corrExtraDur = S_POT_ADJ[i].corrosionExtraDurSec;
+      if ((S_SELF_CON[i] & STATUS_BIT.corrosion) !== 0) teamConsumesCorr = true;
+      const w =
+        ((S_SELF_INF[i] & STATUS_BIT.corrosion) !== 0 ? 2.0 : 0) +
+        ((S_SELF_INF[i] & STATUS_BIT.nature_inflict) !== 0 ? 1.0 : 0);
+      if (w > 0) {
+        corrWeight += w;
+        corrAiSum += w * (S_BAGS[i].artsIntensity + S_EXTRA[i].artsIntensity);
+      }
+    }
+    const corrAi = corrWeight > 0 ? corrAiSum / corrWeight : 0;
+    const corrDur = 15 + corrExtraDur;
+    const rampAvg = Math.min(
+      0.94,
+      0.7667 + corrExtraDur * 0.008 + Math.max(0, S_RATES.corrosionPer30s - 1.0) * 0.06
+    );
+    const corrShred = (8 + 4 * sCorr) * calcEE(corrAi) * corrCapMult * rampAvg;
+    const corrUptime = Math.min(
+      0.96,
+      (S_RATES.corrosionPer30s * corrDur) / (teamConsumesCorr ? CYCLE_SEC * 1.35 : CYCLE_SEC)
+    );
+    const effShred = corrShred * corrUptime;
+    for (let j = 0; j < 4; j++) S_EXTRA[j].resShredAll += effShred;
+    if (buildFullResult) {
+      reactionsTriggered!.push(`Corrosion (-${effShred.toFixed(1)} All RES)`);
+    }
+  }
+
+  if (buildFullResult) {
+    if (S_RATES.combustionPer30s >= 0.6) reactionsTriggered!.push('Combustion (Heat DoT)');
+    if (S_RATES.solidificationPer30s >= 0.6) {
+      const hasShatter = (teamStatusMask & (PHYS_STATUS_MASK | STATUS_BIT.vulnerability)) !== 0;
+      reactionsTriggered!.push(
+        hasShatter ? 'Solidification + Shatter' : 'Solidification (Freeze)'
+      );
+    }
+    if (S_SELF_ARTS_BURST[0] + S_SELF_ARTS_BURST[1] + S_SELF_ARTS_BURST[2] + S_SELF_ARTS_BURST[3] >= 0.8) {
+      reactionsTriggered!.push('Arts Burst');
+    }
+    if ((teamStatusMask & STATUS_BIT.crush) !== 0 && vulnProcFrac > 0.2) {
+      reactionsTriggered!.push(`Crush (${vulnEffStacksOnHit.toFixed(1)}-stack Phys Burst)`);
+    }
+    if ((teamStatusMask & STATUS_BIT.breach) !== 0 && vulnProcFrac > 0.2) {
+      reactionsTriggered!.push(`Breach (${vulnEffStacksOnHit.toFixed(1)}-stack Phys Debuff)`);
+    }
+    if (S_RATES.vulnPer30s >= 1.5) {
+      reactionsTriggered!.push(`Vulnerability (~${S_RATES.vulnPer30s.toFixed(1)} stacks/30s)`);
+    }
+  }
+
+  // 8. Compute Exact Direct & Transformative Damage per Operator + Bounded Link Consumption!
+  const totalDps = step8ComputeDamagesAndLink(
+    pilotIdx,
+    weaponsArr,
+    isLv80,
+    isAoe,
+    enemyDef,
+    enemyRes,
+    teamStatusMask,
+    staggerUptime,
+    breaksPer30s,
+    avgVulnStacksPerConsume,
+    vulnProcFrac,
+    vulnEffStacksOnHit,
+    elecConsumeRatio,
+    steelOathRatio,
+    linkProcsPer30s,
+    sElec,
+    sCorr,
+    sComb,
+    sSolid
+  );
+
+  if (!buildFullResult) {
+    return totalDps;
+  }
+
+  return buildTeamResultFromScratch(
+    pilotIdx,
+    i0,
+    i1,
+    i2,
+    i3,
+    totalDps,
+    weaponsArr,
+    wPotsArr,
+    gearArr,
+    totalSpGenerated,
+    totalBsSpReturn,
+    totalSpSpent,
+    staggerUptime,
+    reactionsTriggered!,
+    teamBuffSummary!,
+    activeBuffsByMember!
+  );
+}
+
+const ULT_FIELD_SEC_BY_ID: Record<string, number> = {
+  chr_0016_laevat: 14.0,
+  chr_0030_zhuangfy: 13.0,
+  chr_0017_yvonne: 7.0,
+  chr_0034_typhoea: 4.5,
+};
+const BS_FIELD_SEC_BY_ID: Record<string, number> = {
+  chr_0034_typhoea: 3.2,
+};
+
+function step8ComputeDamagesAndLink(
+  pilotIdx: number,
+  weaponsArr: WeaponRaw[],
+  isLv80: boolean,
+  isAoe: boolean,
+  enemyDef: number,
+  enemyRes: number,
+  teamStatusMask: number,
+  staggerUptime: number,
+  breaksPer30s: number,
+  avgVulnStacksPerConsume: number,
+  vulnProcFrac: number,
+  vulnEffStacksOnHit: number,
+  elecConsumeRatio: number,
+  steelOathRatio: number,
+  linkProcsPer30s: number,
+  sElec: number,
+  sCorr: number,
+  sComb: number,
+  sSolid: number
+): number {
+  const skillLvScale = isLv80 ? 0.8 : 1.0;
+  const mLvPhys = isLv80 ? M_LV_PHYS_80 : M_LV_PHYS_90;
+  const mLvArts = isLv80 ? M_LV_ARTS_80 : M_LV_ARTS_90;
+  const defFactor = 100 / (100 + Math.max(0, enemyDef));
+  const staggerMult = 1 + staggerUptime * 0.3;
+
+  const aoeBasicMult = isAoe ? 1.35 : 1.0;
+  const aoeBattleMult = isAoe ? 2.25 : 1.0;
+  const aoeComboMult = isAoe ? 1.85 : 1.0;
+  const aoeUltMult = isAoe ? 2.5 : 1.0;
+  const aoeReactMult = isAoe ? 2.2 : 1.0;
+
+  let linkSlotCount = 0;
+  const totalPhysVulnForShatter =
+    S_SELF_PHYS_STAT[0] +
+    S_SELF_PHYS_STAT[1] +
+    S_SELF_PHYS_STAT[2] +
+    S_SELF_PHYS_STAT[3] +
+    0.0001;
+
+  const pId = S_OPS[pilotIdx].id;
+  const ultSecPerCast = ULT_FIELD_SEC_BY_ID[pId] ?? 1.8;
+  const bsSecPerCast = BS_FIELD_SEC_BY_ID[pId] ?? 1.25;
+  const pilotNormalBasicCycles =
+    Math.max(
+      4.5,
+      24.5 - ultSecPerCast * S_ULT_CASTS[pilotIdx] - bsSecPerCast * S_BATTLE_CASTS[pilotIdx]
+    ) / S_KITS[pilotIdx].basicCycleSec;
+
+  for (let i = 0; i < 4; i++) {
+    const op = S_OPS[i];
+    const opEl = op.element;
+    const baseStats = isLv80 ? op.statsLv80 : op.statsLv90;
+    const kit = S_KITS[i];
+    const bag = S_BAGS[i];
+    const extra = S_EXTRA[i];
+    const attrs = S_ATTRS[i];
+    const weapon = weaponsArr[i];
+    const isControlled = i === pilotIdx;
+
+    const ma = op.mainAttr;
+    const sa = op.subAttr;
+    const mainVal =
+      ma === 'str' ? attrs.str : ma === 'agi' ? attrs.agi : ma === 'int' ? attrs.int : attrs.wil;
+    const subVal =
+      sa === 'str' ? attrs.str : sa === 'agi' ? attrs.agi : sa === 'int' ? attrs.int : attrs.wil;
+    const statBonus = 1 + mainVal * 0.005 + subVal * 0.002;
+
+    const wpnAtk = isLv80 ? weapon.baseAtkLv80 : weapon.baseAtkLv90;
+    const totalAtkPct = bag.atkPct + extra.atkPct;
+    const finalAtk = ((baseStats.atk + wpnAtk) * (1 + totalAtkPct) + bag.flatAtk) * statBonus;
+    S_FINAL_ATKS[i] = finalAtk;
+
+    const critRate = Math.min(1, Math.max(0, baseStats.critRate + bag.critRate));
+    const critDmg = baseStats.critDmg + bag.critDmg;
+    const critMult = 1 + critRate * critDmg;
+    S_CRIT_RATES[i] = critRate;
+    S_CRIT_DMGS[i] = critDmg;
+
+    const artsIntensity = bag.artsIntensity + extra.artsIntensity;
+    S_AIS[i] = artsIntensity;
+    const reactBoost = S_POT_ADJ[i].reactBoost;
+
+    let resIgnoreSelf = 0;
+    const pbs = kit.talents.passiveBuffs;
+    if (pbs) {
+      for (let t = 0; t < pbs.length; t++) {
+        if (pbs[t].stat === 'resIgnoreSelf') resIgnoreSelf += pbs[t].value;
+      }
+    }
+    if (op.id === 'chr_0016_laevat' && resIgnoreSelf > 0) {
+      const mStacks = S_BATTLE_CASTS[i] + S_COMBO_CASTS[i] + S_RATES.heatInflictPer30s * 1.1;
+      const fourStackCycles = Math.max(0, (mStacks - 0.8) / 4);
+      resIgnoreSelf *= Math.min(1, (fourStackCycles * 20) / CYCLE_SEC);
+    }
+
+    const basicEl: Element = op.basicChain.isArtsBasic ? opEl : 'Physical';
+    const effBasicCycles = isControlled
+      ? pilotNormalBasicCycles
+      : (CYCLE_SEC / kit.basicCycleSec) * AI_BASIC_DPS_RATIO;
+    S_EFF_BASIC_CYC[i] = effBasicCycles;
+    const teamPilotFsBonus = isControlled
+      ? S_POT_ADJ[0].pilotFinalStrikeBonus +
+        S_POT_ADJ[1].pilotFinalStrikeBonus +
+        S_POT_ADJ[2].pilotFinalStrikeBonus +
+        S_POT_ADJ[3].pilotFinalStrikeBonus
+      : 0;
+    const finisherBonus = isControlled ? breaksPer30s * 3.0 * skillLvScale : 0;
+    const chainMult = isLv80
+      ? op.basicChain.totalMultLv9 ?? op.basicChain.totalMult * 0.8
+      : op.basicChain.totalMult;
+    const hoverAbatkMult30 =
+      op.id === 'chr_0034_typhoea'
+        ? S_BATTLE_CASTS[i] *
+          (isControlled ? 3.6 + 1.8 * Math.min(1, S_RATES.natureInflictPer30s / 2.0) : 2.8) *
+          skillLvScale
+        : 0;
+    const procDmg30 =
+      bag.physProcMultPer30s > 0
+        ? calcDirectDmgTop(
+            finalAtk,
+            bag.physProcMultPer30s,
+            'Physical',
+            0,
+            critMult,
+            bag,
+            extra,
+            staggerUptime,
+            staggerMult,
+            defFactor,
+            enemyRes,
+            opEl,
+            resIgnoreSelf
+          )
+        : 0;
+    S_BASIC_30[i] =
+      calcDirectDmgTop(
+        finalAtk,
+        effBasicCycles * chainMult * (1 + teamPilotFsBonus * 0.35) + finisherBonus + hoverAbatkMult30,
+        basicEl,
+        bag.basicDmgPct,
+        critMult,
+        bag,
+        extra,
+        staggerUptime,
+        staggerMult,
+        defFactor,
+        enemyRes,
+        opEl,
+        resIgnoreSelf
+      ) *
+        aoeBasicMult +
+      procDmg30;
+
+    const bonusScale = getBattleBonusScale(
+      op.id,
+      kit,
+      teamStatusMask,
+      avgVulnStacksPerConsume,
+      elecConsumeRatio,
+      S_RATES,
+      S_BATTLE_CASTS[i],
+      S_COMBO_CASTS[i],
+      S_ULT_CASTS[i]
+    );
+    const bsSingleMult = (kit.battle.mult + (kit.battle.bonusMult || 0) * bonusScale) * skillLvScale;
+    const bsTypeBonus =
+      bag.battleDmgPct + (kit.battle.element === 'Physical' ? bag.physBsUltDmgPct : 0);
+    const dotScale = op.id === 'chr_0028_wulfa' ? bonusScale : 1;
+    const dotMult30 = kit.battle.dotMultPerSec
+      ? kit.battle.dotMultPerSec * skillLvScale * CYCLE_SEC * Math.min(1, S_BATTLE_CASTS[i]) * dotScale
+      : 0;
+    const bsSingleDirect =
+      calcDirectDmgTop(
+        finalAtk,
+        bsSingleMult,
+        kit.battle.element,
+        bsTypeBonus,
+        critMult,
+        bag,
+        extra,
+        staggerUptime,
+        staggerMult,
+        defFactor,
+        enemyRes,
+        opEl,
+        resIgnoreSelf
+      ) * aoeBattleMult;
+    S_BATTLE_30[i] =
+      bsSingleDirect * S_BATTLE_CASTS[i] +
+      (dotMult30 > 0
+        ? calcDirectDmgTop(
+            finalAtk,
+            dotMult30,
+            kit.battle.element,
+            bsTypeBonus,
+            critMult,
+            bag,
+            extra,
+            staggerUptime,
+            staggerMult,
+            defFactor,
+            enemyRes,
+            opEl,
+            resIgnoreSelf
+          ) * aoeBattleMult
+        : 0);
+
+    if (linkProcsPer30s > 0 && S_BATTLE_CASTS[i] > 0 && bsSingleDirect > 0) {
+      const sIdx = linkSlotCount++;
+      S_LINK_MEM[sIdx] = i;
+      S_LINK_IS_BS[sIdx] = 1;
+      S_LINK_CASTS[sIdx] = S_BATTLE_CASTS[i];
+      S_LINK_GAIN[sIdx] = bsSingleDirect * 0.3;
+    }
+
+    let comboMultEff = kit.combo.mult * skillLvScale;
+    if (op.id === 'chr_0029_pograni') {
+      comboMultEff *= Math.min(1, Math.max(0.25, avgVulnStacksPerConsume / 3.5));
+    } else if (op.id === 'chr_0028_wulfa' && S_RATES.artsInflictPer30s >= 2.0) {
+      comboMultEff += 1.8 * skillLvScale * Math.min(1, (S_RATES.artsInflictPer30s - 1.2) / 2.2);
+    }
+    S_COMBO_30[i] =
+      calcDirectDmgTop(
+        finalAtk,
+        S_COMBO_CASTS[i] * comboMultEff,
+        kit.combo.element,
+        bag.comboDmgPct,
+        critMult,
+        bag,
+        extra,
+        staggerUptime,
+        staggerMult,
+        defFactor,
+        enemyRes,
+        opEl,
+        resIgnoreSelf
+      ) * aoeComboMult;
+
+    let ultBaseMult = kit.ultimate.mult;
+    if (op.id === 'chr_0029_pograni') {
+      ultBaseMult = 3.0 + 8.5 * steelOathRatio;
+    } else if (op.id === 'chr_0015_lifeng') {
+      const linkAvailRatio = Math.min(1, linkProcsPer30s / Math.max(0.5, S_ULT_CASTS[i]));
+      ultBaseMult = 10.0 + 6.0 * linkAvailRatio;
+    } else if (op.id === 'chr_0003_endminf') {
+      const crysRatio = Math.min(1, S_COMBO_CASTS[i] / Math.max(0.5, S_ULT_CASTS[i]));
+      ultBaseMult = 8.0 + 6.0 * crysRatio;
+    } else if (op.id === 'chr_0037_minghe') {
+      if ((teamStatusMask & STATUS_BIT.crush) !== 0 && vulnProcFrac > 0.1) {
+        ultBaseMult += 3.3 * Math.min(4, sElec) * (1 + artsIntensity * 0.006) * vulnProcFrac * 0.45;
+      }
+    }
+    const pilotEnhMult = isControlled ? kit.ultimate.pilotBonusMult || 0 : 0;
+    const ultCritRate = Math.min(1, critRate + S_POT_ADJ[i].ultExtraCritRate);
+    const ultCritDmg = critDmg + S_POT_ADJ[i].ultExtraCritDmg;
+    const ultCMult = 1 + ultCritRate * ultCritDmg;
+    const ultTypeBonus =
+      bag.ultDmgPct + (kit.ultimate.element === 'Physical' ? bag.physBsUltDmgPct : 0);
+
+    const ultNukeSingle =
+      calcDirectDmgTop(
+        finalAtk,
+        ultBaseMult * skillLvScale,
+        kit.ultimate.element,
+        ultTypeBonus,
+        ultCMult,
+        bag,
+        extra,
+        staggerUptime,
+        staggerMult,
+        defFactor,
+        enemyRes,
+        opEl,
+        resIgnoreSelf
+      ) * aoeUltMult;
+    const ultPilotEnhSingle =
+      pilotEnhMult > 0
+        ? calcDirectDmgTop(
+            finalAtk,
+            pilotEnhMult * skillLvScale,
+            kit.ultimate.element,
+            bag.basicDmgPct,
+            ultCMult,
+            bag,
+            extra,
+            staggerUptime,
+            staggerMult,
+            defFactor,
+            enemyRes,
+            opEl,
+            resIgnoreSelf
+          ) * (isAoe ? (op.id === 'chr_0017_yvonne' ? 1.65 : 2.25) : 1.0)
+        : 0;
+
+    S_ULT_30[i] = (ultNukeSingle + ultPilotEnhSingle) * S_ULT_CASTS[i];
+
+    if (linkProcsPer30s > 0 && S_ULT_CASTS[i] > 0 && ultNukeSingle > 0) {
+      const sIdx = linkSlotCount++;
+      S_LINK_MEM[sIdx] = i;
+      S_LINK_IS_BS[sIdx] = 0;
+      S_LINK_CASTS[sIdx] = S_ULT_CASTS[i];
+      S_LINK_GAIN[sIdx] = ultNukeSingle * 0.2;
+    }
+
+    let react30 = 0;
+
+    if (S_SELF_VULN_APP[i] > 0 && S_RATES.vulnPer30s >= 1.4) {
+      const p = S_POT_ADJ[i];
+      const liftKdCasts =
+        ((p.battleInflictMask & (STATUS_BIT.lift | STATUS_BIT.knockdown)) !== 0
+          ? S_BATTLE_CASTS[i]
+          : 0) +
+        ((p.comboInflictMask & (STATUS_BIT.lift | STATUS_BIT.knockdown)) !== 0
+          ? S_COMBO_CASTS[i]
+          : 0) +
+        ((p.ultInflictMask & (STATUS_BIT.lift | STATUS_BIT.knockdown)) !== 0
+          ? S_ULT_CASTS[i] *
+            ((p.ultInflictMask & STATUS_BIT.lift) !== 0 &&
+            (p.ultInflictMask & STATUS_BIT.knockdown) !== 0
+              ? 2
+              : 1)
+          : 0);
+      if (liftKdCasts > 0) {
+        const hitOnVulnFrac = Math.min(0.9, (S_RATES.vulnPer30s - 0.8) / S_RATES.vulnPer30s);
+        react30 += calcTransformativeDmgTop(
+          finalAtk,
+          liftKdCasts * hitOnVulnFrac * 1.2 * mLvPhys,
+          'Physical',
+          artsIntensity,
+          reactBoost,
+          1,
+          extra,
+          staggerMult,
+          defFactor,
+          enemyRes,
+          opEl,
+          resIgnoreSelf
+        );
+      }
+    }
+
+    if ((S_SELF_INF[i] & STATUS_BIT.crush) !== 0 && vulnProcFrac > 0.1) {
+      const p = S_POT_ADJ[i];
+      const crushCasts =
+        ((p.battleInflictMask & STATUS_BIT.crush) !== 0 ? S_BATTLE_CASTS[i] : 0) +
+        ((p.comboInflictMask & STATUS_BIT.crush) !== 0 ? S_COMBO_CASTS[i] : 0) +
+        ((p.ultInflictMask & STATUS_BIT.crush) !== 0 ? S_ULT_CASTS[i] : 0);
+      react30 += calcTransformativeDmgTop(
+        finalAtk,
+        crushCasts * vulnProcFrac * (1.5 + 1.5 * vulnEffStacksOnHit) * mLvPhys,
+        'Physical',
+        artsIntensity,
+        reactBoost,
+        1,
+        extra,
+        staggerMult,
+        defFactor,
+        enemyRes,
+        opEl,
+        resIgnoreSelf
+      );
+    }
+
+    if ((S_SELF_INF[i] & STATUS_BIT.breach) !== 0 && vulnProcFrac > 0.1) {
+      const p = S_POT_ADJ[i];
+      const brCasts =
+        ((p.battleInflictMask & STATUS_BIT.breach) !== 0 ? S_BATTLE_CASTS[i] : 0) +
+        ((p.comboInflictMask & STATUS_BIT.breach) !== 0 ? S_COMBO_CASTS[i] : 0) +
+        ((p.ultInflictMask & STATUS_BIT.breach) !== 0 ? S_ULT_CASTS[i] : 0);
+      react30 += calcTransformativeDmgTop(
+        finalAtk,
+        brCasts * vulnProcFrac * (0.5 + 0.5 * vulnEffStacksOnHit) * mLvPhys,
+        'Physical',
+        artsIntensity,
+        reactBoost,
+        1,
+        extra,
+        staggerMult,
+        defFactor,
+        enemyRes,
+        opEl,
+        resIgnoreSelf
+      );
+    }
+
+    if (S_RATES.solidificationPer30s >= 0.5 && S_SELF_PHYS_STAT[i] > 0) {
+      const shattersByMember =
+        Math.min(S_RATES.solidificationPer30s, totalPhysVulnForShatter) *
+        (S_SELF_PHYS_STAT[i] / totalPhysVulnForShatter);
+      react30 += calcTransformativeDmgTop(
+        finalAtk,
+        shattersByMember * (1.2 + 1.2 * sSolid) * mLvArts,
+        'Physical',
+        artsIntensity,
+        reactBoost,
+        1,
+        extra,
+        staggerMult,
+        defFactor,
+        enemyRes,
+        opEl,
+        resIgnoreSelf
+      );
+    }
+
+    if (S_SELF_ARTS_BURST[i] > 0 && opEl !== 'Physical') {
+      const burstExtra =
+        op.id === 'chr_0034_typhoea' && S_RATES.natureInflictPer30s >= 1.2
+          ? isLv80
+            ? 1.2
+            : 1.3
+          : 1.0;
+      react30 += calcTransformativeDmgTop(
+        finalAtk,
+        S_SELF_ARTS_BURST[i] * 1.6 * mLvArts,
+        opEl,
+        artsIntensity,
+        reactBoost,
+        burstExtra,
+        extra,
+        staggerMult,
+        defFactor,
+        enemyRes,
+        opEl,
+        resIgnoreSelf
+      );
+    }
+
+    if (S_SELF_REACT_APP[i] > 0) {
+      const reactEl: Element = opEl === 'Physical' ? 'Electric' : opEl;
+      const sR =
+        reactEl === 'Electric'
+          ? sElec
+          : reactEl === 'Nature'
+            ? sCorr
+            : reactEl === 'Heat'
+              ? sComb
+              : sSolid;
+      react30 += calcTransformativeDmgTop(
+        finalAtk,
+        S_SELF_REACT_APP[i] * (0.8 + 0.8 * sR) * mLvArts,
+        reactEl,
+        artsIntensity,
+        reactBoost,
+        1,
+        extra,
+        staggerMult,
+        defFactor,
+        enemyRes,
+        opEl,
+        resIgnoreSelf
+      );
+    }
+
+    if (S_SELF_COMB_APP[i] > 0) {
+      react30 += calcTransformativeDmgTop(
+        finalAtk,
+        S_SELF_COMB_APP[i] * (0.6 + 0.6 * sComb) * mLvArts,
+        'Heat',
+        artsIntensity,
+        reactBoost,
+        S_POT_ADJ[i].combustionDotScale,
+        extra,
+        staggerMult,
+        defFactor,
+        enemyRes,
+        opEl,
+        resIgnoreSelf
+      );
+    }
+
+    S_REACT_30[i] = react30 * aoeReactMult;
+  }
+
+  if (linkProcsPer30s > 0 && linkSlotCount > 0) {
+    for (let k = 0; k < linkSlotCount; k++) S_LINK_ORDER[k] = k;
+    for (let k = 1; k < linkSlotCount; k++) {
+      const cur = S_LINK_ORDER[k];
+      const curG = S_LINK_GAIN[cur];
+      let j = k - 1;
+      while (j >= 0 && S_LINK_GAIN[S_LINK_ORDER[j]] < curG) {
+        S_LINK_ORDER[j + 1] = S_LINK_ORDER[j];
+        j--;
+      }
+      S_LINK_ORDER[j + 1] = cur;
+    }
+    let remLink = linkProcsPer30s;
+    for (let k = 0; k < linkSlotCount && remLink > 0.01; k++) {
+      const sIdx = S_LINK_ORDER[k];
+      const used = Math.min(S_LINK_CASTS[sIdx], remLink);
+      remLink -= used;
+      const gain = used * S_LINK_GAIN[sIdx];
+      const mIdx = S_LINK_MEM[sIdx];
+      if (S_LINK_IS_BS[sIdx]) S_BATTLE_30[mIdx] += gain;
+      else S_ULT_30[mIdx] += gain;
+    }
+  }
+
+  return (
+    (S_BASIC_30[0] +
+      S_BATTLE_30[0] +
+      S_COMBO_30[0] +
+      S_ULT_30[0] +
+      S_REACT_30[0] +
+      S_BASIC_30[1] +
+      S_BATTLE_30[1] +
+      S_COMBO_30[1] +
+      S_ULT_30[1] +
+      S_REACT_30[1] +
+      S_BASIC_30[2] +
+      S_BATTLE_30[2] +
+      S_COMBO_30[2] +
+      S_ULT_30[2] +
+      S_REACT_30[2] +
+      S_BASIC_30[3] +
+      S_BATTLE_30[3] +
+      S_COMBO_30[3] +
+      S_ULT_30[3] +
+      S_REACT_30[3]) /
+    CYCLE_SEC
+  );
+}
+
+function buildTeamResultFromScratch(
+  pilotIdx: number,
+  i0: number,
+  i1: number,
+  i2: number,
+  i3: number,
+  totalDps: number,
+  weaponsArr: WeaponRaw[],
+  wPotsArr: number[],
+  gearArr: GearLoadout[],
+  totalSpGenerated: number,
+  totalBsSpReturn: number,
+  totalSpSpent: number,
+  staggerUptime: number,
+  reactionsTriggered: string[],
+  teamBuffSummary: string[],
+  activeBuffsByMember: string[][]
+): TeamResult {
+  const memberIds = [S_OPS[0].id, S_OPS[1].id, S_OPS[2].id, S_OPS[3].id];
+  const controlledId = S_OPS[pilotIdx].id;
+
+  const members: MemberResult[] = [0, 1, 2, 3].map((i) => {
+    const op = S_OPS[i];
+    const bag = S_BAGS[i];
+    const extra = S_EXTRA[i];
+    const attrs = S_ATTRS[i];
+    const weapon = weaponsArr[i];
+    const gear = gearArr[i];
+    const isControlled = i === pilotIdx;
+
+    const basicDps = S_BASIC_30[i] / CYCLE_SEC;
+    const battleDps = S_BATTLE_30[i] / CYCLE_SEC;
+    const comboDps = S_COMBO_30[i] / CYCLE_SEC;
+    const ultDps = S_ULT_30[i] / CYCLE_SEC;
+    const reactDps = S_REACT_30[i] / CYCLE_SEC;
+
+    const mainElDmg =
+      bag.allDmgPct +
+      extra.allDmgPct +
+      getElementDmgFromBag(bag, op.element) +
+      (op.element === 'Physical'
+        ? extra.physDmgPct
+        : extra.artsDmgPct +
+          (op.element === 'Electric'
+            ? extra.electricDmgPct
+            : op.element === 'Heat'
+              ? extra.heatDmgPct
+              : op.element === 'Cryo'
+                ? extra.cryoDmgPct
+                : extra.natureDmgPct));
+    const mainAmp =
+      extra.ampAll +
+      (op.element === 'Physical'
+        ? extra.ampPhysical
+        : extra.ampArts +
+          (op.element === 'Electric'
+            ? extra.ampElectric
+            : op.element === 'Heat'
+              ? extra.ampHeat
+              : op.element === 'Cryo'
+                ? extra.ampCryo
+                : extra.ampNature));
+    const mainSusc =
+      extra.suscAll +
+      (op.element === 'Physical'
+        ? extra.suscPhysical
+        : extra.suscArts +
+          (op.element === 'Electric'
+            ? extra.suscElectric
+            : op.element === 'Heat'
+              ? extra.suscHeat
+              : op.element === 'Cryo'
+                ? extra.suscCryo
+                : extra.suscNature));
+
+    const cbOk = S_COMBO_MAX[i] > 0;
+    const reason = describeComboTriggerReason(S_KITS[i].combo.trigger, cbOk, S_RATES);
+
+    return {
+      operator: op,
+      kit: S_KITS[i],
+      potential: S_OP_POTS[i],
+      weaponPotential: wPotsArr[i],
+      isControlled,
+      weapon,
+      gear,
+      essenceTargets: getWeaponEssenceTargets(weapon),
+      stats: {
+        finalAtk: Math.round(S_FINAL_ATKS[i]),
+        str: Math.round(attrs.str),
+        agi: Math.round(attrs.agi),
+        int: Math.round(attrs.int),
+        wil: Math.round(attrs.wil),
+        critRate: S_CRIT_RATES[i],
+        critDmg: S_CRIT_DMGS[i],
+        artsIntensity: Math.round(S_AIS[i]),
+        ultGainEff: bag.ultGainEff,
+        comboCdr: bag.comboCdr,
+        dmgBonusTotal: mainElDmg,
+        ampTotal: mainAmp,
+        suscTotal: mainSusc,
+      },
+      dps: {
+        total: basicDps + battleDps + comboDps + ultDps + reactDps,
+        basic: basicDps,
+        battle: battleDps,
+        combo: comboDps,
+        ultimate: ultDps,
+        reactions: reactDps,
+      },
+      castsPer30s: {
+        basicCycles: Math.round(S_EFF_BASIC_CYC[i] * 10) / 10,
+        battle: Math.round(S_BATTLE_CASTS[i] * 10) / 10,
+        combo: Math.round(S_COMBO_CASTS[i] * 10) / 10,
+        ultimate: Math.round(S_ULT_CASTS[i] * 10) / 10,
+      },
+      comboTriggered: cbOk,
+      comboTriggerReason: reason,
+      activeBuffsProvided: [...new Set(activeBuffsByMember[i])],
+    };
+  });
+
+  const comboChainNotes = members.map(
+    (m) =>
+      `${m.operator.name}: ${m.comboTriggered ? '✓' : '✗'} ${m.comboTriggerReason}${
+        m.comboTriggered ? ` (${m.castsPer30s.combo}/30s)` : ''
+      }`
+  );
+
+  const partialTeam: TeamResult = {
+    id: `${controlledId}__${[...memberIds].sort().join('_')}`,
+    controlledId,
+    memberIds,
+    totalDps,
+    members,
+    synergy: {
+      hasSustain:
+        SUSTAIN_OP_FLAGS[i0] ||
+        SUSTAIN_OP_FLAGS[i1] ||
+        SUSTAIN_OP_FLAGS[i2] ||
+        SUSTAIN_OP_FLAGS[i3],
+      spGeneratedPerSec: Math.round(((totalSpGenerated + totalBsSpReturn) / CYCLE_SEC) * 10) / 10,
+      spSpentPerSec: Math.round((totalSpSpent / CYCLE_SEC) * 10) / 10,
+      staggerUptime,
+      reactionsTriggered,
+      teamBuffSummary,
+      comboChainNotes,
+    },
+    rotationGuide: [],
+  };
+  partialTeam.rotationGuide = generateRotationGuide(partialTeam);
+  return partialTeam;
+}
+
+export function evaluateTeamScoreOnly(
+  controlledId: string,
+  memberIds: string[],
+  loadouts: LoadoutMap,
+  settings: OptimizerSettings,
+  precomputedKits?: PotentialAdjustedKit[]
+): number {
+  const g0 = loadouts.gear[memberIds[0]];
+  const g1 = loadouts.gear[memberIds[1]];
+  const g2 = loadouts.gear[memberIds[2]];
+  const g3 = loadouts.gear[memberIds[3]];
+  const w0 = loadouts.weapons[memberIds[0]];
+  const w1 = loadouts.weapons[memberIds[1]];
+  const w2 = loadouts.weapons[memberIds[2]];
+  const w3 = loadouts.weapons[memberIds[3]];
+  const art = settings.gearArtifice;
+  const pilotIdx = memberIds.indexOf(controlledId);
+  return evaluateTeamByIndices(
+    pilotIdx >= 0 ? pilotIdx : 0,
+    OP_INDEX_BY_ID.get(memberIds[0])!,
+    OP_INDEX_BY_ID.get(memberIds[1])!,
+    OP_INDEX_BY_ID.get(memberIds[2])!,
+    OP_INDEX_BY_ID.get(memberIds[3])!,
+    [w0, w1, w2, w3],
+    [
+      resolveWeaponPotential(w0.id, settings),
+      resolveWeaponPotential(w1.id, settings),
+      resolveWeaponPotential(w2.id, settings),
+      resolveWeaponPotential(w3.id, settings),
+    ],
+    [g0, g1, g2, g3],
+    [
+      getBakedGearStats(g0, art),
+      getBakedGearStats(g1, art),
+      getBakedGearStats(g2, art),
+      getBakedGearStats(g3, art),
+    ],
+    settings,
+    precomputedKits ?? null,
+    false
+  );
+}
+
+export function evaluateTeam(
+  controlledId: string,
+  memberIds: string[],
+  loadouts: LoadoutMap,
+  settings: OptimizerSettings,
+  precomputedKits?: PotentialAdjustedKit[]
+): TeamResult {
+  const g0 = loadouts.gear[memberIds[0]];
+  const g1 = loadouts.gear[memberIds[1]];
+  const g2 = loadouts.gear[memberIds[2]];
+  const g3 = loadouts.gear[memberIds[3]];
+  const w0 = loadouts.weapons[memberIds[0]];
+  const w1 = loadouts.weapons[memberIds[1]];
+  const w2 = loadouts.weapons[memberIds[2]];
+  const w3 = loadouts.weapons[memberIds[3]];
+  const art = settings.gearArtifice;
+  const pilotIdx = memberIds.indexOf(controlledId);
+  return evaluateTeamByIndices(
+    pilotIdx >= 0 ? pilotIdx : 0,
+    OP_INDEX_BY_ID.get(memberIds[0])!,
+    OP_INDEX_BY_ID.get(memberIds[1])!,
+    OP_INDEX_BY_ID.get(memberIds[2])!,
+    OP_INDEX_BY_ID.get(memberIds[3])!,
+    [w0, w1, w2, w3],
+    [
+      resolveWeaponPotential(w0.id, settings),
+      resolveWeaponPotential(w1.id, settings),
+      resolveWeaponPotential(w2.id, settings),
+      resolveWeaponPotential(w3.id, settings),
+    ],
+    [g0, g1, g2, g3],
+    [
+      getBakedGearStats(g0, art),
+      getBakedGearStats(g1, art),
+      getBakedGearStats(g2, art),
+      getBakedGearStats(g3, art),
+    ],
+    settings,
+    precomputedKits ?? null,
+    true
+  );
+}
+
+function scorePieceForOperator(
+  piece: GearPieceRaw,
+  op: OperatorRaw,
+  artifice: GearArtifice,
+  isControlled: boolean
+): number {
+  const s = getGearStats(piece, artifice);
+  const attrKeyMap: Record<AttributeKey, string> = {
+    str: 'Str',
+    agi: 'Agi',
+    int: 'Wisd',
+    wil: 'Will',
+  };
+  let score = 0;
+  score += (s[attrKeyMap[op.mainAttr]] || 0) * 0.55;
+  score += (s[attrKeyMap[op.subAttr]] || 0) * 0.25;
+  if (op.id === 'chr_0007_ikut' || op.id === 'chr_0011_seraph') score += (s.Wisd || 0) * 0.7;
+  if (op.id === 'chr_0035_liino' || op.id === 'chr_0039_mimino') score += (s.Will || 0) * 0.7;
+  if (op.id === 'chr_0015_lifeng') score += ((s.Wisd || 0) + (s.Will || 0)) * 0.45;
+
+  const kit = OPERATOR_KITS[op.id];
+  const valuesArtsInt =
+    kit &&
+    (kit.battle.inflicts.some(
+      (t) =>
+        t === 'crush' ||
+        t === 'breach' ||
+        t === 'arts_burst' ||
+        t === 'combustion' ||
+        t === 'electrification' ||
+        t === 'corrosion'
+    ) ||
+      kit.combo.inflicts.some(
+        (t) => t === 'electrification' || t === 'corrosion' || t === 'arts_burst'
+      ));
+
+  score += (s.Main || 0) * 140;
+  score += (s.Sub || 0) * 60;
+  score += (s.CriticalRate || 0) * (op.id === 'chr_0017_yvonne' || op.id === 'chr_0028_wulfa' ? 210 : 155);
+  score += (s.PhysicalAndSpellInflictionEnhance || 0) * (valuesArtsInt ? 1.0 : 0.45);
+  score += (s.UltimateSpGainScalar || 0) * 110;
+  score += (s.AllSkillDamageIncrease || 0) * 135;
+  score += (s.NormalSkillDamageIncrease || 0) * 78;
+  score += (s.ComboSkillDamageIncrease || 0) * 55;
+  score += (s.UltimateSkillDamageIncrease || 0) * 62;
+  score += (s.NormalAttackDamageIncrease || 0) * (isControlled ? 95 : 10);
+  score += (s.DamageToBrokenUnitIncrease || 0) * 45;
+  if (op.element === 'Physical') score += (s.PhysicalDamageIncrease || 0) * 148;
+  if (op.element === 'Electric' || op.element === 'Cryo')
+    score += (s.CrystAndPulseDamageIncrease || 0) * 148;
+  if (op.element === 'Heat' || op.element === 'Nature')
+    score += (s.FireAndNaturalDamageIncrease || 0) * 148;
+  return score;
+}
+
+function isSuitRelevantForOperator(suitId: string, op: OperatorRaw, kit: OperatorKit): boolean {
+  const allInflicts: StatusTag[] = [
+    ...kit.battle.inflicts,
+    ...kit.combo.inflicts,
+    ...kit.ultimate.inflicts,
+  ];
+  const allConsumes: StatusTag[] = [
+    ...(kit.battle.consumes || []),
+    ...(kit.combo.consumes || []),
+    ...(kit.ultimate.consumes || []),
+  ];
+  const dealsPhys =
+    op.element === 'Physical' ||
+    !op.basicChain.isArtsBasic ||
+    kit.battle.element === 'Physical' ||
+    kit.combo.element === 'Physical' ||
+    kit.ultimate.element === 'Physical';
+
+  switch (suitId) {
+    case 'suit_heal01':
+      return isSustainOperator(op.id);
+    case 'suit_usp02':
+      return allInflicts.some(
+        (t) => t === 'amp' || t === 'protection' || t === 'susceptibility' || t === 'weakness'
+      );
+    case 'suit_poise01':
+    case 'suit_crush_fracture':
+    case 'suit_phy01':
+      return (
+        dealsPhys &&
+        (op.element === 'Physical' ||
+          allInflicts.some(
+            (t) =>
+              t === 'lift' ||
+              t === 'knockdown' ||
+              t === 'crush' ||
+              t === 'breach' ||
+              t === 'vulnerability'
+          ))
+      );
+    case 'suit_pulse_cryst01':
+      return (
+        op.element === 'Electric' ||
+        op.element === 'Cryo' ||
+        allInflicts.some((t) => t === 'electrification' || t === 'solidification')
+      );
+    case 'suit_fire_natr01':
+      return (
+        op.element === 'Heat' ||
+        op.element === 'Nature' ||
+        allInflicts.some((t) => t === 'combustion' || t === 'corrosion')
+      );
+    case 'suit_expend_spell01':
+      return (
+        op.element === 'Electric' ||
+        op.element === 'Nature' ||
+        allConsumes.some((t) => t === 'electrification' || t === 'corrosion')
+      );
+    case 'suit_burst01':
+    case 'suit_spellburst':
+      return op.element !== 'Physical';
+    default:
+      return true;
+  }
+}
+
+export function getBakedGearCandidates(
+  op: OperatorRaw,
+  artifice: GearArtifice,
+  isControlled: boolean,
+  includeAllSuits = false
+): BakedGearCandidate[] {
+  const cacheKey = `${op.id}|${artifice}|${isControlled ? 1 : 0}|${includeAllSuits ? 1 : 0}`;
+  const cached = GEAR_CANDIDATE_CACHE.get(cacheKey);
+  if (cached) return cached;
+
+  const kit = getOperatorKit(op.id);
+  const pieceScore = new Map<string, number>();
+  for (const p of GAME_DATA.gearPieces) {
+    pieceScore.set(p.id, scorePieceForOperator(p, op, artifice, isControlled));
+  }
+  const sc = (p: GearPieceRaw) => pieceScore.get(p.id) || 0;
+
+  const sortedBodies = [...BODIES].sort((a, b) => sc(b) - sc(a));
+  const sortedGloves = [...GLOVES].sort((a, b) => sc(b) - sc(a));
+  const sortedKits = [...KITS].sort((a, b) => sc(b) - sc(a));
+
+  const bestGlobalBody = sortedBodies[0];
+  const bestGlobalGloves = sortedGloves[0];
+  const bestGlobalKits = sortedKits.slice(0, 3);
+
+  const candidates: BakedGearCandidate[] = [];
+  const seen = new Set<string>();
+  const push = (
+    body: GearPieceRaw,
+    gloves: GearPieceRaw,
+    kit1: GearPieceRaw,
+    kit2: GearPieceRaw,
+    activeSuit: GearSuitRaw | null
+  ) => {
+    const [kA, kB] = kit1.id <= kit2.id ? [kit1, kit2] : [kit2, kit1];
+    const key = `${body.id}|${gloves.id}|${kA.id}|${kB.id}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    const loadout: GearLoadout = { body, gloves, kit1: kA, kit2: kB, activeSuit };
+    candidates.push({ loadout, gearStats: getBakedGearStats(loadout, artifice) });
+  };
+
+  push(bestGlobalBody, bestGlobalGloves, bestGlobalKits[0], bestGlobalKits[0], null);
+  if (bestGlobalKits[1]) {
+    push(bestGlobalBody, bestGlobalGloves, bestGlobalKits[0], bestGlobalKits[1], null);
+  }
+
+  for (const suit of GAME_DATA.gearSuits) {
+    if (!includeAllSuits && !isSuitRelevantForOperator(suit.id, op, kit)) continue;
+
+    const sp = PIECES_BY_SUIT.get(suit.id);
+    if (!sp) continue;
+    const sBodies = [...sp.body].sort((a, b) => sc(b) - sc(a));
+    const sGloves = [...sp.gloves].sort((a, b) => sc(b) - sc(a));
+    const sKits = [...sp.kit].sort((a, b) => sc(b) - sc(a));
+    const bestOffSuitKit = sortedKits.find((k) => k.suitId !== suit.id) || bestGlobalKits[0];
+    const bestOffSuitBody = sortedBodies.find((b) => b.suitId !== suit.id) || bestGlobalBody;
+    const bestOffSuitGloves = sortedGloves.find((g) => g.suitId !== suit.id) || bestGlobalGloves;
+
+    // Topology A: Suit Body + Suit Gloves + Suit Kit + Flex Kit (pick highest-scoring flex kit among bestGlobalKits[0..1] & bestOffSuitKit)
+    if (sBodies[0] && sGloves[0] && sKits[0]) {
+      const flexChoices = [bestGlobalKits[0], bestOffSuitKit];
+      if (bestGlobalKits[1]) flexChoices.push(bestGlobalKits[1]);
+      flexChoices.sort((a, b) => sc(b) - sc(a));
+      push(sBodies[0], sGloves[0], sKits[0], flexChoices[0], suit);
+    }
+
+    // Topology B & C: 2× Suit Kit (testing BOTH 2× sKits[0] AND sKits[0]+sKits[1]!) + best off-set Gloves or off-set Body
+    if (sKits[0]) {
+      const kSecond = sKits[1] && sc(sKits[1]) > sc(sKits[0]) ? sKits[1] : sKits[0];
+      const optBG =
+        sBodies[0] && sGloves[0]
+          ? sc(sBodies[0]) + sc(bestOffSuitGloves) >= sc(bestOffSuitBody) + sc(sGloves[0])
+            ? { b: sBodies[0], g: bestOffSuitGloves }
+            : { b: bestOffSuitBody, g: sGloves[0] }
+          : sBodies[0]
+            ? { b: sBodies[0], g: bestOffSuitGloves }
+            : sGloves[0]
+              ? { b: bestOffSuitBody, g: sGloves[0] }
+              : null;
+      if (optBG) {
+        push(optBG.b, optBG.g, sKits[0], kSecond, suit);
+      }
+      if (
+        sBodies[1] &&
+        (sBodies[1].statsMax.PhysicalDamageIncrease ||
+          sBodies[1].statsMax.AllSkillDamageIncrease ||
+          sBodies[1].statsMax.CriticalRate)
+      ) {
+        push(sBodies[1], bestOffSuitGloves, sKits[0], kSecond, suit);
+      }
+    }
+  }
+
+  GEAR_CANDIDATE_CACHE.set(cacheKey, candidates);
+  return candidates;
+}
+
+export function buildCandidateGearLoadouts(
+  op: OperatorRaw,
+  artifice: GearArtifice,
+  isControlled: boolean
+): GearLoadout[] {
+  return getBakedGearCandidates(op, artifice, isControlled).map((c) => c.loadout);
+}
+
+export function getEligibleWeapons(op: OperatorRaw, settings: OptimizerSettings): WeaponRaw[] {
+  const byType = WEAPONS_BY_TYPE.get(op.weaponType) || [];
+  if (settings.weaponMode === 'no_6star') {
+    const filtered = byType.filter((w) => w.rarity <= 5);
+    return filtered.length ? filtered : byType;
+  }
+  if (settings.weaponMode === 'owned' && settings.ownedWeapons.length > 0) {
+    const ownedSet = new Set(settings.ownedWeapons);
+    const filtered = byType.filter((w) => ownedSet.has(w.id));
+    if (filtered.length > 0) return filtered;
+  }
+  return byType;
+}
+
+export function getDefaultLoadout(
+  op: OperatorRaw,
+  settings: OptimizerSettings,
+  isControlled: boolean
+): { weapon: WeaponRaw; gear: GearLoadout; gearStats: GearStatVector } {
+  const weapons = getEligibleWeapons(op, settings);
+  const attrKeyMap: Record<AttributeKey, string> = {
+    str: 'str',
+    agi: 'agi',
+    int: 'wisd',
+    wil: 'will',
+  };
+  const recs = op.recommendedWeaponIds || [];
+  let bestW = weapons[0];
+  let bestScore = -1e9;
+  for (let i = 0; i < weapons.length; i++) {
+    const w = weapons[i];
+    const s1 = w.skills[0]?.bbP0Essence || {};
+    const match = s1[attrKeyMap[op.mainAttr]] || s1.mainattr ? 1.5 : 0;
+    const recIdx = recs.indexOf(w.id);
+    const recBonus = recIdx === 0 ? 3.0 : recIdx > 0 ? 1.2 : 0;
+    const sc = w.rarity * 10 + match + recBonus;
+    if (sc > bestScore) {
+      bestScore = sc;
+      bestW = w;
+    }
+  }
+  const candidates = getBakedGearCandidates(op, settings.gearArtifice, isControlled);
+  const pick = candidates[0];
+  return { weapon: bestW, gear: pick.loadout, gearStats: pick.gearStats };
+}
+
+function resolveActiveSuitFromPieces(
+  b: GearPieceRaw,
+  g: GearPieceRaw,
+  k1: GearPieceRaw,
+  k2: GearPieceRaw
+): GearSuitRaw | null {
+  const ids = [b.suitId, g.suitId, k1.suitId, k2.suitId];
+  for (let i = 0; i < 4; i++) {
+    const sid = ids[i];
+    if (!sid) continue;
+    let cnt = 0;
+    for (let j = 0; j < 4; j++) if (ids[j] === sid) cnt++;
+    if (cnt >= 3) return SUITS_BY_ID.get(sid) || null;
+  }
+  return null;
+}
+
+function buildPartialCustomGearCandidates(
+  baseCandidates: BakedGearCandidate[],
+  override: CustomGearOverride,
+  artifice: GearArtifice
+): BakedGearCandidate[] {
+  const bPin = override.bodyId ? PIECES_BY_ID.get(override.bodyId) : undefined;
+  const gPin = override.glovesId ? PIECES_BY_ID.get(override.glovesId) : undefined;
+  const k1Pin = override.kit1Id ? PIECES_BY_ID.get(override.kit1Id) : undefined;
+  const k2Pin = override.kit2Id ? PIECES_BY_ID.get(override.kit2Id) : undefined;
+
+  if (!bPin && !gPin && !k1Pin && !k2Pin) return baseCandidates;
+
+  if (bPin && gPin && k1Pin && k2Pin) {
+    const loadout: GearLoadout = {
+      body: bPin,
+      gloves: gPin,
+      kit1: k1Pin,
+      kit2: k2Pin,
+      activeSuit: resolveActiveSuitFromPieces(bPin, gPin, k1Pin, k2Pin),
+    };
+    return [{ loadout, gearStats: getBakedGearStats(loadout, artifice) }];
+  }
+
+  const out: BakedGearCandidate[] = [];
+  const seen = new Set<string>();
+  for (let i = 0; i < baseCandidates.length; i++) {
+    const base = baseCandidates[i].loadout;
+    const b = bPin || base.body;
+    const g = gPin || base.gloves;
+    const k1 = k1Pin || base.kit1;
+    const k2 = k2Pin || (k1Pin && base.kit1.id !== k1Pin.id ? base.kit1 : base.kit2);
+    const key = `${b.id}|${g.id}|${k1.id}|${k2.id}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const loadout: GearLoadout = {
+      body: b,
+      gloves: g,
+      kit1: k1,
+      kit2: k2,
+      activeSuit: resolveActiveSuitFromPieces(b, g, k1, k2),
+    };
+    out.push({ loadout, gearStats: getBakedGearStats(loadout, artifice) });
+  }
+  return out;
+}
+
+function maxCopiesForWeapon(w: WeaponRaw, settings: OptimizerSettings): number {
+  const unique6 = settings.uniqueSixStarWeapons ?? true;
+  if (!unique6) return 4;
+  if (settings.weaponCopies && settings.weaponCopies[w.id] !== undefined) {
+    return Math.max(1, settings.weaponCopies[w.id]);
+  }
+  return w.rarity >= 6 ? 1 : 4;
+}
+
+function getFastGearCandidates(
+  op: OperatorRaw,
+  artifice: GearArtifice,
+  isControlled: boolean
+): BakedGearCandidate[] {
+  const key = `${op.id}|${artifice}|${isControlled ? 1 : 0}`;
+  const cached = FAST_GEAR_CANDIDATE_CACHE.get(key);
+  if (cached) return cached;
+
+  const full = getBakedGearCandidates(op, artifice, isControlled, false);
+  const out: BakedGearCandidate[] = [];
+  const seenSuit = new Set<string>();
+  for (let i = 0; i < full.length; i++) {
+    const sid = full[i].loadout.activeSuit?.id ?? '__flex__';
+    if (seenSuit.has(sid)) continue;
+    seenSuit.add(sid);
+    out.push(full[i]);
+  }
+  FAST_GEAR_CANDIDATE_CACHE.set(key, out);
+  return out;
+}
+
+function getOptimizerCandidateWeapons(
+  op: OperatorRaw,
+  settings: OptimizerSettings,
+  fastScreen = false
+): WeaponRaw[] {
+  const eligible = getEligibleWeapons(op, settings);
+  let sixCount = 0;
+  let highRarityCount = 0;
+  for (let i = 0; i < eligible.length; i++) {
+    if (eligible[i].rarity >= 6) sixCount++;
+    if (eligible[i].rarity >= 5) highRarityCount++;
+  }
+  if (fastScreen && sixCount >= 5) {
+    return eligible.filter((w) => w.rarity >= 6);
+  }
+  if (highRarityCount >= 4) {
+    return eligible.filter((w) => w.rarity >= 5);
+  }
+  return eligible;
+}
+
+function optimizeTeamLoadoutsInternal(
+  controlledId: string,
+  memberIds: string[],
+  settings: OptimizerSettings,
+  precomputedKits: PotentialAdjustedKit[],
+  passes: number,
+  fixedOverrides?: {
+    weapons?: Record<string, string>;
+    gear?: Record<string, CustomGearOverride>;
+  },
+  initialState?: {
+    weaponsArr: WeaponRaw[];
+    gearCandsPicked: BakedGearCandidate[];
+  },
+  fastScreen = false
+): {
+  score: number;
+  weaponsArr: WeaponRaw[];
+  gearCandsPicked: BakedGearCandidate[];
+} {
+  const art = settings.gearArtifice;
+  const candidateGearByIdx: BakedGearCandidate[][] = [];
+  const candidateWeaponsByIdx: WeaponRaw[][] = [];
+  const candidateWPotsByIdx: number[][] = [];
+  const isWeaponFixed = [false, false, false, false];
+  const opIndices = [
+    OP_INDEX_BY_ID.get(memberIds[0])!,
+    OP_INDEX_BY_ID.get(memberIds[1])!,
+    OP_INDEX_BY_ID.get(memberIds[2])!,
+    OP_INDEX_BY_ID.get(memberIds[3])!,
+  ];
+  let pilotIdx = 0;
+  for (let i = 0; i < 4; i++) {
+    if (memberIds[i] === controlledId) {
+      pilotIdx = i;
+      break;
+    }
+  }
+
+  for (let i = 0; i < 4; i++) {
+    const id = memberIds[i];
+    const op = GAME_DATA.operators[opIndices[i]];
+    const isCtrl = i === pilotIdx;
+    let gCands =
+      fastScreen && !fixedOverrides?.gear?.[id]
+        ? getFastGearCandidates(op, art, isCtrl)
+        : getBakedGearCandidates(op, art, isCtrl);
+    if (fixedOverrides?.gear?.[id]) {
+      gCands = buildPartialCustomGearCandidates(gCands, fixedOverrides.gear[id], art);
+    }
+    candidateGearByIdx.push(gCands);
+
+    const fwId = fixedOverrides?.weapons?.[id];
+    const fw = fwId ? WEAPONS_BY_ID.get(fwId) : undefined;
+    if (fw) {
+      candidateWeaponsByIdx.push([fw]);
+      candidateWPotsByIdx.push([resolveWeaponPotential(fw.id, settings)]);
+      isWeaponFixed[i] = true;
+    } else {
+      const wCands = getOptimizerCandidateWeapons(op, settings, fastScreen);
+      candidateWeaponsByIdx.push(wCands);
+      candidateWPotsByIdx.push(wCands.map((w) => resolveWeaponPotential(w.id, settings)));
+    }
+  }
+
+  const profPriority: Record<string, number> = {
+    Striker: 4,
+    Guard: 3,
+    Caster: 3,
+    Vanguard: 2,
+    Supporter: 1,
+    Defender: 1,
+  };
+  const initOrder = [0, 1, 2, 3].sort((a, b) => {
+    if (isWeaponFixed[a] !== isWeaponFixed[b]) return isWeaponFixed[a] ? -1 : 1;
+    const aCtrl = a === pilotIdx;
+    const bCtrl = b === pilotIdx;
+    if (aCtrl !== bCtrl) return aCtrl ? -1 : 1;
+    const opA = GAME_DATA.operators[opIndices[a]];
+    const opB = GAME_DATA.operators[opIndices[b]];
+    return (profPriority[opB.profession] || 0) - (profPriority[opA.profession] || 0);
+  });
+
+  const weaponsArr: WeaponRaw[] = new Array(4);
+  const wPotsArr: number[] = [0, 0, 0, 0];
+  const gearCandsPicked: BakedGearCandidate[] = new Array(4);
+
+  if (initialState) {
+    for (let i = 0; i < 4; i++) {
+      weaponsArr[i] = initialState.weaponsArr[i];
+      wPotsArr[i] = resolveWeaponPotential(weaponsArr[i].id, settings);
+      gearCandsPicked[i] = initialState.gearCandsPicked[i];
+    }
+  } else {
+    const usedCounts = new Map<string, number>();
+    for (const idx of initOrder) {
+      const op = GAME_DATA.operators[opIndices[idx]];
+      const isCtrl = idx === pilotIdx;
+      gearCandsPicked[idx] = candidateGearByIdx[idx][0];
+
+      if (isWeaponFixed[idx]) {
+        const w = candidateWeaponsByIdx[idx][0];
+        weaponsArr[idx] = w;
+        usedCounts.set(w.id, (usedCounts.get(w.id) || 0) + 1);
+      } else {
+        const defW = getDefaultLoadout(op, settings, isCtrl).weapon;
+        const cap = maxCopiesForWeapon(defW, settings);
+        if ((usedCounts.get(defW.id) || 0) < cap) {
+          weaponsArr[idx] = defW;
+          usedCounts.set(defW.id, (usedCounts.get(defW.id) || 0) + 1);
+        } else {
+          const avail =
+            candidateWeaponsByIdx[idx].find(
+              (w) => (usedCounts.get(w.id) || 0) < maxCopiesForWeapon(w, settings)
+            ) || candidateWeaponsByIdx[idx][0];
+          weaponsArr[idx] = avail;
+          usedCounts.set(avail.id, (usedCounts.get(avail.id) || 0) + 1);
+        }
+      }
+      wPotsArr[idx] = resolveWeaponPotential(weaponsArr[idx].id, settings);
+    }
+  }
+
+  const gearArr: GearLoadout[] = [
+    gearCandsPicked[0].loadout,
+    gearCandsPicked[1].loadout,
+    gearCandsPicked[2].loadout,
+    gearCandsPicked[3].loadout,
+  ];
+  const gearVecArr: GearStatVector[] = [
+    gearCandsPicked[0].gearStats,
+    gearCandsPicked[1].gearStats,
+    gearCandsPicked[2].gearStats,
+    gearCandsPicked[3].gearStats,
+  ];
+
+  let bestTeamDps = evaluateTeamByIndices(
+    pilotIdx,
+    opIndices[0],
+    opIndices[1],
+    opIndices[2],
+    opIndices[3],
+    weaponsArr,
+    wPotsArr,
+    gearArr,
+    gearVecArr,
+    settings,
+    precomputedKits,
+    false
+  );
+
+  const optOrder = [pilotIdx];
+  for (let i = 0; i < 4; i++) if (i !== pilotIdx) optOrder.push(i);
+
+  for (let pass = 0; pass < passes; pass++) {
+    for (let o = 0; o < 4; o++) {
+      const idx = optOrder[o];
+      const wList = candidateWeaponsByIdx[idx];
+      if (!isWeaponFixed[idx] && wList.length > 1) {
+        let bestW = weaponsArr[idx];
+        let bestWPot = wPotsArr[idx];
+        let swapPartnerIdx = -1;
+        let swapPartnerNewW: WeaponRaw | null = null;
+        let swapPartnerNewPot = 0;
+
+        const wPotList = candidateWPotsByIdx[idx];
+        for (let wi = 0; wi < wList.length; wi++) {
+          const w = wList[wi];
+          const wPot = wPotList[wi];
+          const cap = maxCopiesForWeapon(w, settings);
+          let otherCount = 0;
+          let firstUnlockedHolder = -1;
+          for (let j = 0; j < 4; j++) {
+            if (j !== idx && weaponsArr[j].id === w.id) {
+              otherCount++;
+              if (!isWeaponFixed[j] && firstUnlockedHolder === -1) firstUnlockedHolder = j;
+            }
+          }
+
+          if (otherCount < cap) {
+            weaponsArr[idx] = w;
+            wPotsArr[idx] = wPot;
+            const sc = evaluateTeamByIndices(
+              pilotIdx,
+              opIndices[0],
+              opIndices[1],
+              opIndices[2],
+              opIndices[3],
+              weaponsArr,
+              wPotsArr,
+              gearArr,
+              gearVecArr,
+              settings,
+              precomputedKits,
+              false
+            );
+            if (sc > bestTeamDps) {
+              bestTeamDps = sc;
+              bestW = w;
+              bestWPot = wPot;
+              swapPartnerIdx = -1;
+              swapPartnerNewW = null;
+            }
+          } else if (firstUnlockedHolder !== -1) {
+            const holderOldW = weaponsArr[firstUnlockedHolder];
+            const holderOldPot = wPotsArr[firstUnlockedHolder];
+            const holderList = candidateWeaponsByIdx[firstUnlockedHolder];
+            const holderPots = candidateWPotsByIdx[firstUnlockedHolder];
+            let fallbackW: WeaponRaw | null = null;
+            let fbPot = 0;
+            for (let hi = 0; hi < holderList.length; hi++) {
+              const hw = holderList[hi];
+              if (hw.id === w.id) continue;
+              const hCap = maxCopiesForWeapon(hw, settings);
+              let hUsed = 0;
+              for (let j = 0; j < 4; j++) {
+                if (j !== idx && j !== firstUnlockedHolder && weaponsArr[j].id === hw.id) hUsed++;
+              }
+              if (hUsed < hCap) {
+                fallbackW = hw;
+                fbPot = holderPots[hi];
+                break;
+              }
+            }
+            if (fallbackW) {
+              weaponsArr[idx] = w;
+              wPotsArr[idx] = wPot;
+              weaponsArr[firstUnlockedHolder] = fallbackW;
+              wPotsArr[firstUnlockedHolder] = fbPot;
+              const sc = evaluateTeamByIndices(
+                pilotIdx,
+                opIndices[0],
+                opIndices[1],
+                opIndices[2],
+                opIndices[3],
+                weaponsArr,
+                wPotsArr,
+                gearArr,
+                gearVecArr,
+                settings,
+                precomputedKits,
+                false
+              );
+              if (sc > bestTeamDps) {
+                bestTeamDps = sc;
+                bestW = w;
+                bestWPot = wPot;
+                swapPartnerIdx = firstUnlockedHolder;
+                swapPartnerNewW = fallbackW;
+                swapPartnerNewPot = fbPot;
+              }
+              weaponsArr[firstUnlockedHolder] = holderOldW;
+              wPotsArr[firstUnlockedHolder] = holderOldPot;
+            }
+          }
+        }
+
+        weaponsArr[idx] = bestW;
+        wPotsArr[idx] = bestWPot;
+        if (swapPartnerIdx !== -1 && swapPartnerNewW) {
+          weaponsArr[swapPartnerIdx] = swapPartnerNewW;
+          wPotsArr[swapPartnerIdx] = swapPartnerNewPot;
+        }
+      }
+
+      const gList = candidateGearByIdx[idx];
+      if (gList.length > 1) {
+        let bestCand = gearCandsPicked[idx];
+        for (let gi = 0; gi < gList.length; gi++) {
+          const cand = gList[gi];
+          gearArr[idx] = cand.loadout;
+          gearVecArr[idx] = cand.gearStats;
+          const sc = evaluateTeamByIndices(
+            pilotIdx,
+            opIndices[0],
+            opIndices[1],
+            opIndices[2],
+            opIndices[3],
+            weaponsArr,
+            wPotsArr,
+            gearArr,
+            gearVecArr,
+            settings,
+            precomputedKits,
+            false
+          );
+          if (sc > bestTeamDps) {
+            bestTeamDps = sc;
+            bestCand = cand;
+          }
+        }
+        gearCandsPicked[idx] = bestCand;
+        gearArr[idx] = bestCand.loadout;
+        gearVecArr[idx] = bestCand.gearStats;
+      }
+    }
+  }
+
+  return { score: bestTeamDps, weaponsArr, gearCandsPicked };
+}
+
+export function optimizeTeamLoadouts(
+  controlledId: string,
+  memberIds: string[],
+  settings: OptimizerSettings,
+  fixedOverrides?: {
+    weapons?: Record<string, string>;
+    gear?: Record<string, CustomGearOverride>;
+  }
+): TeamResult {
+  const precomputedKits = precomputeAdjustedKits(settings);
+  const res = optimizeTeamLoadoutsInternal(
+    controlledId,
+    memberIds,
+    settings,
+    precomputedKits,
+    2,
+    fixedOverrides
+  );
+  const pilotIdx = memberIds.indexOf(controlledId);
+  return evaluateTeamByIndices(
+    pilotIdx >= 0 ? pilotIdx : 0,
+    OP_INDEX_BY_ID.get(memberIds[0])!,
+    OP_INDEX_BY_ID.get(memberIds[1])!,
+    OP_INDEX_BY_ID.get(memberIds[2])!,
+    OP_INDEX_BY_ID.get(memberIds[3])!,
+    res.weaponsArr,
+    res.weaponsArr.map((w) => resolveWeaponPotential(w.id, settings)),
+    res.gearCandsPicked.map((c) => c.loadout),
+    res.gearCandsPicked.map((c) => c.gearStats),
+    settings,
+    precomputedKits,
+    true
+  );
+}
+
+let ENGINE_TYPE_FEEDBACK_WARMED = false;
+
+function ensureEngineTypeFeedbackWarmed(settings: OptimizerSettings): void {
+  if (ENGINE_TYPE_FEEDBACK_WARMED) return;
+  ENGINE_TYPE_FEEDBACK_WARMED = true;
+  const n = GAME_DATA.operators.length;
+  const pk = precomputeAdjustedKits(settings);
+  const wArr: WeaponRaw[] = new Array(4);
+  const wpArr = [0, 0, 0, 0];
+  const gArr: GearLoadout[] = new Array(4);
+  const vArr: GearStatVector[] = new Array(4);
+  for (let i = 0; i < n; i++) {
+    const i1 = (i + 1) % n;
+    const i2 = (i + 7) % n;
+    const i3 = (i + 15) % n;
+    const d0 = getDefaultLoadout(GAME_DATA.operators[i], settings, true);
+    const d1 = getDefaultLoadout(GAME_DATA.operators[i1], settings, false);
+    const d2 = getDefaultLoadout(GAME_DATA.operators[i2], settings, false);
+    const d3 = getDefaultLoadout(GAME_DATA.operators[i3], settings, false);
+    wArr[0] = d0.weapon;
+    wArr[1] = d1.weapon;
+    wArr[2] = d2.weapon;
+    wArr[3] = d3.weapon;
+    gArr[0] = d0.gear;
+    gArr[1] = d1.gear;
+    gArr[2] = d2.gear;
+    gArr[3] = d3.gear;
+    vArr[0] = d0.gearStats;
+    vArr[1] = d1.gearStats;
+    vArr[2] = d2.gearStats;
+    vArr[3] = d3.gearStats;
+    evaluateTeamByIndices(0, i, i1, i2, i3, wArr, wpArr, gArr, vArr, settings, pk, false);
+  }
+}
+
+export function findBestTeams(
+  focusOpId: string,
+  settings: OptimizerSettings,
+  topN = 12
+): FindBestTeamsResult {
+  ensureEngineTypeFeedbackWarmed(settings);
+  const t0 = performance.now();
+  const focusIdx = OP_INDEX_BY_ID.get(focusOpId);
+  if (focusIdx === undefined) {
+    return { teams: [], evaluatedCount: 0, elapsedMs: 0 };
+  }
+
+  const excluded = new Set(settings.excludedOperators || []);
+  const ownedSet = new Set(settings.ownedOperators || []);
+  const roleMode = settings.roleMode ?? 'pilot';
+
+  const poolIndices: number[] = [];
+  for (let i = 0; i < GAME_DATA.operators.length; i++) {
+    const o = GAME_DATA.operators[i];
+    if (i === focusIdx || excluded.has(o.id)) continue;
+    if (settings.rosterMode !== 'all' && !ownedSet.has(o.id)) continue;
+    poolIndices.push(i);
+  }
+
+  const lockedIndices = (settings.lockedTeammates || [])
+    .filter(
+      (id, idx, arr) =>
+        id !== focusOpId &&
+        OPERATORS_BY_ID.has(id) &&
+        !excluded.has(id) &&
+        (settings.rosterMode === 'all' || ownedSet.has(id)) &&
+        arr.indexOf(id) === idx
+    )
+    .slice(0, 3)
+    .map((id) => OP_INDEX_BY_ID.get(id)!);
+
+  const remIndices = poolIndices.filter((idx) => !lockedIndices.includes(idx));
+  const precomputedKits = precomputeAdjustedKits(settings);
+
+  const numOps = GAME_DATA.operators.length;
+  const defWeaponByIdx: WeaponRaw[] = new Array(numOps);
+  const defWPotByIdx: number[] = new Array(numOps);
+  const defGearPilotByIdx: GearLoadout[] = new Array(numOps);
+  const defVecPilotByIdx: GearStatVector[] = new Array(numOps);
+  const defGearAiByIdx: GearLoadout[] = new Array(numOps);
+  const defVecAiByIdx: GearStatVector[] = new Array(numOps);
+
+  for (let idx = 0; idx < numOps; idx++) {
+    const op = GAME_DATA.operators[idx];
+    const dPilot = getDefaultLoadout(op, settings, true);
+    const dAi = getDefaultLoadout(op, settings, false);
+    defWeaponByIdx[idx] = dPilot.weapon;
+    defWPotByIdx[idx] = resolveWeaponPotential(dPilot.weapon.id, settings);
+    defGearPilotByIdx[idx] = dPilot.gear;
+    defVecPilotByIdx[idx] = dPilot.gearStats;
+    defGearAiByIdx[idx] = dAi.gear;
+    defVecAiByIdx[idx] = dAi.gearStats;
+  }
+
+  // Two-tier Stage-2 Shortlist: fast Pass 1 on top max(12, topN + 4), full Pass 2 on top max(5, topN)
+  const tier1Cap = Math.max(12, topN + 4);
+  const topScores = new Float64Array(tier1Cap);
+  const topPilotSlots = new Int32Array(tier1Cap);
+  const topI0 = new Int32Array(tier1Cap);
+  const topI1 = new Int32Array(tier1Cap);
+  const topI2 = new Int32Array(tier1Cap);
+  const topI3 = new Int32Array(tier1Cap);
+  let topCount = 0;
+  let minTopScore = -1;
+  let minTopPos = 0;
+
+  const considerCandidate = (
+    score: number,
+    pSlot: number,
+    i0: number,
+    i1: number,
+    i2: number,
+    i3: number
+  ) => {
+    if (topCount < tier1Cap) {
+      const pos = topCount++;
+      topScores[pos] = score;
+      topPilotSlots[pos] = pSlot;
+      topI0[pos] = i0;
+      topI1[pos] = i1;
+      topI2[pos] = i2;
+      topI3[pos] = i3;
+      if (topCount === tier1Cap) {
+        minTopScore = topScores[0];
+        minTopPos = 0;
+        for (let t = 1; t < tier1Cap; t++) {
+          if (topScores[t] < minTopScore) {
+            minTopScore = topScores[t];
+            minTopPos = t;
+          }
+        }
+      }
+    } else if (score > minTopScore) {
+      topScores[minTopPos] = score;
+      topPilotSlots[minTopPos] = pSlot;
+      topI0[minTopPos] = i0;
+      topI1[minTopPos] = i1;
+      topI2[minTopPos] = i2;
+      topI3[minTopPos] = i3;
+      minTopScore = topScores[0];
+      minTopPos = 0;
+      for (let t = 1; t < tier1Cap; t++) {
+        if (topScores[t] < minTopScore) {
+          minTopScore = topScores[t];
+          minTopPos = t;
+        }
+      }
+    }
+  };
+
+  let evaluatedCount = 0;
+  const wBuf: WeaponRaw[] = new Array(4);
+  const wpBuf: number[] = [0, 0, 0, 0];
+  const gBuf: GearLoadout[] = new Array(4);
+  const vBuf: GearStatVector[] = new Array(4);
+  const reqSustain = settings.requireSustain;
+
+  const evalQuad = (i0: number, i1: number, i2: number, i3: number) => {
+    if (
+      reqSustain &&
+      !SUSTAIN_OP_FLAGS[i0] &&
+      !SUSTAIN_OP_FLAGS[i1] &&
+      !SUSTAIN_OP_FLAGS[i2] &&
+      !SUSTAIN_OP_FLAGS[i3]
+    ) {
+      return;
+    }
+
+    wBuf[0] = defWeaponByIdx[i0];
+    wBuf[1] = defWeaponByIdx[i1];
+    wBuf[2] = defWeaponByIdx[i2];
+    wBuf[3] = defWeaponByIdx[i3];
+    wpBuf[0] = defWPotByIdx[i0];
+    wpBuf[1] = defWPotByIdx[i1];
+    wpBuf[2] = defWPotByIdx[i2];
+    wpBuf[3] = defWPotByIdx[i3];
+
+    if (roleMode === 'pilot') {
+      evaluatedCount++;
+      gBuf[0] = defGearPilotByIdx[i0];
+      gBuf[1] = defGearAiByIdx[i1];
+      gBuf[2] = defGearAiByIdx[i2];
+      gBuf[3] = defGearAiByIdx[i3];
+      vBuf[0] = defVecPilotByIdx[i0];
+      vBuf[1] = defVecAiByIdx[i1];
+      vBuf[2] = defVecAiByIdx[i2];
+      vBuf[3] = defVecAiByIdx[i3];
+
+      const sc = evaluateTeamByIndices(
+        0,
+        i0,
+        i1,
+        i2,
+        i3,
+        wBuf,
+        wpBuf,
+        gBuf,
+        vBuf,
+        settings,
+        precomputedKits,
+        false
+      );
+      considerCandidate(sc, 0, i0, i1, i2, i3);
+    } else {
+      let bestPSlot = 0;
+      let bestPSc = -1;
+      for (let pSlot = 0; pSlot < 4; pSlot++) {
+        evaluatedCount++;
+        gBuf[0] = pSlot === 0 ? defGearPilotByIdx[i0] : defGearAiByIdx[i0];
+        gBuf[1] = pSlot === 1 ? defGearPilotByIdx[i1] : defGearAiByIdx[i1];
+        gBuf[2] = pSlot === 2 ? defGearPilotByIdx[i2] : defGearAiByIdx[i2];
+        gBuf[3] = pSlot === 3 ? defGearPilotByIdx[i3] : defGearAiByIdx[i3];
+        vBuf[0] = pSlot === 0 ? defVecPilotByIdx[i0] : defVecAiByIdx[i0];
+        vBuf[1] = pSlot === 1 ? defVecPilotByIdx[i1] : defVecAiByIdx[i1];
+        vBuf[2] = pSlot === 2 ? defVecPilotByIdx[i2] : defVecAiByIdx[i2];
+        vBuf[3] = pSlot === 3 ? defVecPilotByIdx[i3] : defVecAiByIdx[i3];
+
+        const sc = evaluateTeamByIndices(
+          pSlot,
+          i0,
+          i1,
+          i2,
+          i3,
+          wBuf,
+          wpBuf,
+          gBuf,
+          vBuf,
+          settings,
+          precomputedKits,
+          false
+        );
+        if (sc > bestPSc) {
+          bestPSc = sc;
+          bestPSlot = pSlot;
+        }
+      }
+      considerCandidate(bestPSc, bestPSlot, i0, i1, i2, i3);
+    }
+  };
+
+  const need = 3 - lockedIndices.length;
+  const nRem = remIndices.length;
+  if (need === 0) {
+    evalQuad(focusIdx, lockedIndices[0], lockedIndices[1], lockedIndices[2]);
+  } else if (need === 1) {
+    const l0 = lockedIndices[0];
+    const l1 = lockedIndices[1];
+    for (let a = 0; a < nRem; a++) {
+      evalQuad(focusIdx, l0, l1, remIndices[a]);
+    }
+  } else if (need === 2) {
+    const l0 = lockedIndices[0];
+    for (let a = 0; a < nRem; a++) {
+      const ia = remIndices[a];
+      for (let b = a + 1; b < nRem; b++) {
+        evalQuad(focusIdx, l0, ia, remIndices[b]);
+      }
+    }
+  } else {
+    for (let a = 0; a < nRem; a++) {
+      const ia = remIndices[a];
+      for (let b = a + 1; b < nRem; b++) {
+        const ib = remIndices[b];
+        for (let c = b + 1; c < nRem; c++) {
+          evalQuad(focusIdx, ia, ib, remIndices[c]);
+        }
+      }
+    }
+  }
+
+  const stage1Shortlist: Array<{ controlledId: string; memberIds: string[]; score: number }> = [];
+  for (let t = 0; t < topCount; t++) {
+    const mIds = [
+      GAME_DATA.operators[topI0[t]].id,
+      GAME_DATA.operators[topI1[t]].id,
+      GAME_DATA.operators[topI2[t]].id,
+      GAME_DATA.operators[topI3[t]].id,
+    ];
+    stage1Shortlist.push({
+      controlledId: mIds[topPilotSlots[t]],
+      memberIds: mIds,
+      score: topScores[t],
+    });
+  }
+  stage1Shortlist.sort((a, b) => b.score - a.score);
+
+  const tier2Limit = Math.min(stage1Shortlist.length, Math.max(5, topN));
+
+  const pass1Results = stage1Shortlist.map((item) => {
+    const p1 = optimizeTeamLoadoutsInternal(
+      item.controlledId,
+      item.memberIds,
+      settings,
+      precomputedKits,
+      1,
+      undefined,
+      undefined,
+      true
+    );
+    return {
+      controlledId: item.controlledId,
+      memberIds: item.memberIds,
+      score: p1.score,
+      weaponsArr: p1.weaponsArr,
+      gearCandsPicked: p1.gearCandsPicked,
+    };
+  });
+  pass1Results.sort((a, b) => b.score - a.score);
+
+  const pass2Results = pass1Results.slice(0, tier2Limit).map((item) => {
+    const p2 = optimizeTeamLoadoutsInternal(
+      item.controlledId,
+      item.memberIds,
+      settings,
+      precomputedKits,
+      1,
+      undefined,
+      { weaponsArr: item.weaponsArr, gearCandsPicked: item.gearCandsPicked }
+    );
+    return {
+      controlledId: item.controlledId,
+      memberIds: item.memberIds,
+      score: p2.score,
+      weaponsArr: p2.weaponsArr,
+      gearCandsPicked: p2.gearCandsPicked,
+    };
+  });
+  pass2Results.sort((a, b) => b.score - a.score);
+
+  const finalTeams = pass2Results.slice(0, topN).map((item) => {
+    const pIdx = item.memberIds.indexOf(item.controlledId);
+    return evaluateTeamByIndices(
+      pIdx >= 0 ? pIdx : 0,
+      OP_INDEX_BY_ID.get(item.memberIds[0])!,
+      OP_INDEX_BY_ID.get(item.memberIds[1])!,
+      OP_INDEX_BY_ID.get(item.memberIds[2])!,
+      OP_INDEX_BY_ID.get(item.memberIds[3])!,
+      item.weaponsArr,
+      item.weaponsArr.map((w) => resolveWeaponPotential(w.id, settings)),
+      item.gearCandsPicked.map((c) => c.loadout),
+      item.gearCandsPicked.map((c) => c.gearStats),
+      settings,
+      precomputedKits,
+      true
+    );
+  });
+
+  return {
+    teams: finalTeams,
+    evaluatedCount,
+    elapsedMs: Math.round((performance.now() - t0) * 10) / 10,
+  };
+}
+
+export function evaluateBaselineSquad(
+  baseline: BaselineSquad,
+  settings: OptimizerSettings
+): BaselineEvalResult | null {
+  const uniqueIds = [baseline.controlledId, ...baseline.teammateIds].filter(
+    (id, idx, arr) => id && OPERATORS_BY_ID.has(id) && arr.indexOf(id) === idx
+  );
+  if (uniqueIds.length !== 4) return null;
+
+  const sameTeamOptimized = optimizeTeamLoadouts(baseline.controlledId, uniqueIds, settings);
+
+  const hasCustomWeapon = Object.entries(baseline.customWeapons || {}).some(
+    ([opId, wId]) => uniqueIds.includes(opId) && Boolean(wId && WEAPONS_BY_ID.has(wId))
+  );
+  const hasCustomGear = Object.entries(baseline.customGear || {}).some(
+    ([opId, g]) =>
+      uniqueIds.includes(opId) &&
+      Boolean(g && (g.bodyId || g.glovesId || g.kit1Id || g.kit2Id))
+  );
+
+  const currentAsIs =
+    hasCustomWeapon || hasCustomGear
+      ? optimizeTeamLoadouts(baseline.controlledId, uniqueIds, settings, {
+          weapons: baseline.customWeapons,
+          gear: baseline.customGear,
+        })
+      : sameTeamOptimized;
+
+  return { currentAsIs, sameTeamOptimized };
+}
+
+export function computeMemberAlternatives(
+  team: TeamResult,
+  memberId: string,
+  settings: OptimizerSettings
+): MemberAlternatives {
+  const memberIdx = team.members.findIndex((m) => m.operator.id === memberId);
+  if (memberIdx === -1) {
+    return { memberId, weapons: [], gearSuits: [] };
+  }
+
+  const targetMember = team.members[memberIdx];
+  const baseTeamDps = Math.max(1, team.totalDps);
+  const basePersonalDps = Math.max(1, targetMember.dps.total);
+  const precomputedKits = precomputeAdjustedKits(settings);
+
+  const baseWeapons = team.members.map((m) => m.weapon);
+  const baseWPots = baseWeapons.map((w) => resolveWeaponPotential(w.id, settings));
+  const baseGear = team.members.map((m) => m.gear);
+  const baseVecs = baseGear.map((g) => getBakedGearStats(g, settings.gearArtifice));
+  const opIndices = team.memberIds.map((id) => OP_INDEX_BY_ID.get(id)!);
+  const pilotIdx = team.memberIds.indexOf(team.controlledId);
+
+  const evalPersonalAndTeam = (
+    wArr: WeaponRaw[],
+    wpArr: number[],
+    gArr: GearLoadout[],
+    vArr: GearStatVector[]
+  ) => {
+    const total = evaluateTeamByIndices(
+      pilotIdx >= 0 ? pilotIdx : 0,
+      opIndices[0],
+      opIndices[1],
+      opIndices[2],
+      opIndices[3],
+      wArr,
+      wpArr,
+      gArr,
+      vArr,
+      settings,
+      precomputedKits,
+      false
+    );
+    const personal =
+      (S_BASIC_30[memberIdx] +
+        S_BATTLE_30[memberIdx] +
+        S_COMBO_30[memberIdx] +
+        S_ULT_30[memberIdx] +
+        S_REACT_30[memberIdx]) /
+      CYCLE_SEC;
+    return { total, personal };
+  };
+
+  const eligibleWeapons = getEligibleWeapons(targetMember.operator, settings);
+  const allWeaponAlts: WeaponAlternative[] = [];
+  const testWeapons = [...baseWeapons];
+  const testWPots = [...baseWPots];
+
+  for (const w of eligibleWeapons) {
+    if (w.id === targetMember.weapon.id) continue;
+    const cap = maxCopiesForWeapon(w, settings);
+    let usedByOthers = 0;
+    for (let j = 0; j < 4; j++) {
+      if (j !== memberIdx && baseWeapons[j].id === w.id) usedByOthers++;
+    }
+    if (usedByOthers >= cap) continue;
+
+    const wPot = resolveWeaponPotential(w.id, settings);
+    testWeapons[memberIdx] = w;
+    testWPots[memberIdx] = wPot;
+    const { total, personal } = evalPersonalAndTeam(testWeapons, testWPots, baseGear, baseVecs);
+    allWeaponAlts.push({
+      weapon: w,
+      weaponPotential: wPot,
+      totalTeamDps: total,
+      personalDps: personal,
+      teamDpsDeltaPct: (total - baseTeamDps) / baseTeamDps,
+      personalDpsDeltaPct: (personal - basePersonalDps) / basePersonalDps,
+      isBudgetChoice: false,
+    });
+  }
+
+  allWeaponAlts.sort((a, b) => b.totalTeamDps - a.totalTeamDps);
+  const bestBudget = allWeaponAlts.find((a) => a.weapon.rarity <= 5);
+  let topWeapons = allWeaponAlts.slice(0, 3);
+  if (bestBudget) {
+    bestBudget.isBudgetChoice = true;
+    if (topWeapons.length === 3 && !topWeapons.some((x) => x.weapon.rarity <= 5)) {
+      topWeapons = [topWeapons[0], topWeapons[1], bestBudget];
+    }
+  }
+
+  const allCands = getBakedGearCandidates(
+    targetMember.operator,
+    settings.gearArtifice,
+    targetMember.isControlled,
+    true
+  );
+  const currentSuitKey = targetMember.gear.activeSuit?.id ?? '__flex__';
+  const bestBySuitKey = new Map<string, GearSuitAlternative>();
+  const testGear = [...baseGear];
+  const testVecs = [...baseVecs];
+
+  for (const cand of allCands) {
+    const suitKey = cand.loadout.activeSuit?.id ?? '__flex__';
+    if (suitKey === currentSuitKey) continue;
+
+    testGear[memberIdx] = cand.loadout;
+    testVecs[memberIdx] = cand.gearStats;
+    const { total, personal } = evalPersonalAndTeam(baseWeapons, baseWPots, testGear, testVecs);
+    const prev = bestBySuitKey.get(suitKey);
+    if (!prev || total > prev.totalTeamDps) {
+      bestBySuitKey.set(suitKey, {
+        suit: cand.loadout.activeSuit,
+        gear: cand.loadout,
+        totalTeamDps: total,
+        personalDps: personal,
+        teamDpsDeltaPct: (total - baseTeamDps) / baseTeamDps,
+        personalDpsDeltaPct: (personal - basePersonalDps) / basePersonalDps,
+      });
+    }
+  }
+
+  const topGearSuits = [...bestBySuitKey.values()]
+    .sort((a, b) => b.totalTeamDps - a.totalTeamDps)
+    .slice(0, 3);
+
+  return {
+    memberId,
+    weapons: topWeapons,
+    gearSuits: topGearSuits,
+  };
+}
+
+export function generateRotationGuide(team: TeamResult): RotationStep[] {
+  const pilot = team.members.find((m) => m.isControlled) || team.members[0];
+  const pilotOp = pilot.operator;
+
+  const fsComboAllies = team.members
+    .filter((m) => m.comboTriggered && m.kit.combo.trigger.startsWith('controlled_final_strike'))
+    .map((m) => m.operator.name);
+  const hasLaevatAbsorb = team.members.some((m) => m.operator.id === 'chr_0016_laevat');
+  const fsHookParts: string[] = [];
+  if (fsComboAllies.length > 0) {
+    fsHookParts.push(`auto-trigger ${fsComboAllies.join(' & ')} Combo QTE`);
+  }
+  if (hasLaevatAbsorb) {
+    fsHookParts.push(`absorb Heat Inflictions into Melting Flame stacks`);
+  }
+
+  const step1: RotationStep = {
+    step: 1,
+    phase: 'pilot_loop',
+    title: `Pilot Basic Loop — ${pilotOp.name}`,
+    instruction: `Stay on ${pilotOp.name} (zero-swap) and complete full ${pilotOp.basicChain.hits}-hit Basic chains so every Final Strike generates +${pilotOp.basicChain.finalStrikeSp} SP & ${pilotOp.basicChain.finalStrikeStagger} Stagger${
+      fsHookParts.length > 0 ? ` to ${fsHookParts.join(' and ')}` : ''
+    }.`,
+    operatorsInvolved: [...new Set([pilotOp.name, ...fsComboAllies])],
+  };
+
+  const sortedByBs = [...team.members].sort(
+    (a, b) =>
+      b.castsPer30s.battle *
+        (b.dps.battle / Math.max(0.5, b.castsPer30s.battle) + (b.isControlled ? 400 : 0)) -
+      a.castsPer30s.battle *
+        (a.dps.battle / Math.max(0.5, a.castsPer30s.battle) + (a.isControlled ? 400 : 0))
+  );
+  const primaryDumper = sortedByBs[0];
+
+  const setupOps = team.members.filter(
+    (m) =>
+      m.operator.id !== primaryDumper.operator.id &&
+      m.castsPer30s.battle >= 0.8 &&
+      (m.kit.battle.spCost <= 50 ||
+        m.kit.battle.minRecastSec >= 12 ||
+        m.kit.battle.inflicts.some(
+          (t) =>
+            t.endsWith('_inflict') ||
+            t === 'lift' ||
+            t === 'knockdown' ||
+            t === 'vulnerability' ||
+            t === 'susceptibility' ||
+            t === 'amp'
+        ))
+  );
+  const setupPick =
+    setupOps.length > 0
+      ? setupOps
+      : team.members.filter((m) => m.operator.id !== primaryDumper.operator.id).slice(0, 2);
+
+  const setupDescParts = setupPick.map((m) => {
+    const skName = m.operator.skills.battle?.name || 'Battle Skill';
+    if (m.kit.battle.spCost <= 50)
+      return `${m.operator.name} (${skName}, ${m.kit.battle.spCost} SP stance/zone)`;
+    if (
+      m.kit.battle.inflicts.some((t) => t === 'lift' || t === 'knockdown' || t === 'vulnerability')
+    ) {
+      return `${m.operator.name} (${skName} to stack Vulnerability)`;
+    }
+    if (m.kit.battle.inflicts.some((t) => t.endsWith('_inflict'))) {
+      return `${m.operator.name} (${skName} to seed ${m.kit.battle.element} Infliction)`;
+    }
+    return `${m.operator.name} (${skName} debuff/buff)`;
+  });
+
+  const step2: RotationStep = {
+    step: 2,
+    phase: 'setup_bs',
+    title: 'Setup & Enabler Battle Skills',
+    instruction:
+      setupDescParts.length > 0
+        ? `Open and refresh ${setupDescParts.join(', then ')} before cashing out SP.`
+        : `Maintain debuffs and infliction uptime with off-field support skills.`,
+    operatorsInvolved: setupPick.map((m) => m.operator.name),
+  };
+
+  const dumpSkName = primaryDumper.operator.skills.battle?.name || 'Battle Skill';
+  const secDumper = sortedByBs.find(
+    (m) =>
+      m.operator.id !== primaryDumper.operator.id &&
+      !setupPick.some((s) => s.operator.id === m.operator.id) &&
+      m.castsPer30s.battle >= 1.5
+  );
+  let dumpCondition = 'whenever SP ≥ 100';
+  if (primaryDumper.operator.id === 'chr_0016_laevat') {
+    dumpCondition = 'at 4 Melting Flame stacks for Combustion + 100 Ult Energy';
+  } else if (primaryDumper.operator.id === 'chr_0030_zhuangfy') {
+    dumpCondition = 'into Electrified targets to spawn max Sunderblades';
+  } else if (primaryDumper.operator.id === 'chr_0017_yvonne') {
+    dumpCondition = 'to consume Cryo/Nature Inflictions into Solidification';
+  } else if (primaryDumper.operator.id === 'chr_0034_typhoea') {
+    dumpCondition = 'to enter Hovering and fire Nature Burst Power Shots';
+  } else if (primaryDumper.kit.battle.consumes?.includes('vulnerability')) {
+    dumpCondition = 'at 3–4 Vulnerability stacks for max Crush/Breach cash-out';
+  }
+
+  const step3: RotationStep = {
+    step: 3,
+    phase: 'sp_dump',
+    title: `Primary SP Dump — ${primaryDumper.operator.name}`,
+    instruction: `Funnel remaining SP into ${primaryDumper.operator.name}'s ${dumpSkName} (~${primaryDumper.castsPer30s.battle}×/30s) ${dumpCondition}${
+      secDumper
+        ? `, weaving ${secDumper.operator.name}'s ${
+            secDumper.operator.skills.battle?.name || 'Battle Skill'
+          } (~${secDumper.castsPer30s.battle}×/30s) with excess SP`
+        : ''
+    }.`,
+    operatorsInvolved: secDumper
+      ? [primaryDumper.operator.name, secDumper.operator.name]
+      : [primaryDumper.operator.name],
+  };
+
+  const activeCombos = team.members.filter((m) => m.comboTriggered);
+  const bufferUlts = team.members.filter(
+    (m) =>
+      m.castsPer30s.ultimate >= 0.4 &&
+      ((m.kit.ultimate.buffs && m.kit.ultimate.buffs.some((b) => b.target !== 'self')) ||
+        m.kit.ultimate.spReturn >= 40)
+  );
+  const carryUlts = team.members
+    .filter((m) => m.castsPer30s.ultimate >= 0.4 && !bufferUlts.includes(m))
+    .sort((a, b) => b.dps.ultimate - a.dps.ultimate);
+
+  const ultSequence: string[] = [];
+  if (bufferUlts.length > 0) {
+    ultSequence.push(
+      `pop ${bufferUlts.map((m) => `${m.operator.name} Ult`).join(' → ')} first for buffs/SP`
+    );
+  }
+  if (carryUlts.length > 0) {
+    ultSequence.push(
+      `unleash ${carryUlts
+        .slice(0, 2)
+        .map((m) => `${m.operator.name} Ult`)
+        .join(' & ')} inside Amp/Stagger window`
+    );
+  }
+
+  const step4: RotationStep = {
+    step: 4,
+    phase: 'combo_ult',
+    title: 'Combo QTEs & Ultimate Burst Window',
+    instruction: `Fire ${
+      activeCombos.length > 0 ? activeCombos.map((m) => m.operator.name).join(' / ') : 'available'
+    } Combo QTEs off cooldown for free Ult Energy, then ${
+      ultSequence.length > 0 ? ultSequence.join(' and ') : 'cast Ultimates during enemy Stagger'
+    }.`,
+    operatorsInvolved: [
+      ...new Set([
+        ...bufferUlts.map((m) => m.operator.name),
+        ...carryUlts.slice(0, 2).map((m) => m.operator.name),
+      ]),
+    ],
+  };
+
+  return [step1, step2, step3, step4];
+}

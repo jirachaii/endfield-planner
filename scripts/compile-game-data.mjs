@@ -1,0 +1,547 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const RAW_DIR = path.resolve(__dirname, '../raw-data/TableCfg');
+const OUT_FILE = path.resolve(__dirname, '../src/data/game-data.json');
+fs.mkdirSync(path.dirname(OUT_FILE), { recursive: true });
+
+const loadSafe = (file) =>
+  JSON.parse(fs.readFileSync(path.join(RAW_DIR, file), 'utf8'), (_k, v, ctx) => {
+    if (typeof v === 'number' && !Number.isSafeInteger(v) && ctx && ctx.source && /^-?\d+$/.test(ctx.source)) {
+      return ctx.source;
+    }
+    return v;
+  });
+
+const en = loadSafe('I18nTextTable_EN.json');
+const t = (obj) => {
+  if (!obj) return '';
+  if (typeof obj === 'string') return en[obj] ?? obj;
+  if (obj.id !== undefined) return en[String(obj.id)] ?? '';
+  return '';
+};
+const cleanText = (s) => (s || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+const round4 = (n) => Math.round((Number(n) || 0) * 10000) / 10000;
+
+const ELEMENT_MAP = {
+  Physical: 'Physical',
+  Fire: 'Heat',
+  Pulse: 'Electric',
+  Cryst: 'Cryo',
+  Natural: 'Nature',
+};
+
+const ATTR_MAP = {
+  39: 'str',
+  40: 'agi',
+  41: 'int',
+  42: 'wil',
+};
+
+const WEAPON_TYPE_MAP = {
+  1: 'Sword',
+  2: 'Arts Unit',
+  3: 'Great Sword',
+  5: 'Polearm',
+  6: 'Handcannon',
+};
+
+const PART_MAP = {
+  0: 'body',
+  1: 'gloves',
+  2: 'kit',
+};
+
+const chars = loadSafe('CharacterTable.json');
+const growth = loadSafe('CharGrowthTable.json');
+const skills = loadSafe('SkillPatchTable.json');
+const talents = loadSafe('PotentialTalentEffectTable.json');
+const charPots = loadSafe('CharacterPotentialTable.json');
+const profs = loadSafe('CharProfessionTable.json');
+const charWpnRec = loadSafe('CharWpnRecommendTable.json');
+const wpns = loadSafe('WeaponBasicTable.json');
+const wUp = loadSafe('WeaponUpgradeTemplateTable.json');
+const wBt = loadSafe('WeaponBreakThroughTemplateTable.json');
+const gemTable = loadSafe('GemTable.json');
+const gemTagId = loadSafe('GemTagIdTable.json');
+const gemKeyToWpn = loadSafe('GemTagKeyToWeaponTable.json');
+const gemDomainTable = loadSafe('GemItemDomainTable.json');
+const wepGroupTable = loadSafe('WorldEnergyPointGroupTable.json');
+const wepTable = loadSafe('WorldEnergyPointTable.json');
+const equips = loadSafe('EquipTable.json');
+const suits = loadSafe('EquipSuitTable.json');
+const items = loadSafe('ItemTable.json');
+
+const BB_ALIAS_MAP = {
+  Str: 'attr_39',
+  Agi: 'attr_40',
+  Wisd: 'attr_41',
+  Will: 'attr_42',
+  CriticalRate: 'attr_9',
+  NormalAttackDamageIncrease: 'attr_17',
+  HealOutputIncrease: 'attr_29',
+  NormalSkillDamageIncrease: 'attr_32',
+  PhysicalDamageIncrease: 'attr_50',
+  FireDamageIncrease: 'attr_51',
+  PulseDamageIncrease: 'attr_52',
+  CrystDamageIncrease: 'attr_53',
+  NaturalDamageIncrease: 'attr_54',
+  PhysicalAndSpellInflictionEnhance: 'attr_87',
+  costvalue: 'param_t1_m2',
+  coolDown: 'param_t2_m1',
+};
+
+// Helper to resolve blackboard placeholders in descriptions
+function formatDesc(raw, bbObj) {
+  let s = cleanText(raw);
+  if (!bbObj) return s;
+  const lookup = (k) => {
+    const trimmed = k.trim();
+    if (bbObj[trimmed] !== undefined) return bbObj[trimmed];
+    if (BB_ALIAS_MAP[trimmed] && bbObj[BB_ALIAS_MAP[trimmed]] !== undefined) {
+      return bbObj[BB_ALIAS_MAP[trimmed]];
+    }
+    return undefined;
+  };
+  s = s.replace(/\{([^}]+)\}/g, (match, expr) => {
+    const [keyPart, fmt] = expr.split(':');
+    const kp = keyPart.trim();
+    let val = lookup(kp);
+    if (val === undefined && kp.startsWith('1-')) {
+      const inner = lookup(kp.slice(2));
+      if (inner !== undefined) val = 1 - inner;
+    } else if (val === undefined && kp.startsWith('1+')) {
+      const inner = lookup(kp.slice(2));
+      if (inner !== undefined) val = 1 + inner;
+    } else if (val === undefined && kp.startsWith('-')) {
+      const inner = lookup(kp.slice(1));
+      if (inner !== undefined) val = -inner;
+    } else if (val === undefined && kp.includes('*')) {
+      const [a, b] = kp.split('*');
+      const va = lookup(a);
+      const vb = lookup(b);
+      if (va !== undefined && vb !== undefined) val = va * vb;
+    } else if (val === undefined && kp.includes('-')) {
+      const [a, b] = kp.split('-');
+      const va = lookup(a);
+      const vb = Number.isFinite(Number(b)) ? Number(b) : lookup(b);
+      if (va !== undefined && vb !== undefined) val = va - vb;
+    }
+    if (val === undefined) return match;
+    if (fmt && fmt.includes('%')) {
+      const dec = (fmt.split('.')[1] || '').replace('%', '').length;
+      return `${(val * 100).toFixed(dec)}%`;
+    }
+    return String(Math.round(val * 100) / 100);
+  });
+  return s;
+}
+
+// Precompute playable weapon ID set & Energy Alluvium groups
+const playableWeaponIds = new Set(
+  Object.entries(wpns)
+    .filter(([, w]) => !w.isStoryWeapon)
+    .map(([wid]) => wid)
+);
+
+const energyPointGroups = Object.entries(wepGroupTable)
+  .sort(([a], [b]) => a.localeCompare(b))
+  .map(([gid, g]) => {
+    const wl7 = g.worldLevel2GameMechanicsIdMap?.['7'] || g.worldLevel2GameMechanicsIdMap?.['1'];
+    const ep = wl7 ? wepTable[wl7] : null;
+    const rawName = cleanText(t(ep?.gameName) || t(g.gameGroupName) || gid);
+    const cleanName = rawName.replace(/^Severe\s+/, '');
+    const domainRegionId = gemDomainTable[g.gemRandId] || '';
+    return {
+      id: gid,
+      name: cleanName,
+      domainRegionId,
+      primSet: new Set(g.primAttrTermIds || []),
+      secSet: new Set(g.secAttrTermIds || []),
+      skillSet: new Set(g.skillTermIds || []),
+    };
+  });
+
+// 1. Weapons (compile first so operators can validate recommendedWeaponIds)
+const weapons = [];
+for (const [wid, w] of Object.entries(wpns)) {
+  if (w.isStoryWeapon) continue;
+  const upCurve = wUp[w.levelTemplateId]?.list || [];
+  const lv90Atk = upCurve.find((x) => x.weaponLv === 90)?.baseAtk ?? upCurve[upCurve.length - 1]?.baseAtk ?? 300;
+  const lv80Atk = upCurve.find((x) => x.weaponLv === 80)?.baseAtk ?? Math.round(lv90Atk * 0.9);
+  const btLast = wBt[w.breakthroughTemplateId]?.list?.slice(-1)?.[0];
+  const bounds = btLast?.skillLevelBounds || [
+    { lowerBound: 3, upperBound: 9 },
+    { lowerBound: 3, upperBound: 9 },
+    { lowerBound: 1, upperBound: 4 },
+  ];
+
+  const parsedSkills = (w.weaponSkillList || []).map((sid, idx) => {
+    const bundle = skills[sid]?.SkillPatchDataBundle || [];
+    const pickLv = (lv) => {
+      const entry = bundle.find((b) => b.level === lv) || bundle[Math.min(lv - 1, bundle.length - 1)] || bundle[0];
+      return entry ? Object.fromEntries((entry.blackboard || []).map((x) => [x.key, round4(x.value)])) : {};
+    };
+    const bnd = bounds[idx] || { lowerBound: 1, upperBound: 4 };
+    const lvNoEssence = bnd.lowerBound || 1;
+    const lvP0Essence = bnd.upperBound || (idx < 2 ? 9 : 4);
+    const lvP5Essence = Math.min(bundle.length, idx === 2 ? lvP0Essence + 5 : lvP0Essence);
+    const sampleEntry = bundle.find((b) => b.level === lvP0Essence) || bundle[bundle.length - 1] || bundle[0];
+
+    // Exact blackboards for weapon potential P0..P5 (skill 3 gains +1 level per potential!)
+    const bbByPotEssence = [0, 1, 2, 3, 4, 5].map((p) =>
+      pickLv(Math.min(bundle.length, idx === 2 ? lvP0Essence + p : lvP0Essence))
+    );
+    const bbByPotNoEssence = [0, 1, 2, 3, 4, 5].map((p) =>
+      pickLv(Math.min(bundle.length, idx === 2 ? lvNoEssence + p : lvNoEssence))
+    );
+
+    return {
+      id: sid,
+      name: t(sampleEntry?.skillName),
+      tagId: sampleEntry?.tagId || '',
+      desc: formatDesc(t(sampleEntry?.description), pickLv(lvP0Essence)),
+      bbNoEssence: pickLv(lvNoEssence),
+      bbP0Essence: pickLv(lvP0Essence),
+      bbP5Essence: pickLv(lvP5Essence),
+      bbByPotEssence,
+      bbByPotNoEssence,
+    };
+  });
+
+  // Resolve Official Essence Pre-Engraving Terms, Shared Essence Weapons, and Farming Domains
+  const tag0 = parsedSkills[0]?.tagId || '';
+  const tag1 = parsedSkills[1]?.tagId || '';
+  const tag2 = parsedSkills[2]?.tagId || '';
+  const termId0 = gemTagId[tag0] || '';
+  const termId1 = gemTagId[tag1] || '';
+  const termId2 = tag2 ? gemTagId[tag2] || '' : '';
+  const essenceKey = [tag0, tag1, tag2].filter(Boolean).join('+');
+
+  const essenceTerms = {
+    attr: cleanText(t(gemTable[termId0]?.tagName)),
+    secondary: cleanText(t(gemTable[termId1]?.tagName)),
+    skill: termId2 ? cleanText(t(gemTable[termId2]?.tagName)) : '',
+    key: essenceKey,
+  };
+
+  const sharedEssenceWeaponIds = (gemKeyToWpn[essenceKey]?.list || []).filter(
+    (otherId) => otherId !== wid && playableWeaponIds.has(otherId)
+  );
+
+  const essenceDomains = energyPointGroups
+    .filter((epg) => {
+      if (!termId0 || !termId1) return false;
+      if (!epg.primSet.has(termId0) || !epg.secSet.has(termId1)) return false;
+      if (termId2 && !epg.skillSet.has(termId2)) return false;
+      return true;
+    })
+    .map((epg) => ({ id: epg.id, name: epg.name }));
+
+  weapons.push({
+    id: wid,
+    name: t(items[wid]?.name) || t(w.engName) || wid,
+    rarity: w.rarity,
+    weaponType: WEAPON_TYPE_MAP[w.weaponType] || String(w.weaponType),
+    baseAtkLv80: lv80Atk,
+    baseAtkLv90: lv90Atk,
+    essenceTerms,
+    sharedEssenceWeaponIds,
+    essenceDomains,
+    skills: parsedSkills,
+  });
+}
+weapons.sort((a, b) => b.rarity - a.rarity || a.name.localeCompare(b.name));
+
+// 2. Operators
+const operators = [];
+for (const [id, c] of Object.entries(chars)) {
+  if (id === 'chr_0002_endminm' || id === 'chr_9000_endmin') continue;
+  const g = growth[id];
+
+  // Find Lv 90 Break 4 stats (fallback to highest available <= 90)
+  const lv90Entry =
+    c.attributes.find((a) => {
+      const lv = a.Attribute.attrs.find((x) => x.attrType === 0)?.attrValue;
+      return lv === 90 && a.breakStage === 4;
+    }) || c.attributes[c.attributes.length - 1];
+
+  // Find Lv 80 Break 3 stats (fallback to any lv 80 entry or lv90Entry)
+  const lv80Entry =
+    c.attributes.find((a) => {
+      const lv = a.Attribute.attrs.find((x) => x.attrType === 0)?.attrValue;
+      return lv === 80 && a.breakStage === 3;
+    }) ||
+    c.attributes.find((a) => a.Attribute.attrs.find((x) => x.attrType === 0)?.attrValue === 80) ||
+    lv90Entry;
+
+  const getAttrFrom = (entry, type) => entry.Attribute.attrs.find((x) => x.attrType === type)?.attrValue ?? 0;
+
+  // Add attribute nodes from CharGrowthTable (nodeType === 3) separated by Break 3 (<=3) vs Break 4 (all)
+  const bonusAttrsLv80 = { str: 0, agi: 0, int: 0, wil: 0 };
+  const bonusAttrsLv90 = { str: 0, agi: 0, int: 0, wil: 0 };
+  if (g?.talentNodeMap) {
+    for (const node of Object.values(g.talentNodeMap)) {
+      const bs = node.attributeNodeInfo?.breakStage ?? 0;
+      for (const mod of node.attributeNodeInfo?.attributeModifiers || []) {
+        const key = ATTR_MAP[mod.attrType];
+        if (key) {
+          bonusAttrsLv90[key] += mod.attrValue;
+          if (bs <= 3) bonusAttrsLv80[key] += mod.attrValue;
+        }
+      }
+    }
+  }
+
+  // Extract skill groups (keep basic, battle, combo, ultimate with full bbLv9/bbLv12)
+  const skillGroups = {};
+  if (g?.skillGroupMap) {
+    for (const sg of Object.values(g.skillGroupMap)) {
+      const kind =
+        sg.skillGroupType === 0
+          ? 'basic'
+          : sg.skillGroupType === 1
+            ? 'battle'
+            : sg.skillGroupType === 2
+              ? 'ultimate'
+              : sg.skillGroupType === 3
+                ? 'combo'
+                : null;
+      if (!kind) continue;
+
+      const subSkills = (sg.skillIdList || [])
+        .map((sid) => {
+          const bundle = skills[sid]?.SkillPatchDataBundle;
+          if (!bundle || !bundle.length) return null;
+          const lv9 = bundle[Math.min(8, bundle.length - 1)];
+          const lv12 = bundle[bundle.length - 1];
+          const toBb = (entry) =>
+            Object.fromEntries((entry.blackboard || []).map((x) => [x.key, round4(x.value)]));
+          return {
+            id: sid,
+            cd: round4(lv12.coolDown),
+            cost: round4(lv12.costValue),
+            costType: lv12.costType,
+            bbLv9: toBb(lv9),
+            bbLv12: toBb(lv12),
+          };
+        })
+        .filter(Boolean);
+
+      skillGroups[kind] = {
+        name: t(sg.name),
+        desc: cleanText(t(sg.desc)),
+        skills: subSkills,
+      };
+    }
+  }
+
+  // Extract max-level talents with exact blackboard values
+  const talentList = [];
+  if (g?.talentNodeMap) {
+    const byIdx = new Map();
+    for (const node of Object.values(g.talentNodeMap)) {
+      const pi = node.passiveSkillNodeInfo;
+      if (!pi?.talentEffectId) continue;
+      const prev = byIdx.get(pi.index);
+      if (!prev || pi.level > prev.level) {
+        byIdx.set(pi.index, pi);
+      }
+    }
+    for (const pi of [...byIdx.values()].sort((a, b) => a.index - b.index)) {
+      const te = talents[pi.talentEffectId];
+      const bb = {};
+      for (const d of te?.dataList || []) {
+        for (const x of d.attachBuff?.blackboard || []) bb[x.key] = round4(x.value);
+        for (const x of d.attachSkill?.blackboard || []) bb[x.key] = round4(x.value);
+        if (d.skillBbModifier?.bbKey) bb[d.skillBbModifier.bbKey] = round4(d.skillBbModifier.floatValue);
+      }
+      talentList.push({
+        id: pi.talentEffectId,
+        name: t(pi.name),
+        desc: formatDesc(t(te?.desc), bb),
+        bb,
+      });
+    }
+  }
+
+  // Compute basic attack chain total multiplier (Lv9 & Lv12) & Final Strike SP/Stagger
+  const basicSubs = (skillGroups.basic?.skills || []).filter(
+    (s) => /attack\d/.test(s.id) && !s.id.includes('ult') && !s.id.includes('power') && !s.id.includes('plunging')
+  );
+  const seqMap = new Map();
+  for (const s of basicSubs) {
+    const m = s.id.match(/attack(\d+)/);
+    if (m && !seqMap.has(m[1])) seqMap.set(m[1], s);
+  }
+  const basicSeqs = [...seqMap.entries()]
+    .sort((a, b) => Number(a[0]) - Number(b[0]))
+    .map(([, s]) => s);
+
+  const sumBasicMult = (bbKey) =>
+    round4(
+      basicSeqs.reduce((sum, s) => {
+        const bb = s[bbKey];
+        const mult =
+          bb.display_atk_scale ?? bb.atk_scale_display ?? bb.atk_scale ?? (bb.atk_scale1 || 0) + (bb.atk_scale2 || 0);
+        return sum + mult;
+      }, 0)
+    );
+
+  const basicTotalMultLv12 = sumBasicMult('bbLv12');
+  const basicTotalMultLv9 = sumBasicMult('bbLv9');
+  const finalStrike = basicSeqs[basicSeqs.length - 1]?.bbLv12 || {};
+  const finalStrikeSp = finalStrike.atb || 18;
+  const finalStrikeStagger = finalStrike.poise || finalStrike.attack_poise || 17;
+
+  // Extract P1..P5 potentials with resolved descriptions & exact blackboards
+  const potentialList = [];
+  for (const u of charPots[id]?.potentialUnlockBundle || []) {
+    const te = talents[u.potentialEffectId];
+    const bb = {};
+    for (const d of te?.dataList || []) {
+      for (const x of d.attachBuff?.blackboard || []) bb[x.key] = round4(x.value);
+      for (const x of d.attachSkill?.blackboard || []) bb[x.key] = round4(x.value);
+      if (d.skillBbModifier?.bbKey) bb[d.skillBbModifier.bbKey] = round4(d.skillBbModifier.floatValue);
+      if (d.attrModifier?.attrType) bb[`attr_${d.attrModifier.attrType}`] = round4(d.attrModifier.attrValue);
+      if (d.skillParamModifier?.paramValue) {
+        bb[`param_t${d.skillParamModifier.paramType}_m${d.skillParamModifier.modifyType}`] = round4(
+          d.skillParamModifier.paramValue
+        );
+      }
+    }
+    potentialList.push({
+      level: u.level,
+      name: t(u.name),
+      desc: formatDesc(t(te?.desc), bb),
+      bb,
+    });
+  }
+  potentialList.sort((a, b) => a.level - b.level);
+
+  // Official Recommended Weapons from CharWpnRecommendTable
+  const recEntry = charWpnRec[id];
+  const rawRecs = [
+    ...(recEntry?.weaponIds1 || []),
+    ...(recEntry?.weaponIds2 || []),
+    ...(recEntry?.weaponIds3 || []),
+  ];
+  const recommendedWeaponIds = [...new Set(rawRecs)].filter((wid) => playableWeaponIds.has(wid));
+
+  operators.push({
+    id,
+    name: t(c.name),
+    rarity: c.rarity,
+    element: ELEMENT_MAP[c.charTypeId] || c.charTypeId,
+    profession: t(profs[c.profession]?.name) || String(c.profession),
+    weaponType: WEAPON_TYPE_MAP[c.weaponType] || String(c.weaponType),
+    mainAttr: ATTR_MAP[c.mainAttrType] || 'str',
+    subAttr: ATTR_MAP[c.subAttrType] || 'agi',
+    recommendedWeaponIds,
+    statsLv80: {
+      hp: Math.round(getAttrFrom(lv80Entry, 1)),
+      atk: Math.round(getAttrFrom(lv80Entry, 2)),
+      str: Math.round(getAttrFrom(lv80Entry, 39) + bonusAttrsLv80.str),
+      agi: Math.round(getAttrFrom(lv80Entry, 40) + bonusAttrsLv80.agi),
+      int: Math.round(getAttrFrom(lv80Entry, 41) + bonusAttrsLv80.int),
+      wil: Math.round(getAttrFrom(lv80Entry, 42) + bonusAttrsLv80.wil),
+      critRate: round4(getAttrFrom(lv80Entry, 9) || 0.05),
+      critDmg: 0.5,
+    },
+    statsLv90: {
+      hp: Math.round(getAttrFrom(lv90Entry, 1)),
+      atk: Math.round(getAttrFrom(lv90Entry, 2)),
+      str: Math.round(getAttrFrom(lv90Entry, 39) + bonusAttrsLv90.str),
+      agi: Math.round(getAttrFrom(lv90Entry, 40) + bonusAttrsLv90.agi),
+      int: Math.round(getAttrFrom(lv90Entry, 41) + bonusAttrsLv90.int),
+      wil: Math.round(getAttrFrom(lv90Entry, 42) + bonusAttrsLv90.wil),
+      critRate: round4(getAttrFrom(lv90Entry, 9) || 0.05),
+      critDmg: 0.5,
+    },
+    basicChain: {
+      hits: basicSeqs.length,
+      totalMult: basicTotalMultLv12,
+      totalMultLv9: basicTotalMultLv9,
+      finalStrikeSp,
+      finalStrikeStagger,
+      isArtsBasic:
+        !['Physical'].includes(ELEMENT_MAP[c.charTypeId]) &&
+        (skillGroups.basic?.desc || '').includes(`${ELEMENT_MAP[c.charTypeId]} DMG`),
+    },
+    skills: skillGroups,
+    talents: talentList,
+    potentials: potentialList,
+  });
+}
+operators.sort((a, b) => b.rarity - a.rarity || a.name.localeCompare(b.name));
+
+// 3. Gear Suits (T4 only — suits that have >= 3 T4 pieces)
+const gearSuits = [];
+const t4SuitIds = new Set();
+for (const [sid, s] of Object.entries(suits)) {
+  const t4Ids = s.equipList.filter((eid) => equips[eid]?.minWearLv >= 70);
+  if (t4Ids.length < 3) continue;
+  t4SuitIds.add(sid);
+  const entry = s.list[0];
+  const sk = skills[entry.skillID]?.SkillPatchDataBundle?.[0];
+  const bb = Object.fromEntries((sk?.blackboard || []).map((x) => [x.key, round4(x.value)]));
+  gearSuits.push({
+    id: sid,
+    name: t(entry.suitName),
+    skillId: entry.skillID,
+    desc: formatDesc(t(sk?.description), bb),
+    bb,
+  });
+}
+gearSuits.sort((a, b) => a.name.localeCompare(b.name));
+
+// 4. Gold T4 Gear Pieces (minWearLv >= 70)
+const gearPieces = [];
+for (const [eid, e] of Object.entries(equips)) {
+  if (e.minWearLv < 70) continue;
+  const part = PART_MAP[e.partType];
+  if (!part) continue;
+
+  const parseMods = (artificeLv) => {
+    const out = {};
+    for (const m of e.displayAttrModifiers || []) {
+      const val = artificeLv === 0 ? m.attrValue : (m.enhancedAttrValues?.[artificeLv - 1] ?? m.attrValue);
+      const key = m.packAttrType || m.compositeAttr || `attr_${m.attrType}`;
+      out[key] = round4((out[key] || 0) + val);
+    }
+    return out;
+  };
+
+  gearPieces.push({
+    id: eid,
+    name: t(items[eid]?.name) || eid,
+    part,
+    suitId: e.suitID || '',
+    suitName: gearSuits.find((s) => s.id === e.suitID)?.name || '',
+    def: e.displayBaseAttrModifier?.attrValue || 0,
+    statsBase: parseMods(0),
+    statsMax: parseMods(3),
+  });
+}
+gearPieces.sort((a, b) => a.part.localeCompare(b.part) || a.suitName.localeCompare(b.suitName) || a.name.localeCompare(b.name));
+
+const compiled = {
+  meta: {
+    source: 'rmxlinux/EndfieldData',
+    compiledAt: new Date().toISOString(),
+    operatorCount: operators.length,
+    weaponCount: weapons.length,
+    gearSuitCount: gearSuits.length,
+    gearPieceCount: gearPieces.length,
+  },
+  operators,
+  weapons,
+  gearSuits,
+  gearPieces,
+};
+
+fs.writeFileSync(OUT_FILE, JSON.stringify(compiled, null, 2));
+console.log('Compiled game-data.json:', compiled.meta);
+console.log('Size:', Math.round(fs.statSync(OUT_FILE).size / 1024), 'KB');

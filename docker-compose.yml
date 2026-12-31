@@ -1,0 +1,7 @@
+services:
+  endfield-planner:
+    build: .
+    container_name: endfield-planner
+    restart: unless-stopped
+    ports:
+      - "5178:80"

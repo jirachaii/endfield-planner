@@ -1,0 +1,77 @@
+import type { ReactNode } from 'react';
+
+export interface SectionHeaderProps {
+  index?: string | number;
+  title: string;
+  subtitle?: string;
+  right?: ReactNode;
+  accent?: 'yellow' | 'muted' | 'cyan';
+  className?: string;
+}
+
+const ACCENT_STYLES = {
+  yellow: {
+    prefix: 'text-ef-yellow',
+    pip: 'bg-ef-yellow',
+  },
+  muted: {
+    prefix: 'text-ef-muted',
+    pip: 'bg-ef-border-hi',
+  },
+  cyan: {
+    prefix: 'text-ef-cyan',
+    pip: 'bg-ef-cyan',
+  },
+} as const;
+
+export function SectionHeader({
+  index,
+  title,
+  subtitle,
+  right,
+  accent = 'yellow',
+  className = '',
+}: SectionHeaderProps) {
+  const formattedIndex =
+    index !== undefined
+      ? typeof index === 'number'
+        ? String(index).padStart(2, '0')
+        : index
+      : undefined;
+
+  const styles = ACCENT_STYLES[accent];
+
+  return (
+    <div className={`flex items-center gap-2 ${className}`.trim()}>
+      <div className="flex shrink-0 items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.1em]">
+        <span className="text-ef-dim">[</span>
+        <span className={`font-semibold ${styles.prefix}`}>
+          //{formattedIndex ? ` ${formattedIndex}` : ''}
+        </span>
+        <span className="text-ef-dim">·</span>
+        <h2 className="font-display text-xs font-semibold uppercase tracking-[0.12em] text-ef-ink">
+          {title}
+        </h2>
+        <span className="text-ef-dim">]</span>
+        {subtitle && (
+          <span className="ml-1 hidden font-mono text-[10px] tracking-[0.08em] text-ef-muted sm:inline">
+            {subtitle}
+          </span>
+        )}
+      </div>
+
+      {/* Hairline horizontal rule + node pip */}
+      <div className="flex min-w-[6px] flex-1 items-center" aria-hidden="true">
+        <div className="h-px flex-1 bg-ef-border" />
+        <div className={`h-1.5 w-1.5 shrink-0 ${styles.pip}`} />
+      </div>
+
+      {/* Optional right-hand telemetry slot */}
+      {right !== undefined && (
+        <div className="flex shrink-0 items-center gap-1.5 font-mono text-[10px] text-ef-muted">
+          {right}
+        </div>
+      )}
+    </div>
+  );
+}

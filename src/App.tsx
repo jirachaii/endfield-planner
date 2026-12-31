@@ -1,0 +1,1320 @@
+import { useEffect, useMemo, useState } from 'react';
+import {
+  Ban,
+  BookOpen,
+  ChevronDown,
+  Lock,
+  SlidersHorizontal,
+  X,
+} from 'lucide-react';
+import { GAME_DATA, OPERATORS_BY_ID, WEAPONS_BY_ID } from './engine/optimizer';
+import {
+  evaluateBaselineSquadAsync,
+  findBestTeamsAsync,
+} from './engine/workerClient';
+import type {
+  BaselineEvalResult,
+  BaselineSquad,
+  FindBestTeamsResult,
+  GearArtifice,
+  LevelPreset,
+  OptimizerSettings,
+  PotentialMode,
+  RoleMode,
+  RosterPoolMode,
+  TargetMode,
+  TeamResult,
+  WeaponPoolMode,
+} from './types';
+import { BaselineCompareView } from './ui/BaselineCompareView';
+import { KitInspectorModal } from './ui/components/KitInspectorModal';
+import { OperatorPlate } from './ui/components/OperatorPlate';
+import { PilotSelectorModal } from './ui/components/PilotSelectorModal';
+import { SectionHeader } from './ui/components/SectionHeader';
+import { ELEMENT_STYLES, formatDeltaPct, formatDps } from './ui/constants';
+import {
+  ElementIcon,
+  EndfieldLogoMark,
+  ProfessionIcon,
+} from './ui/icons/EndfieldIcons';
+import { RosterView } from './ui/RosterView';
+import { TeamDetail } from './ui/TeamDetail';
+
+const STORAGE_KEY_V2 = 'endfield-planner-state-v2';
+const STORAGE_KEY_V1 = 'endfield-planner-state-v1';
+
+type EnemyPreset = 'standard' | 'weak' | 'high_res' | 'high_def';
+
+interface SavedState {
+  ownedOperators: string[];
+  ownedWeapons: string[];
+  operatorPotentials: Record<string, number>;
+  weaponPotentials: Record<string, number>;
+  weaponCopies: Record<string, number>;
+  baseline: BaselineSquad;
+  controlledId: string;
+  rosterMode: RosterPoolMode;
+  weaponMode: WeaponPoolMode;
+  potentialMode: PotentialMode;
+  weaponHasEssence: boolean;
+  gearArtifice: GearArtifice;
+  requireSustain: boolean;
+  enemyPreset: EnemyPreset;
+  uniqueSixStarWeapons: boolean;
+  roleMode: RoleMode;
+  targetMode: TargetMode;
+  levelPreset: LevelPreset;
+  lockedTeammates: string[];
+  excludedOperators: string[];
+}
+
+const DEFAULT_STARTER_OPS = [
+  'chr_0003_endminf',
+  'chr_0004_pelica',
+  'chr_0005_chen',
+  'chr_0006_wolfgd',
+  'chr_0007_ikut',
+  'chr_0012_avywen',
+  'chr_0019_karin',
+  'chr_0020_meurs',
+  'chr_0021_whiten',
+  'chr_0022_bounda',
+  'chr_0023_antal',
+];
+
+const DEFAULT_BASELINE: BaselineSquad = {
+  controlledId: 'chr_0004_pelica',
+  teammateIds: ['chr_0003_endminf', 'chr_0005_chen', 'chr_0006_wolfgd'],
+  customWeapons: {},
+  customGear: {},
+};
+
+const ENEMY_PRESET_MAP: Record<
+  EnemyPreset,
+  { def: number; res: number; shortLabel: string; label: string }
+> = {
+  standard: {
+    def: 100,
+    res: 20,
+    shortLabel: 'BOSS 100/20',
+    label: 'Standard Boss (DEF 100 / RES 20)',
+  },
+  weak: {
+    def: 100,
+    res: 0,
+    shortLabel: 'WEAK 100/0',
+    label: 'Weak Boss (DEF 100 / RES 0)',
+  },
+  high_res: {
+    def: 100,
+    res: 40,
+    shortLabel: 'HI-RES 100/40',
+    label: 'High RES Boss (DEF 100 / RES 40)',
+  },
+  high_def: {
+    def: 200,
+    res: 20,
+    shortLabel: 'HI-DEF 200/20',
+    label: 'High DEF Boss (DEF 200 / RES 20)',
+  },
+};
+
+function defaultSavedState(): SavedState {
+  return {
+    ownedOperators: DEFAULT_STARTER_OPS,
+    ownedWeapons: GAME_DATA.weapons.filter((w) => w.rarity <= 5).map((w) => w.id),
+    operatorPotentials: {},
+    weaponPotentials: {},
+    weaponCopies: {},
+    baseline: DEFAULT_BASELINE,
+    controlledId: 'chr_0004_pelica',
+    rosterMode: 'all',
+    weaponMode: 'all',
+    potentialMode: 'mine',
+    weaponHasEssence: true,
+    gearArtifice: 'max',
+    requireSustain: false,
+    enemyPreset: 'standard',
+    uniqueSixStarWeapons: true,
+    roleMode: 'pilot',
+    targetMode: 'boss',
+    levelPreset: 'lv90',
+    lockedTeammates: [],
+    excludedOperators: [],
+  };
+}
+
+function loadSavedState(): SavedState {
+  const defaults = defaultSavedState();
+  try {
+    const raw =
+      localStorage.getItem(STORAGE_KEY_V2) || localStorage.getItem(STORAGE_KEY_V1);
+    if (!raw) return defaults;
+    const p = JSON.parse(raw);
+
+    const validControlled =
+      typeof p.controlledId === 'string' && OPERATORS_BY_ID.has(p.controlledId)
+        ? p.controlledId
+        : defaults.controlledId;
+
+    const validPreset: EnemyPreset =
+      p.enemyPreset === 'standard' ||
+      p.enemyPreset === 'weak' ||
+      p.enemyPreset === 'high_res' ||
+      p.enemyPreset === 'high_def'
+        ? p.enemyPreset
+        : defaults.enemyPreset;
+
+    return {
+      ownedOperators: Array.isArray(p.ownedOperators)
+        ? p.ownedOperators
+        : defaults.ownedOperators,
+      ownedWeapons: Array.isArray(p.ownedWeapons)
+        ? p.ownedWeapons
+        : defaults.ownedWeapons,
+      operatorPotentials:
+        p.operatorPotentials && typeof p.operatorPotentials === 'object'
+          ? p.operatorPotentials
+          : {},
+      weaponPotentials:
+        p.weaponPotentials && typeof p.weaponPotentials === 'object'
+          ? p.weaponPotentials
+          : {},
+      weaponCopies:
+        p.weaponCopies && typeof p.weaponCopies === 'object' ? p.weaponCopies : {},
+      baseline:
+        p.baseline && typeof p.baseline === 'object'
+          ? {
+              controlledId:
+                OPERATORS_BY_ID.has(p.baseline.controlledId)
+                  ? p.baseline.controlledId
+                  : defaults.baseline.controlledId,
+              teammateIds:
+                Array.isArray(p.baseline.teammateIds) &&
+                p.baseline.teammateIds.length === 3
+                  ? p.baseline.teammateIds
+                  : defaults.baseline.teammateIds,
+              customWeapons: p.baseline.customWeapons || {},
+              customGear: p.baseline.customGear || {},
+            }
+          : defaults.baseline,
+      controlledId: validControlled,
+      rosterMode: p.rosterMode === 'owned' ? 'owned' : 'all',
+      weaponMode:
+        p.weaponMode === 'no_6star' || p.weaponMode === 'owned'
+          ? p.weaponMode
+          : 'all',
+      potentialMode:
+        p.potentialMode === 'all_p0' || p.potentialMode === 'all_p5'
+          ? p.potentialMode
+          : 'mine',
+      weaponHasEssence:
+        typeof p.weaponHasEssence === 'boolean'
+          ? p.weaponHasEssence
+          : defaults.weaponHasEssence,
+      gearArtifice: p.gearArtifice === 'base' ? 'base' : 'max',
+      requireSustain: Boolean(p.requireSustain),
+      enemyPreset: validPreset,
+      uniqueSixStarWeapons:
+        typeof p.uniqueSixStarWeapons === 'boolean'
+          ? p.uniqueSixStarWeapons
+          : true,
+      roleMode: p.roleMode === 'auto_pilot' ? 'auto_pilot' : 'pilot',
+      targetMode: p.targetMode === 'aoe' ? 'aoe' : 'boss',
+      levelPreset: p.levelPreset === 'lv80' ? 'lv80' : 'lv90',
+      lockedTeammates: Array.isArray(p.lockedTeammates)
+        ? p.lockedTeammates
+        : [],
+      excludedOperators: Array.isArray(p.excludedOperators)
+        ? p.excludedOperators
+        : [],
+    };
+  } catch {
+    return defaults;
+  }
+}
+
+export default function App() {
+  const initial = useMemo(() => loadSavedState(), []);
+  const [tab, setTab] = useState<'optimizer' | 'compare' | 'roster'>('optimizer');
+
+  // Persisted user manifest & baseline
+  const [ownedOperators, setOwnedOperators] = useState<string[]>(initial.ownedOperators);
+  const [ownedWeapons, setOwnedWeapons] = useState<string[]>(initial.ownedWeapons);
+  const [operatorPotentials, setOperatorPotentials] = useState<Record<string, number>>(
+    initial.operatorPotentials
+  );
+  const [weaponPotentials, setWeaponPotentials] = useState<Record<string, number>>(
+    initial.weaponPotentials
+  );
+  const [weaponCopies, setWeaponCopies] = useState<Record<string, number>>(
+    initial.weaponCopies
+  );
+  const [baseline, setBaseline] = useState<BaselineSquad>(initial.baseline);
+  const [controlledId, setControlledId] = useState<string>(initial.controlledId);
+
+  // Persisted optimizer parameters
+  const [rosterMode, setRosterMode] = useState<RosterPoolMode>(initial.rosterMode);
+  const [weaponMode, setWeaponMode] = useState<WeaponPoolMode>(initial.weaponMode);
+  const [potentialMode, setPotentialMode] = useState<PotentialMode>(initial.potentialMode);
+  const [weaponHasEssence, setWeaponHasEssence] = useState<boolean>(initial.weaponHasEssence);
+  const [gearArtifice, setGearArtifice] = useState<GearArtifice>(initial.gearArtifice);
+  const [requireSustain, setRequireSustain] = useState<boolean>(initial.requireSustain);
+  const [enemyPreset, setEnemyPreset] = useState<EnemyPreset>(initial.enemyPreset);
+  const [uniqueSixStarWeapons, setUniqueSixStarWeapons] = useState<boolean>(
+    initial.uniqueSixStarWeapons
+  );
+  const [roleMode, setRoleMode] = useState<RoleMode>(initial.roleMode);
+  const [targetMode, setTargetMode] = useState<TargetMode>(initial.targetMode);
+  const [levelPreset, setLevelPreset] = useState<LevelPreset>(initial.levelPreset);
+  const [lockedTeammates, setLockedTeammates] = useState<string[]>(initial.lockedTeammates);
+  const [excludedOperators, setExcludedOperators] = useState<string[]>(
+    initial.excludedOperators
+  );
+
+  // UI state
+  const [paramsOpen, setParamsOpen] = useState<boolean>(false);
+  const [pilotModalOpen, setPilotModalOpen] = useState<boolean>(false);
+  const [inspectKitOpId, setInspectKitOpId] = useState<string | null>(null);
+  const [selectedTeamId, setSelectedTeamId] = useState<string>('');
+
+  // Async Web Worker results
+  const [searchResult, setSearchResult] = useState<FindBestTeamsResult>({
+    teams: [],
+    evaluatedCount: 0,
+    elapsedMs: 0,
+  });
+  const [isSearching, setIsSearching] = useState<boolean>(true);
+  const [baselineEval, setBaselineEval] = useState<BaselineEvalResult | null>(null);
+  const [isBaselineComputing, setIsBaselineComputing] = useState<boolean>(true);
+
+  // Persist ALL user & tuning state to localStorage
+  useEffect(() => {
+    try {
+      const payload: SavedState = {
+        ownedOperators,
+        ownedWeapons,
+        operatorPotentials,
+        weaponPotentials,
+        weaponCopies,
+        baseline,
+        controlledId,
+        rosterMode,
+        weaponMode,
+        potentialMode,
+        weaponHasEssence,
+        gearArtifice,
+        requireSustain,
+        enemyPreset,
+        uniqueSixStarWeapons,
+        roleMode,
+        targetMode,
+        levelPreset,
+        lockedTeammates,
+        excludedOperators,
+      };
+      localStorage.setItem(STORAGE_KEY_V2, JSON.stringify(payload));
+    } catch {
+      // ignore storage quota/privacy errors
+    }
+  }, [
+    ownedOperators,
+    ownedWeapons,
+    operatorPotentials,
+    weaponPotentials,
+    weaponCopies,
+    baseline,
+    controlledId,
+    rosterMode,
+    weaponMode,
+    potentialMode,
+    weaponHasEssence,
+    gearArtifice,
+    requireSustain,
+    enemyPreset,
+    uniqueSixStarWeapons,
+    roleMode,
+    targetMode,
+    levelPreset,
+    lockedTeammates,
+    excludedOperators,
+  ]);
+
+  const settings: OptimizerSettings = useMemo(() => {
+    const enemy = ENEMY_PRESET_MAP[enemyPreset];
+    return {
+      rosterMode,
+      weaponMode,
+      weaponInvestment: weaponHasEssence ? 'p0_essence' : 'no_essence',
+      potentialMode,
+      weaponHasEssence,
+      gearArtifice,
+      enemyDef: enemy.def,
+      enemyRes: enemy.res,
+      requireSustain,
+      lockedTeammates: lockedTeammates.filter((id) => id !== controlledId),
+      excludedOperators: excludedOperators.filter((id) => id !== controlledId),
+      ownedOperators,
+      ownedWeapons,
+      operatorPotentials,
+      weaponPotentials,
+      uniqueSixStarWeapons,
+      weaponCopies,
+      roleMode,
+      targetMode,
+      levelPreset,
+    };
+  }, [
+    rosterMode,
+    weaponMode,
+    potentialMode,
+    weaponHasEssence,
+    gearArtifice,
+    enemyPreset,
+    requireSustain,
+    lockedTeammates,
+    excludedOperators,
+    ownedOperators,
+    ownedWeapons,
+    operatorPotentials,
+    weaponPotentials,
+    uniqueSixStarWeapons,
+    weaponCopies,
+    roleMode,
+    targetMode,
+    levelPreset,
+    controlledId,
+  ]);
+
+  // Web Worker: Squad Optimizer search (deferred while on Roster or Compare tab)
+  useEffect(() => {
+    if (tab !== 'optimizer') return;
+    let cancelled = false;
+    setIsSearching(true);
+    findBestTeamsAsync(controlledId, settings, 12)
+      .then((res) => {
+        if (cancelled || !res) return;
+        setSearchResult(res);
+        setIsSearching(false);
+      })
+      .catch(() => {
+        if (!cancelled) setIsSearching(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [tab, controlledId, settings]);
+
+  // Web Worker: Persistent Baseline Evaluator (deferred while editing Roster)
+  useEffect(() => {
+    if (tab === 'roster') return;
+    let cancelled = false;
+    setIsBaselineComputing(true);
+    evaluateBaselineSquadAsync(baseline, settings)
+      .then((res) => {
+        if (cancelled || res === null) return;
+        setBaselineEval(res);
+        setIsBaselineComputing(false);
+      })
+      .catch(() => {
+        if (!cancelled) setIsBaselineComputing(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [tab, baseline, settings]);
+
+  const selectedTeam: TeamResult | null = useMemo(() => {
+    if (!searchResult.teams.length) return null;
+    return searchResult.teams.find((t) => t.id === selectedTeamId) || searchResult.teams[0];
+  }, [searchResult.teams, selectedTeamId]);
+
+  const controlledOp = OPERATORS_BY_ID.get(controlledId) || GAME_DATA.operators[0];
+  const ownedOpSet = useMemo(() => new Set(ownedOperators), [ownedOperators]);
+  const ownedWpnSet = useMemo(() => new Set(ownedWeapons), [ownedWeapons]);
+  const isFocusUnowned = rosterMode === 'owned' && !ownedOpSet.has(controlledOp.id);
+  const focusEl = ELEMENT_STYLES[controlledOp.element];
+
+  const handlePinTeamAsBaseline = (team: TeamResult) => {
+    const mates = team.memberIds.filter((id) => id !== team.controlledId);
+    setBaseline({
+      controlledId: team.controlledId,
+      teammateIds: mates,
+      customWeapons: {},
+      customGear: {},
+    });
+  };
+
+  const toggleLockTeammate = (id: string) => {
+    if (lockedTeammates.includes(id)) {
+      setLockedTeammates(lockedTeammates.filter((x) => x !== id));
+    } else if (lockedTeammates.length < 3) {
+      setLockedTeammates([...lockedTeammates, id]);
+      setExcludedOperators((prev) => prev.filter((x) => x !== id));
+    }
+  };
+
+  const toggleExcludeOperator = (id: string) => {
+    if (excludedOperators.includes(id)) {
+      setExcludedOperators(excludedOperators.filter((x) => x !== id));
+    } else {
+      setExcludedOperators([...excludedOperators, id]);
+      setLockedTeammates((prev) => prev.filter((x) => x !== id));
+    }
+  };
+
+  const lockableOperators = useMemo(() => {
+    const excludedSet = new Set(excludedOperators);
+    return GAME_DATA.operators
+      .filter((o) => {
+        if (o.id === controlledId) return false;
+        if (lockedTeammates.includes(o.id)) return false;
+        if (excludedSet.has(o.id)) return false;
+        if (rosterMode === 'owned' && !ownedOpSet.has(o.id)) return false;
+        return true;
+      })
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [controlledId, lockedTeammates, excludedOperators, rosterMode, ownedOpSet]);
+
+  const excludableOperators = useMemo(() => {
+    return GAME_DATA.operators
+      .filter((o) => o.id !== controlledId && !excludedOperators.includes(o.id))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [controlledId, excludedOperators]);
+
+  const baselineDps = baselineEval?.currentAsIs.totalDps;
+  const topTeamDps = searchResult.teams[0]?.totalDps || 1;
+  const isComputing = (tab === 'optimizer' && isSearching) || (tab !== 'roster' && isBaselineComputing);
+
+  const inspectKitOp = inspectKitOpId ? OPERATORS_BY_ID.get(inspectKitOpId) || null : null;
+  const inspectKitPotential = inspectKitOp
+    ? potentialMode === 'all_p0'
+      ? 0
+      : potentialMode === 'all_p5'
+        ? 5
+        : (operatorPotentials[inspectKitOp.id] ?? 0)
+    : 0;
+
+  // Active parameter summary chips for Zone A right side
+  const paramChips = useMemo(() => {
+    const chips: { label: string; accent?: 'yellow' | 'cyan' | 'danger' | 'ok' }[] = [
+      { label: levelPreset === 'lv80' ? 'LV80' : 'LV90' },
+      { label: targetMode === 'aoe' ? '3T AOE' : '1T BOSS', accent: targetMode === 'aoe' ? 'cyan' : undefined },
+      { label: ENEMY_PRESET_MAP[enemyPreset].shortLabel },
+    ];
+    if (uniqueSixStarWeapons) chips.push({ label: 'UNIQUE 6★' });
+    if (requireSustain) chips.push({ label: 'SUSTAIN', accent: 'ok' });
+    if (lockedTeammates.length > 0) {
+      chips.push({ label: `LOCK ${lockedTeammates.length}`, accent: 'yellow' });
+    }
+    if (excludedOperators.length > 0) {
+      chips.push({ label: `EXCL ${excludedOperators.length}`, accent: 'danger' });
+    }
+    return chips;
+  }, [
+    levelPreset,
+    targetMode,
+    enemyPreset,
+    uniqueSixStarWeapons,
+    requireSustain,
+    lockedTeammates.length,
+    excludedOperators.length,
+  ]);
+
+  return (
+    <div className="min-h-screen bg-ef-void text-ef-ink">
+      {/* COMMAND HEADER */}
+      <header className="sticky top-0 z-30 border-b border-ef-border bg-ef-void/95 backdrop-blur-md">
+        {/* 3px Top Accent Bar: 72px Hazard Stripe Fading into Steel Hairline */}
+        <div className="flex h-[3px] w-full">
+          <div className="ef-hazard-bar w-[72px] shrink-0" />
+          <div className="h-full w-16 bg-gradient-to-r from-ef-yellow/40 to-ef-border" />
+          <div className="h-full flex-1 bg-ef-border" />
+        </div>
+
+        <div className="mx-auto flex min-h-[56px] max-w-[1600px] flex-wrap items-center justify-between gap-3 px-4 py-1.5">
+          {/* Left: Endfield Protocol Terminal Brand */}
+          <div className="flex items-center gap-3">
+            <div className="ef-chamfer-sm flex h-9 w-9 shrink-0 items-center justify-center bg-ef-yellow text-ef-void">
+              <EndfieldLogoMark size={20} />
+            </div>
+            <div>
+              <h1 className="font-display text-sm font-bold uppercase tracking-[0.12em] text-ef-ink sm:text-base">
+                ENDFIELD <span className="text-ef-yellow">//</span> PROTOCOL TERMINAL
+              </h1>
+              <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-ef-muted">
+                TALOS-II SQUAD SOLVER · {GAME_DATA.meta.operatorCount} OPS
+              </p>
+            </div>
+          </div>
+
+          {/* Center: Sharp Chamfered Navigation Tabs */}
+          <nav className="flex items-center gap-1 border border-ef-border bg-ef-panel p-0.5">
+            <button
+              onClick={() => setTab('optimizer')}
+              className={`px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-wider transition ${
+                tab === 'optimizer'
+                  ? 'ef-chamfer-tr bg-ef-yellow text-ef-void'
+                  : 'text-ef-muted hover:bg-ef-elevated hover:text-ef-ink'
+              }`}
+            >
+              01 OPTIMIZER
+            </button>
+            <button
+              onClick={() => setTab('compare')}
+              className={`px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-wider transition ${
+                tab === 'compare'
+                  ? 'ef-chamfer-tr bg-ef-yellow text-ef-void'
+                  : 'text-ef-muted hover:bg-ef-elevated hover:text-ef-ink'
+              }`}
+            >
+              02 BENCHMARK
+            </button>
+            <button
+              onClick={() => setTab('roster')}
+              className={`px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-wider transition ${
+                tab === 'roster'
+                  ? 'ef-chamfer-tr bg-ef-yellow text-ef-void'
+                  : 'text-ef-muted hover:bg-ef-elevated hover:text-ef-ink'
+              }`}
+            >
+              03 MANIFEST [{ownedOperators.length}/{GAME_DATA.meta.operatorCount}]
+            </button>
+          </nav>
+
+          {/* Right: Persistent Baseline Telemetry Pill + Worker Beacon */}
+          <div className="flex items-center gap-2.5">
+            {isComputing && (
+              <span
+                title="Web Worker solver computing..."
+                className="inline-flex items-center gap-1.5 border border-ef-yellow/40 bg-ef-yellow/10 px-2 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-ef-yellow"
+              >
+                <span className="ef-pulse-beacon h-2 w-2 bg-ef-yellow" />
+                SYNC
+              </span>
+            )}
+
+            <button
+              onClick={() => setTab('compare')}
+              title="Open Benchmark Progression Terminal"
+              className="ef-chamfer-sm inline-flex items-center gap-2 border border-ef-border-hi bg-ef-panel px-2.5 py-1.5 font-mono text-[11px] transition hover:border-ef-yellow"
+            >
+              <span className="text-[10px] uppercase text-ef-dim">BASE</span>
+              <span className="font-bold tabular-nums text-ef-ink">
+                {baselineDps ? `${formatDps(baselineDps)} DPS` : '—'}
+              </span>
+              <span className="text-ef-yellow">→</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-[1600px] px-4 py-4">
+        {tab === 'roster' && (
+          <RosterView
+            ownedOperators={ownedOperators}
+            ownedWeapons={ownedWeapons}
+            operatorPotentials={operatorPotentials}
+            weaponPotentials={weaponPotentials}
+            weaponCopies={weaponCopies}
+            onChangeOperators={setOwnedOperators}
+            onChangeWeapons={setOwnedWeapons}
+            onChangeOperatorPotential={(opId, pot) =>
+              setOperatorPotentials((prev) => ({ ...prev, [opId]: pot }))
+            }
+            onChangeWeaponPotential={(wId, pot) =>
+              setWeaponPotentials((prev) => ({ ...prev, [wId]: pot }))
+            }
+            onChangeWeaponCopies={(wId, copies) =>
+              setWeaponCopies((prev) => ({ ...prev, [wId]: copies }))
+            }
+            onInspectKit={(opId) => setInspectKitOpId(opId)}
+            onImportAll={(d) => {
+              if (!d || typeof d !== 'object' || Array.isArray(d)) return;
+              const rec = d as Record<string, unknown>;
+              if (Array.isArray(rec.ownedOperators)) {
+                const ops = [...new Set(rec.ownedOperators.filter((id): id is string => typeof id === 'string' && OPERATORS_BY_ID.has(id)))];
+                if (ops.length > 0) setOwnedOperators(ops);
+              }
+              if (Array.isArray(rec.ownedWeapons)) {
+                const wpns = [...new Set(rec.ownedWeapons.filter((id): id is string => typeof id === 'string' && WEAPONS_BY_ID.has(id)))];
+                setOwnedWeapons(wpns);
+              }
+              if (rec.operatorPotentials && typeof rec.operatorPotentials === 'object' && !Array.isArray(rec.operatorPotentials)) {
+                const clean: Record<string, number> = {};
+                for (const [k, v] of Object.entries(rec.operatorPotentials as Record<string, unknown>)) {
+                  const n = Number(v);
+                  if (OPERATORS_BY_ID.has(k) && Number.isFinite(n)) clean[k] = Math.max(0, Math.min(5, Math.round(n)));
+                }
+                setOperatorPotentials(clean);
+              }
+              if (rec.weaponPotentials && typeof rec.weaponPotentials === 'object' && !Array.isArray(rec.weaponPotentials)) {
+                const clean: Record<string, number> = {};
+                for (const [k, v] of Object.entries(rec.weaponPotentials as Record<string, unknown>)) {
+                  const n = Number(v);
+                  if (WEAPONS_BY_ID.has(k) && Number.isFinite(n)) clean[k] = Math.max(0, Math.min(5, Math.round(n)));
+                }
+                setWeaponPotentials(clean);
+              }
+              if (rec.weaponCopies && typeof rec.weaponCopies === 'object' && !Array.isArray(rec.weaponCopies)) {
+                const clean: Record<string, number> = {};
+                for (const [k, v] of Object.entries(rec.weaponCopies as Record<string, unknown>)) {
+                  const n = Number(v);
+                  if (WEAPONS_BY_ID.has(k) && Number.isFinite(n)) clean[k] = Math.max(1, Math.min(4, Math.round(n)));
+                }
+                setWeaponCopies(clean);
+              }
+            }}
+          />
+        )}
+
+        {tab === 'compare' && (
+          <BaselineCompareView
+            baseline={baseline}
+            baselineEval={baselineEval}
+            isBaselineComputing={isBaselineComputing}
+            settings={settings}
+            onChangeBaseline={setBaseline}
+            onInspectKit={(opId) => setInspectKitOpId(opId)}
+            onSelectPilot={(opId) => {
+              setControlledId(opId);
+              setSelectedTeamId('');
+              setTab('optimizer');
+            }}
+          />
+        )}
+
+        {tab === 'optimizer' && (
+          <div className="space-y-4">
+            {/* ZONE A · COMPACT PILOT COMMAND STRIP (~82px) */}
+            <section className="ef-frame border border-ef-border bg-ef-panel">
+              <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 xl:flex-nowrap">
+                {/* Left: Active Focus Operator Dossier Plate */}
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <OperatorPlate
+                    operator={controlledOp}
+                    size="md"
+                    isPilot={roleMode === 'pilot'}
+                    unowned={isFocusUnowned}
+                  />
+
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-mono text-[10px] uppercase tracking-wider text-ef-yellow">
+                        [ // 01 · {roleMode === 'pilot' ? 'PILOT' : 'FOCUS'} ]
+                      </span>
+                      <span className={`inline-flex items-center gap-1 border px-1.5 py-0.2 font-mono text-[10px] ${focusEl.badge}`}>
+                        <ElementIcon element={controlledOp.element} size={10} />
+                        {controlledOp.element}
+                      </span>
+                      <span className="inline-flex items-center gap-1 border border-ef-border bg-ef-well px-1.5 py-0.2 font-mono text-[10px] text-ef-muted">
+                        <ProfessionIcon profession={controlledOp.profession} size={10} />
+                        {controlledOp.profession}
+                      </span>
+                      {isFocusUnowned && (
+                        <span className="border border-ef-danger/60 bg-ef-danger/15 px-1.5 py-0.2 font-mono text-[9px] font-bold uppercase text-ef-danger">
+                          UNOWNED
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                      <h2 className="font-display text-base font-bold uppercase leading-none tracking-wide text-ef-ink xl:text-lg">
+                        {controlledOp.name}
+                      </h2>
+
+                      {/* Inline P0-P5 stepper when potentialMode === 'mine' */}
+                      {potentialMode === 'mine' && (
+                        <div className="inline-flex items-center border border-ef-border bg-ef-well p-0.5">
+                          {[0, 1, 2, 3, 4, 5].map((lv) => {
+                            const active = (operatorPotentials[controlledOp.id] ?? 0) === lv;
+                            return (
+                              <button
+                                key={lv}
+                                onClick={() =>
+                                  setOperatorPotentials((prev) => ({
+                                    ...prev,
+                                    [controlledOp.id]: lv,
+                                  }))
+                                }
+                                className={`px-1 py-0.5 font-mono text-[10px] font-bold transition ${
+                                  active
+                                    ? 'bg-ef-yellow text-ef-void'
+                                    : 'text-ef-dim hover:text-ef-ink'
+                                }`}
+                              >
+                                P{lv}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+
+                      <button
+                        onClick={() => setInspectKitOpId(controlledOp.id)}
+                        className="inline-flex items-center gap-1 border border-ef-border-hi bg-ef-well px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase text-ef-muted transition hover:border-ef-yellow hover:text-ef-yellow"
+                      >
+                        <BookOpen className="h-3 w-3" /> KIT
+                      </button>
+
+                      <button
+                        onClick={() => setPilotModalOpen(true)}
+                        className="ef-chamfer-sm inline-flex items-center gap-1 bg-ef-yellow px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-ef-void transition hover:bg-ef-yellow-hot"
+                      >
+                        CHANGE OP <ChevronDown className="h-3 w-3" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Center: Role Mode + Roster & Weapon Pool Toggles */}
+                <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                  <div className="inline-flex border border-ef-border bg-ef-well p-0.5 font-mono text-[10px]">
+                    <button
+                      onClick={() => setRoleMode('pilot')}
+                      title="Lock this operator as zero-swap on-field Pilot"
+                      className={`whitespace-nowrap px-2 py-1 font-bold uppercase transition ${
+                        roleMode === 'pilot'
+                          ? 'bg-ef-yellow text-ef-void'
+                          : 'text-ef-muted hover:text-ef-ink'
+                      }`}
+                    >
+                      PILOT THIS OP
+                    </button>
+                    <button
+                      onClick={() => setRoleMode('auto_pilot')}
+                      title="Find best squad containing this operator and auto-select highest-DPS Pilot"
+                      className={`whitespace-nowrap px-2 py-1 font-bold uppercase transition ${
+                        roleMode === 'auto_pilot'
+                          ? 'bg-ef-yellow text-ef-void'
+                          : 'text-ef-muted hover:text-ef-ink'
+                      }`}
+                    >
+                      AUTO-PILOT
+                    </button>
+                  </div>
+
+                  <div className="inline-flex border border-ef-border bg-ef-well p-0.5 font-mono text-[10px]">
+                    <button
+                      onClick={() => setRosterMode('all')}
+                      className={`whitespace-nowrap px-2 py-1 font-bold uppercase transition ${
+                        rosterMode === 'all'
+                          ? 'bg-ef-elevated text-ef-ink'
+                          : 'text-ef-dim hover:text-ef-ink'
+                      }`}
+                    >
+                      ALL OPS
+                    </button>
+                    <button
+                      onClick={() => setRosterMode('owned')}
+                      className={`whitespace-nowrap px-2 py-1 font-bold uppercase transition ${
+                        rosterMode === 'owned'
+                          ? 'bg-ef-yellow text-ef-void'
+                          : 'text-ef-dim hover:text-ef-ink'
+                      }`}
+                    >
+                      OWNED ({ownedOperators.length})
+                    </button>
+                  </div>
+
+                  <div className="inline-flex border border-ef-border bg-ef-well p-0.5 font-mono text-[10px]">
+                    {(
+                      [
+                        { id: 'all', label: 'ALL WPN' },
+                        { id: 'no_6star', label: '≤5★' },
+                        { id: 'owned', label: 'OWNED' },
+                      ] as const
+                    ).map((m) => (
+                      <button
+                        key={m.id}
+                        onClick={() => setWeaponMode(m.id)}
+                        className={`whitespace-nowrap px-2 py-1 font-bold uppercase transition ${
+                          weaponMode === m.id
+                            ? 'bg-ef-cyan text-ef-void'
+                            : 'text-ef-dim hover:text-ef-ink'
+                        }`}
+                      >
+                        {m.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Right: Active Constraint Chips + Parameters Expand Button */}
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <div className="hidden items-center gap-1 2xl:flex">
+                    {paramChips.slice(0, 3).map((chip) => (
+                      <span
+                        key={chip.label}
+                        className={`whitespace-nowrap border px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase ${
+                          chip.accent === 'yellow'
+                            ? 'border-ef-yellow/50 bg-ef-yellow/12 text-ef-yellow'
+                            : chip.accent === 'cyan'
+                              ? 'border-ef-cyan/50 bg-ef-cyan/12 text-ef-cyan'
+                              : chip.accent === 'danger'
+                                ? 'border-ef-danger/50 bg-ef-danger/12 text-ef-danger'
+                                : chip.accent === 'ok'
+                                  ? 'border-ef-ok/50 bg-ef-ok/12 text-ef-ok'
+                                  : 'border-ef-border bg-ef-well text-ef-muted'
+                        }`}
+                      >
+                        {chip.label}
+                      </span>
+                    ))}
+                  </div>
+
+                  <button
+                    onClick={() => setParamsOpen((v) => !v)}
+                    className={`ef-chamfer-sm inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap border px-2.5 py-1.5 font-mono text-[10px] font-bold uppercase transition ${
+                      paramsOpen
+                        ? 'border-ef-yellow bg-ef-yellow text-ef-void'
+                        : 'border-ef-border-hi bg-ef-well text-ef-ink hover:border-ef-yellow hover:text-ef-yellow'
+                    }`}
+                  >
+                    <SlidersHorizontal className="h-3.5 w-3.5" />
+                    PARAMETERS
+                    {paramChips.length > 0 && (
+                      <span
+                        className={`px-1 font-mono text-[9px] tabular-nums 2xl:hidden ${
+                          paramsOpen
+                            ? 'bg-ef-void/20 text-ef-void'
+                            : 'bg-ef-yellow/15 text-ef-yellow'
+                        }`}
+                      >
+                        {paramChips.length}
+                      </span>
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              {/* COLLAPSIBLE FINE-TUNING PARAMETERS TRAY */}
+              {paramsOpen && (
+                <div className="border-t border-ef-border bg-ef-well/90 px-4 py-3.5">
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-5">
+                    {/* Potential Mode */}
+                    <div>
+                      <label className="block font-mono text-[10px] font-bold uppercase tracking-wider text-ef-dim">
+                        POTENTIAL MODE
+                      </label>
+                      <select
+                        value={potentialMode}
+                        onChange={(e) => setPotentialMode(e.target.value as PotentialMode)}
+                        className="mt-1 w-full border border-ef-border-hi bg-ef-panel px-2.5 py-1.5 font-mono text-xs text-ef-ink focus:border-ef-yellow focus:outline-none"
+                      >
+                        <option value="mine">My Roster P0–P5</option>
+                        <option value="all_p0">All P0 (Base)</option>
+                        <option value="all_p5">All P5 (Max)</option>
+                      </select>
+                    </div>
+
+                    {/* Level Preset */}
+                    <div>
+                      <label className="block font-mono text-[10px] font-bold uppercase tracking-wider text-ef-dim">
+                        LEVEL PRESET
+                      </label>
+                      <select
+                        value={levelPreset}
+                        onChange={(e) => setLevelPreset(e.target.value as LevelPreset)}
+                        className="mt-1 w-full border border-ef-border-hi bg-ef-panel px-2.5 py-1.5 font-mono text-xs text-ef-ink focus:border-ef-yellow focus:outline-none"
+                      >
+                        <option value="lv90">Lv90 / Skill 12</option>
+                        <option value="lv80">Lv80 / Skill 9</option>
+                      </select>
+                    </div>
+
+                    {/* Target Scenario */}
+                    <div>
+                      <label className="block font-mono text-[10px] font-bold uppercase tracking-wider text-ef-dim">
+                        TARGET SCENARIO
+                      </label>
+                      <select
+                        value={targetMode}
+                        onChange={(e) => setTargetMode(e.target.value as TargetMode)}
+                        className="mt-1 w-full border border-ef-border-hi bg-ef-panel px-2.5 py-1.5 font-mono text-xs text-ef-ink focus:border-ef-yellow focus:outline-none"
+                      >
+                        <option value="boss">Single Boss (1T)</option>
+                        <option value="aoe">Wave AoE (3T)</option>
+                      </select>
+                    </div>
+
+                    {/* Enemy Preset */}
+                    <div>
+                      <label className="block font-mono text-[10px] font-bold uppercase tracking-wider text-ef-dim">
+                        ENEMY PROFILE
+                      </label>
+                      <select
+                        value={enemyPreset}
+                        onChange={(e) => setEnemyPreset(e.target.value as EnemyPreset)}
+                        className="mt-1 w-full border border-ef-border-hi bg-ef-panel px-2.5 py-1.5 font-mono text-xs text-ef-ink focus:border-ef-yellow focus:outline-none"
+                      >
+                        {(Object.keys(ENEMY_PRESET_MAP) as EnemyPreset[]).map((k) => (
+                          <option key={k} value={k}>
+                            {ENEMY_PRESET_MAP[k].label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {/* Gear Artifice */}
+                    <div>
+                      <label className="block font-mono text-[10px] font-bold uppercase tracking-wider text-ef-dim">
+                        T4 GEAR ARTIFICE
+                      </label>
+                      <select
+                        value={gearArtifice}
+                        onChange={(e) => setGearArtifice(e.target.value as GearArtifice)}
+                        className="mt-1 w-full border border-ef-border-hi bg-ef-panel px-2.5 py-1.5 font-mono text-xs text-ef-ink focus:border-ef-yellow focus:outline-none"
+                      >
+                        <option value="max">Max Artificed (3/3)</option>
+                        <option value="base">Base Unartificed (0/3)</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* Checkboxes + Lock Teammates + Exclude Operators */}
+                  <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-ef-border pt-3 font-mono text-xs">
+                    <label className="inline-flex cursor-pointer items-center gap-2 border border-ef-border bg-ef-panel px-2.5 py-1.5 text-ef-ink hover:border-ef-border-hi">
+                      <input
+                        type="checkbox"
+                        checked={weaponHasEssence}
+                        onChange={(e) => setWeaponHasEssence(e.target.checked)}
+                        className="accent-ef-yellow"
+                      />
+                      Max Weapon Essence
+                    </label>
+
+                    <label className="inline-flex cursor-pointer items-center gap-2 border border-ef-border bg-ef-panel px-2.5 py-1.5 text-ef-ink hover:border-ef-border-hi">
+                      <input
+                        type="checkbox"
+                        checked={uniqueSixStarWeapons}
+                        onChange={(e) => setUniqueSixStarWeapons(e.target.checked)}
+                        className="accent-ef-yellow"
+                      />
+                      Unique 6★ Weapons
+                    </label>
+
+                    <label className="inline-flex cursor-pointer items-center gap-2 border border-ef-border bg-ef-panel px-2.5 py-1.5 text-ef-ink hover:border-ef-border-hi">
+                      <input
+                        type="checkbox"
+                        checked={requireSustain}
+                        onChange={(e) => setRequireSustain(e.target.checked)}
+                        className="accent-ef-ok"
+                      />
+                      Require Sustain
+                    </label>
+
+                    {/* Lock Teammates */}
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Lock className="h-3.5 w-3.5 text-ef-yellow" />
+                      <select
+                        value=""
+                        disabled={lockedTeammates.length >= 3}
+                        onChange={(e) => {
+                          if (e.target.value) toggleLockTeammate(e.target.value);
+                        }}
+                        className="border border-ef-border-hi bg-ef-panel px-2 py-1.5 font-mono text-xs text-ef-ink focus:border-ef-yellow focus:outline-none disabled:opacity-50"
+                      >
+                        <option value="">
+                          {lockedTeammates.length >= 3 ? 'Max 3 Locked' : '+ Lock Teammate...'}
+                        </option>
+                        {lockableOperators.map((o) => (
+                          <option key={o.id} value={o.id}>
+                            {o.name} ({o.element})
+                          </option>
+                        ))}
+                      </select>
+                      {lockedTeammates.map((id) => {
+                        const o = OPERATORS_BY_ID.get(id);
+                        if (!o) return null;
+                        return (
+                          <button
+                            key={id}
+                            onClick={() => toggleLockTeammate(id)}
+                            className="inline-flex items-center gap-1 border border-ef-yellow/60 bg-ef-yellow/15 px-2 py-1 font-mono text-[11px] font-bold text-ef-yellow hover:bg-ef-yellow hover:text-ef-void"
+                          >
+                            {o.name} <X className="h-3 w-3" />
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Exclude Operators */}
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Ban className="h-3.5 w-3.5 text-ef-danger" />
+                      <select
+                        value=""
+                        onChange={(e) => {
+                          if (e.target.value) toggleExcludeOperator(e.target.value);
+                        }}
+                        className="border border-ef-border-hi bg-ef-panel px-2 py-1.5 font-mono text-xs text-ef-ink focus:border-ef-danger focus:outline-none"
+                      >
+                        <option value="">- Exclude Operator...</option>
+                        {excludableOperators.map((o) => (
+                          <option key={o.id} value={o.id}>
+                            {o.name} ({o.element})
+                          </option>
+                        ))}
+                      </select>
+                      {excludedOperators.map((id) => {
+                        const o = OPERATORS_BY_ID.get(id);
+                        if (!o) return null;
+                        return (
+                          <button
+                            key={id}
+                            onClick={() => toggleExcludeOperator(id)}
+                            className="inline-flex items-center gap-1 border border-ef-danger/60 bg-ef-danger/15 px-2 py-1 font-mono text-[11px] font-bold text-ef-danger hover:bg-ef-danger hover:text-ef-void"
+                          >
+                            {o.name} <X className="h-3 w-3" />
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </section>
+
+            {/* MAIN MASTER-DETAIL GRID (ZONE B + ZONE C) */}
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+              {/* ZONE B (4/12): RANKED SQUAD SOLUTIONS */}
+              <div className="space-y-2.5 lg:col-span-4">
+                <SectionHeader
+                  index="02"
+                  title="RANKED SQUADS"
+                  right={
+                    <span className="whitespace-nowrap tabular-nums">
+                      {searchResult.evaluatedCount.toLocaleString()} ·{' '}
+                      {Math.round(searchResult.elapsedMs)}ms
+                    </span>
+                  }
+                />
+
+                {isSearching && searchResult.teams.length === 0 ? (
+                  <div className="ef-scanline ef-frame border border-ef-border bg-ef-panel p-6 text-center font-mono text-xs uppercase tracking-wider text-ef-yellow">
+                    INITIALIZING TALOS-II SOLVER WORKER...
+                  </div>
+                ) : searchResult.teams.length === 0 ? (
+                  <div className="ef-frame border border-ef-border bg-ef-panel p-6 text-center font-mono text-xs text-ef-muted">
+                    NO VALID 4-OPERATOR SQUADS FOUND WITH CURRENT CONSTRAINTS.
+                    <div className="mt-2.5 flex justify-center gap-2">
+                      <button
+                        onClick={() => setTab('roster')}
+                        className="border border-ef-yellow/60 bg-ef-yellow/15 px-2.5 py-1 font-bold uppercase text-ef-yellow hover:bg-ef-yellow hover:text-ef-void"
+                      >
+                        OPEN MANIFEST
+                      </button>
+                      <button
+                        onClick={() => setRosterMode('all')}
+                        className="border border-ef-border-hi bg-ef-well px-2.5 py-1 font-bold uppercase text-ef-ink hover:border-ef-yellow"
+                      >
+                        SWITCH TO ALL OPS
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className={`space-y-2 transition-opacity ${isSearching ? 'opacity-70' : 'opacity-100'}`}>
+                    {searchResult.teams.map((team, idx) => {
+                      const active = selectedTeam?.id === team.id;
+                      const pilotMember =
+                        team.members.find((m) => m.operator.id === team.controlledId) ||
+                        team.members[0];
+                      const ordered4 = [...team.members].sort((a, b) =>
+                        a.operator.id === team.controlledId
+                          ? -1
+                          : b.operator.id === team.controlledId
+                            ? 1
+                            : b.dps.total - a.dps.total
+                      );
+                      const pilotShare = Math.round(
+                        (pilotMember.dps.total / Math.max(1, team.totalDps)) * 100
+                      );
+                      const relPct = Math.min(100, (team.totalDps / topTeamDps) * 100);
+                      const delta = baselineDps ? formatDeltaPct(team.totalDps, baselineDps) : null;
+                      const rankLabel = String(idx + 1).padStart(2, '0');
+
+                      return (
+                        <button
+                          key={team.id}
+                          onClick={() => setSelectedTeamId(team.id)}
+                          className={`relative w-full border p-3 text-left transition ${
+                            active
+                              ? 'ef-frame ef-chamfer-br border-ef-yellow bg-ef-elevated'
+                              : 'border-ef-border bg-ef-panel hover:border-ef-border-hi hover:bg-ef-elevated/60'
+                          }`}
+                        >
+                          {/* Top Row: Index Square + Total DPS + % vs Baseline */}
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2.5">
+                              <span
+                                className={`flex h-6 w-6 shrink-0 items-center justify-center font-mono text-xs font-bold tabular-nums ${
+                                  idx === 0
+                                    ? 'bg-ef-yellow text-ef-void'
+                                    : active
+                                      ? 'border border-ef-yellow text-ef-yellow'
+                                      : 'border border-ef-border-hi bg-ef-well text-ef-muted'
+                                }`}
+                              >
+                                {rankLabel}
+                              </span>
+                              <span className="font-mono text-lg font-bold leading-none tabular-nums text-ef-ink">
+                                {formatDps(team.totalDps)}
+                                <span className="ml-1 text-[10px] font-normal uppercase text-ef-muted">
+                                  DPS
+                                </span>
+                              </span>
+                            </div>
+
+                            {delta && !delta.neutral && (
+                              <span
+                                className={`px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums ${
+                                  delta.positive
+                                    ? 'bg-ef-ok/15 text-ef-ok'
+                                    : 'bg-ef-danger/15 text-ef-danger'
+                                }`}
+                              >
+                                {delta.text}
+                              </span>
+                            )}
+                          </div>
+
+                          {/* Normalized Relative DPS Progress Bar */}
+                          <div className="mt-2 h-1.5 w-full bg-ef-void">
+                            <div
+                              style={{ width: `${relPct}%` }}
+                              className={`h-full transition-all duration-300 ${
+                                idx === 0
+                                  ? 'bg-ef-yellow'
+                                  : active
+                                    ? 'bg-ef-cyan'
+                                    : 'bg-ef-border-hi'
+                              }`}
+                            />
+                          </div>
+
+                          {/* 4-Unit Equal Grid */}
+                          <div className="mt-2.5 grid grid-cols-4 gap-1">
+                            {ordered4.map((m) => {
+                              const isSquadPilot = m.operator.id === team.controlledId;
+                              const el = ELEMENT_STYLES[m.operator.element];
+                              return (
+                                <div
+                                  key={m.operator.id}
+                                  className={`min-w-0 border px-1.5 py-1 ${
+                                    isSquadPilot
+                                      ? 'border-ef-yellow/70 bg-ef-yellow/12'
+                                      : 'border-ef-border bg-ef-well'
+                                  }`}
+                                >
+                                  <div className="flex items-center justify-between gap-0.5">
+                                    <ElementIcon
+                                      element={m.operator.element}
+                                      size={10}
+                                      className={el.text}
+                                    />
+                                    {isSquadPilot && (
+                                      <span className="font-mono text-[8px] font-bold uppercase text-ef-yellow">
+                                        PILOT
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div
+                                    className={`mt-0.5 truncate font-display text-[10.5px] font-bold leading-tight tracking-tight ${
+                                      isSquadPilot ? 'text-ef-yellow' : 'text-ef-ink'
+                                    }`}
+                                    title={m.operator.name}
+                                  >
+                                    {m.operator.name}
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+
+                          {/* Mono Telemetry Footer */}
+                          <div className="mt-2 flex flex-wrap items-center justify-between gap-1 font-mono text-[10px] uppercase text-ef-muted">
+                            <span className="truncate">
+                              PILOT <strong className="text-ef-ink">{pilotShare}%</strong> ·{' '}
+                              {pilotMember.gear.activeSuit
+                                ? `3PC ${pilotMember.gear.activeSuit.name}`
+                                : 'FLEX'}
+                            </span>
+                            <span className="shrink-0 tabular-nums">
+                              SP +{team.synergy.spGeneratedPerSec}/s
+                              {team.synergy.hasSustain ? ' · SUSTAIN' : ''}
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* ZONE C (8/12): TACTICAL SQUAD DOSSIER */}
+              <div className="lg:col-span-8">
+                {selectedTeam ? (
+                  <TeamDetail
+                    team={selectedTeam}
+                    settings={settings}
+                    baselineDps={baselineDps}
+                    baselineLabel="Baseline"
+                    onSetAsBaseline={handlePinTeamAsBaseline}
+                    onSelectPilot={(id) => {
+                      setControlledId(id);
+                      setSelectedTeamId('');
+                    }}
+                    onInspectKit={(id) => setInspectKitOpId(id)}
+                  />
+                ) : (
+                  <div className="ef-frame border border-ef-border bg-ef-panel p-10 text-center font-mono text-xs uppercase text-ef-dim">
+                    {isSearching ? 'AWAITING SOLVER TELEMETRY...' : 'NO SQUAD SELECTED.'}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+      </main>
+
+      <footer className="mt-8 border-t border-ef-border bg-ef-panel/60 px-4 py-4">
+        <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-2 font-mono text-[10px] text-ef-dim">
+          <span>
+            UNOFFICIAL FAN TOOL · Not affiliated with Hypergryph, Mountain Contour, or Gryphline.
+            All roster &amp; settings data stays locally in your browser.
+          </span>
+          <div className="flex flex-wrap items-center gap-3">
+            <span>
+              DATA: <a href="https://github.com/rmxlinux/EndfieldData" target="_blank" rel="noreferrer" className="text-ef-muted underline decoration-ef-border hover:text-ef-yellow">EndfieldData</a> ({GAME_DATA.meta.operatorCount} ops · {GAME_DATA.meta.weaponCount} weapons)
+            </span>
+            <a href="https://github.com/jirachaii/endfield-planner" target="_blank" rel="noreferrer" className="text-ef-muted underline decoration-ef-border hover:text-ef-yellow">
+              GITHUB ↗
+            </a>
+          </div>
+        </div>
+      </footer>
+
+      {/* MODALS */}
+      <PilotSelectorModal
+        open={pilotModalOpen}
+        selectedId={controlledOp.id}
+        rosterMode={rosterMode}
+        ownedOperators={ownedOperators}
+        operatorPotentials={operatorPotentials}
+        onSelect={(id) => {
+          setControlledId(id);
+          setSelectedTeamId('');
+        }}
+        onClose={() => setPilotModalOpen(false)}
+      />
+
+      <KitInspectorModal
+        operator={inspectKitOp}
+        potential={inspectKitPotential}
+        levelPreset={levelPreset}
+        ownedWeaponIds={ownedWpnSet}
+        onClose={() => setInspectKitOpId(null)}
+      />
+    </div>
+  );
+}

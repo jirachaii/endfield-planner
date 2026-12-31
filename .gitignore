@@ -1,0 +1,12 @@
+node_modules/
+dist/
+raw-data/
+.cloudflare/
+cloudflare.config.ts
+*.tsbuildinfo
+*.local
+*.log
+.env
+.env.*
+.DS_Store
+Thumbs.db

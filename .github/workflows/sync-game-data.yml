@@ -37,6 +37,12 @@ jobs:
       - name: Check patch engine coverage & generate PR summary
         run: npm run check:coverage -- --write-summary patch-summary.md
 
+      - name: Verify Enka/SKPORT data & icon integrity (100% of items)
+        run: npm run test:data-integrity -- --append-summary patch-summary.md
+
+      - name: Verify live-client ground-truth math (60 checks)
+        run: npm run test:ground-truth
+
       - name: Verify optimizer math & meta benchmarks
         run: npm run test:benchmarks
 

@@ -22,8 +22,10 @@
     "build:data": "node scripts/compile-game-data.mjs",
     "check:coverage": "node scripts/check-patch-coverage.mjs",
     "test:math": "tsx scripts/verify-math.ts",
+    "test:data-integrity": "node scripts/verify-data-integrity.mjs",
     "test:ground-truth": "tsx scripts/verify-ground-truth.ts",
-    "test:benchmarks": "tsx scripts/verify-benchmarks.ts"
+    "test:benchmarks": "tsx scripts/verify-benchmarks.ts",
+    "verify:all": "npm run test:data-integrity && npm run test:ground-truth && npm run test:benchmarks && npm run build"
   },
   "dependencies": {
     "@fontsource/chakra-petch": "^6.0.2",

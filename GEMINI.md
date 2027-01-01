@@ -1,0 +1,37 @@
+# Endfield Planner (`endmin.dev`) — Project Instructions & Patch-Day Runbook
+
+Local-first Arknights: Endfield zero-swap squad, weapon, and 3+1 Gold T4 gear optimizer deployed to **`https://endmin.dev`** (Cloudflare Workers + SQLite Durable Object `CopilotRoom` + KV `TRANSFER_KV`, GitHub: `https://github.com/jirachaii/endfield-planner.git`).
+
+## Architecture Highlights
+- **Client + Web Worker:** React 19 + Vite + Tailwind v4 (`src/engine/optimizer.ts`, `weaponGearEffects.ts`, `operatorKits.ts`, `operatorPotentials.ts`). All optimization runs 100% locally in a Web Worker.
+- **Live AI Co-Pilot MCP:** `https://endmin.dev/mcp` (`worker/mcpServer.ts`, `worker/copilotRoom.ts`, `src/copilot/`). Configured globally in Antigravity as `endmin-dev`. Never mutate an already-initialized `Mcp-Session-Id` header on `tools/call`.
+- **Cloudflare Deployment:** Always use `npx cf deploy` (reads `cloudflare.config.ts`, which is gitignored). Never create Wrangler config files.
+- **Git on Windows:** Use `C:\Program Files\Git\cmd\git.exe`.
+
+## Patch-Day Testing Protocol (MANDATORY on Every Endfield Game Update)
+
+Whenever a new Endfield patch drops (either via `.github/workflows/sync-game-data.yml` PR or manually locally):
+
+1. **Pull fresh upstream tables & assets:**
+   ```powershell
+   npm run fetch:data:force
+   npm run build:data
+   npm run fetch:assets
+   npm run check:coverage
+   ```
+2. **Run ALL verification suites before merging or deploying (`npm run verify:all`):**
+   - `npm run test:data-integrity` (`scripts/verify-data-integrity.mjs`):
+     - Exhaustively verifies **100% of Enka gear IDs** against `EquipTable` suit + every `AttrModifier` (catches rotated icon filenames like `Frontiers Armor T1/T2/T3`).
+     - Exhaustively verifies **100% of Enka weapon IDs** against `WeaponBasicTable` rarity + `levelTemplateId` + `breakthroughTemplateId` (catches swapped weapon icons like `Detonation Unit` ↔ `Chivalric Virtues`).
+     - Verifies **100% of Enka avatar IDs** and **gem terms**, **0 duplicate T4 gear/weapon names** (for SKPORT fallback), complete Lv1–Lv90 curves + Lv1–Lv9 `bbByLevel`, and **0 unexpected unresolved `{placeholder}` tokens** in descriptions.
+   - `npm run test:ground-truth` (`scripts/verify-ground-truth.ts`):
+     - Verifies **60 live-client ground-truth checks** against real in-game stat sheets (Lv1–Lv90, 0/3 & 3/3 Artifice, partial `2/2/2` & `3/3/1` Essence, BT3 Lv80 weapons) and live solo Perlica combat hit numbers (unbuffed, full-buff, hyperbolic `calcEE(AI)`, Crit).
+   - `npm run test:benchmarks` (`scripts/verify-benchmarks.ts`):
+     - Verifies meta squad rankings, BiS weapon/gear consensus, contested 6★ weapon sharing, rotation guides, WorkerClient coalescing, and speed (<200ms avg across 6,545 teams).
+   - `npm run build` (`tsc -b && vite build`).
+3. **Inspect `check:coverage` checklist:**
+   - New operators work Day-1 via `buildProvisionalKit`, and new weapons work Day-1 via the generic blackboard fallback, but add bespoke entries in `src/engine/operatorKits.ts`, `src/engine/operatorPotentials.ts`, and `src/engine/weaponGearEffects.ts` (for new 6★ Skill 3s & T4 3pc suits) as soon as full kits are confirmed.
+4. **Spot-check icons on newly added items:**
+   - Confirm `ItemTable[id].iconId` was used for any new weapon/gear where `iconId !== id` (both `compile-game-data.mjs` and `fetch-assets.mjs` check `ItemTable.iconId` automatically).
+5. **Deploy & Verify Live:**
+   - Update `src/data/changelog.ts`, deploy via `npx cf deploy`, commit & push to `origin/main`.

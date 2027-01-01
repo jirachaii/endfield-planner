@@ -15,6 +15,7 @@ import { findPilotExtremeTeamsAsync } from '../engine/workerClient';
 import type { GlobalExtremeTeamsResult, OptimizerSettings, TeamResult } from '../types';
 import { getOperatorIconUrl } from './assets';
 import { OperatorPlate } from './components/OperatorPlate';
+import { PilotSelectorModal } from './components/PilotSelectorModal';
 import { SectionHeader } from './components/SectionHeader';
 import { ELEMENT_STYLES, formatDps } from './constants';
 import { ElementIcon } from './icons/EndfieldIcons';
@@ -82,7 +83,6 @@ interface SnapshotFileShape {
 const SNAPSHOT_DATA = rawGlobalMetaSnapshot as unknown as SnapshotFileShape;
 const ALL_OP_IDS = GAME_DATA.operators.map((o) => o.id);
 const ALL_WPN_IDS = GAME_DATA.weapons.map((w) => w.id);
-const SORTED_OPERATORS = [...GAME_DATA.operators].sort((a, b) => a.name.localeCompare(b.name));
 
 function buildPureGlobalSettings(preset: 'p0' | 'p5'): OptimizerSettings {
   return {
@@ -132,6 +132,7 @@ export function GlobalMetaView({
   const [preset, setPreset] = useState<'p0' | 'p5'>('p0');
   const [subMode, setSubMode] = useState<MetaSubMode>('best');
   const [pilotFilterId, setPilotFilterId] = useState<string>('');
+  const [pilotModalOpen, setPilotModalOpen] = useState<boolean>(false);
   const [uniquePilots, setUniquePilots] = useState<boolean>(false);
   const [selectedTeamId, setSelectedTeamId] = useState<string>('');
   const [showAllSquads, setShowAllSquads] = useState<boolean>(false);
@@ -361,25 +362,22 @@ export function GlobalMetaView({
 
             {subMode !== 'analytics' && (
               <div className="inline-flex items-center gap-1">
-                <div className="inline-flex items-center border border-ef-border-hi bg-ef-well/90 pl-2 font-mono text-[10px]">
-                  <UserCheck className="h-3 w-3 shrink-0 text-ef-yellow" />
-                  <select
-                    aria-label="Filter by preferred Pilot"
-                    value={pilotFilterId}
-                    onChange={(e) => {
-                      setPilotFilterId(e.target.value);
-                      setSelectedTeamId('');
-                    }}
-                    className="max-w-[165px] cursor-pointer bg-ef-well/90 py-1 pl-1.5 pr-2 font-mono text-[10px] font-bold uppercase text-ef-ink focus:outline-none"
-                  >
-                    <option value="">PILOT: ALL 36 OPS</option>
-                    {SORTED_OPERATORS.map((o) => (
-                      <option key={o.id} value={o.id}>
-                        {o.name} ({o.rarity}★ {o.element})
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setPilotModalOpen(true)}
+                  title="Pick a preferred Pilot to see their Best & Worst pure-global teams"
+                  className={`ef-chamfer-sm inline-flex items-center gap-1.5 whitespace-nowrap border px-2.5 py-1 font-mono text-[10px] font-bold uppercase transition ${
+                    selectedPilotOp
+                      ? 'border-ef-yellow bg-ef-yellow/15 text-ef-yellow hover:bg-ef-yellow hover:text-ef-void'
+                      : 'border-ef-border-hi bg-ef-well/90 text-ef-ink hover:border-ef-yellow hover:text-ef-yellow'
+                  }`}
+                >
+                  <UserCheck className="h-3 w-3 shrink-0" />
+                  <span>
+                    {selectedPilotOp ? `PILOT: ${selectedPilotOp.name}` : 'PILOT: ALL 36 OPS'}
+                  </span>
+                  <ChevronDown className="h-3 w-3 shrink-0 opacity-75" />
+                </button>
 
                 {selectedPilotOp ? (
                   <button
@@ -946,6 +944,29 @@ export function GlobalMetaView({
           </section>
         </div>
       )}
+
+      {/* PREFERRED PILOT OPERATOR MATRIX MODAL (PURE GLOBAL · ALL 36 OPS) */}
+      <PilotSelectorModal
+        open={pilotModalOpen}
+        selectedId={pilotFilterId}
+        rosterMode="all"
+        ownedOperators={ALL_OP_IDS}
+        operatorPotentials={{}}
+        title="PREFERRED PILOT MATRIX"
+        hidePotentials
+        allowClear={{
+          label: 'ALL 36 OPS (GLOBAL)',
+          onClear: () => {
+            setPilotFilterId('');
+            setSelectedTeamId('');
+          },
+        }}
+        onSelect={(opId) => {
+          setPilotFilterId(opId);
+          setSelectedTeamId('');
+        }}
+        onClose={() => setPilotModalOpen(false)}
+      />
     </div>
   );
 }

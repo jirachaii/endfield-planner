@@ -13,6 +13,9 @@ interface PilotSelectorModalProps {
   rosterMode: RosterPoolMode;
   ownedOperators: string[];
   operatorPotentials: Record<string, number>;
+  title?: string;
+  hidePotentials?: boolean;
+  allowClear?: { label: string; onClear: () => void };
   onSelect: (opId: string) => void;
   onClose: () => void;
 }
@@ -25,6 +28,9 @@ export function PilotSelectorModal({
   rosterMode,
   ownedOperators,
   operatorPotentials,
+  title = 'FOCUS OPERATOR MATRIX',
+  hidePotentials = false,
+  allowClear,
   onSelect,
   onClose,
 }: PilotSelectorModalProps) {
@@ -105,7 +111,7 @@ export function PilotSelectorModal({
           <div className="flex items-center justify-between gap-3">
             <SectionHeader
               index="01"
-              title="FOCUS OPERATOR MATRIX"
+              title={title}
               right={
                 <span className="font-mono text-[11px] tabular-nums text-ef-muted">
                   {filteredOps.length} / {GAME_DATA.operators.length} OPS
@@ -113,6 +119,22 @@ export function PilotSelectorModal({
               }
               className="flex-1"
             />
+            {allowClear && (
+              <button
+                type="button"
+                onClick={() => {
+                  allowClear.onClear();
+                  onClose();
+                }}
+                className={`inline-flex items-center gap-1 border px-2.5 py-1 font-mono text-[10px] font-bold uppercase transition ${
+                  !selectedId
+                    ? 'border-ef-yellow bg-ef-yellow text-ef-void'
+                    : 'border-ef-yellow/60 bg-ef-yellow/12 text-ef-yellow hover:bg-ef-yellow hover:text-ef-void'
+                }`}
+              >
+                {allowClear.label}
+              </button>
+            )}
             <button
               onClick={onClose}
               className="inline-flex items-center gap-1 border border-ef-border-hi bg-ef-panel px-2 py-1 font-mono text-[10px] font-semibold uppercase text-ef-muted transition hover:border-ef-yellow hover:text-ef-yellow"
@@ -231,15 +253,17 @@ export function PilotSelectorModal({
                           <ProfessionIcon profession={op.profession} size={10} className="text-ef-dim" />
                           <span className="truncate">{op.profession}</span>
                         </span>
-                        <span
-                          className={`shrink-0 px-1 font-mono text-[9px] font-bold ${
-                            pot > 0
-                              ? 'bg-ef-yellow/15 text-ef-yellow'
-                              : 'text-ef-dim'
-                          }`}
-                        >
-                          P{pot}
-                        </span>
+                        {!hidePotentials && (
+                          <span
+                            className={`shrink-0 px-1 font-mono text-[9px] font-bold ${
+                              pot > 0
+                                ? 'bg-ef-yellow/15 text-ef-yellow'
+                                : 'text-ef-dim'
+                            }`}
+                          >
+                            P{pot}
+                          </span>
+                        )}
                       </div>
                     </div>
                   </button>

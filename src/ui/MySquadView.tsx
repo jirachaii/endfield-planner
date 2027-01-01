@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   BookOpen,
+  ChevronDown,
   ClipboardList,
   Layers,
   RefreshCw,
@@ -8,7 +9,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import rawGlobalMetaSnapshot from '../data/global-meta-snapshot.json';
-import { evaluateSquadMaxed, GAME_DATA, OPERATORS_BY_ID } from '../engine/optimizer';
+import { evaluateSquadMaxed, OPERATORS_BY_ID } from '../engine/optimizer';
 import { findBestTeamsAsync } from '../engine/workerClient';
 import type {
   BaselineEvalResult,
@@ -22,6 +23,7 @@ import type {
 } from '../types';
 import { ELEMENT_STYLES, formatDeltaPct, formatDps, RARITY_COLORS } from './constants';
 import { OperatorPlate } from './components/OperatorPlate';
+import { PilotSelectorModal } from './components/PilotSelectorModal';
 import { SavedPresetsBar } from './components/SavedPresetsBar';
 import { SectionHeader } from './components/SectionHeader';
 import { ElementIcon } from './icons/EndfieldIcons';
@@ -173,6 +175,7 @@ export function MySquadView({
 }: MySquadViewProps) {
   const [inspectStage, setInspectStage] = useState<SquadStageKey>('same_maxed');
   const [maxedPotMode, setMaxedPotMode] = useState<'mine' | 'all_p0' | 'all_p5'>('mine');
+  const [pickingSlotIdx, setPickingSlotIdx] = useState<number | null>(null);
   const [bestForPilot, setBestForPilot] = useState<TeamResult | null>(null);
   const [isBestComputing, setIsBestComputing] = useState<boolean>(false);
 
@@ -443,21 +446,24 @@ export function MySquadView({
                     )}
                   </div>
 
-                  {/* Operator Picker */}
-                  <div className="mt-2 flex items-center gap-2">
+                  {/* Operator Picker Button -> Opens Operator Matrix Modal */}
+                  <button
+                    type="button"
+                    onClick={() => setPickingSlotIdx(idx)}
+                    title={`Change ${idx === 0 ? 'Pilot' : `AI Unit 0${idx + 1}`}`}
+                    className="mt-2 flex w-full items-center gap-2 border border-ef-border-hi bg-ef-panel p-1.5 text-left transition hover:border-ef-yellow"
+                  >
                     <OperatorPlate operator={op} size="sm" isPilot={idx === 0} />
-                    <select
-                      value={opId}
-                      onChange={(e) => updateSlot(idx, e.target.value)}
-                      className="h-9 min-w-0 flex-1 truncate border border-ef-border-hi bg-ef-panel px-2 font-display text-xs font-bold text-ef-ink focus:border-ef-yellow focus:outline-none"
-                    >
-                      {GAME_DATA.operators.map((o) => (
-                        <option key={o.id} value={o.id}>
-                          {o.name} ({o.rarity}★ {o.element})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate font-display text-xs font-bold uppercase tracking-wide text-ef-ink">
+                        {op.name}
+                      </div>
+                      <div className="mt-0.5 truncate font-mono text-[9.5px] text-ef-muted">
+                        {op.rarity}★ {op.element} · {op.profession}
+                      </div>
+                    </div>
+                    <ChevronDown className="mr-1 h-3.5 w-3.5 shrink-0 text-ef-muted" />
+                  </button>
                 </div>
 
                 {/* Live Manifest Investment Badge + Actions */}
@@ -837,6 +843,26 @@ export function MySquadView({
           COMPUTING SQUAD BUILD DOSSIER...
         </div>
       )}
+
+      {/* OPERATOR MATRIX MODAL FOR SWAPPING ANY SQUAD SLOT */}
+      <PilotSelectorModal
+        open={pickingSlotIdx !== null}
+        selectedId={pickingSlotIdx !== null ? allSlots[pickingSlotIdx] : ''}
+        rosterMode="all"
+        ownedOperators={settings.ownedOperators}
+        operatorPotentials={settings.operatorPotentials}
+        title={
+          pickingSlotIdx === 0
+            ? 'SELECT SQUAD PILOT (SLOT 01)'
+            : pickingSlotIdx !== null
+              ? `SELECT AI TEAMMATE (SLOT 0${pickingSlotIdx + 1})`
+              : 'SELECT OPERATOR'
+        }
+        onSelect={(opId) => {
+          if (pickingSlotIdx !== null) updateSlot(pickingSlotIdx, opId);
+        }}
+        onClose={() => setPickingSlotIdx(null)}
+      />
     </div>
   );
 }

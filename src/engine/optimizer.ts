@@ -1,4 +1,5 @@
 import rawData from '../data/game-data.json';
+import rawGlobalMetaSnapshot from '../data/global-meta-snapshot.json';
 import {
   buildProvisionalKit,
   isProvisionalOperator,
@@ -4498,12 +4499,153 @@ export function findBestTeams(
  * so it reflects genuine composition anti-synergy rather than bad equipment), plus
  * instant 1-per-Pilot deduplicated leaderboards for both extremes.
  */
+interface GlobalSnapshotSquadEntry {
+  controlledId: string;
+  memberIds: [string, string, string, string];
+  weaponIds: [string, string, string, string];
+  gearIds: Array<[string, string, string, string]>;
+  dps: number;
+}
+
+interface GlobalSnapshotPresetData {
+  evaluatedSquads: number;
+  evaluatedCount: number;
+  bestTeams: GlobalSnapshotSquadEntry[];
+  worstTeams: GlobalSnapshotSquadEntry[];
+  bestUniquePilots: GlobalSnapshotSquadEntry[];
+  worstUniquePilots: GlobalSnapshotSquadEntry[];
+}
+
+interface GlobalMetaSnapshotFile {
+  meta?: {
+    gameDataCompiledAt?: string;
+    operatorCount?: number;
+  };
+  presets?: Record<string, GlobalSnapshotPresetData>;
+}
+
+const GLOBAL_META_SNAPSHOT = rawGlobalMetaSnapshot as unknown as GlobalMetaSnapshotFile;
+
+function resolveGlobalSnapshotPresetKey(settings: OptimizerSettings): string | null {
+  if (settings.rosterMode !== 'all') return null;
+  if (settings.weaponMode !== 'all') return null;
+  if (!settings.weaponHasEssence) return null;
+  if (settings.gearArtifice !== 'max') return null;
+  if ((settings.enemyDef ?? 100) !== 100 || (settings.enemyRes ?? 20) !== 20) return null;
+  if (settings.requireSustain) return null;
+  if (!settings.uniqueSixStarWeapons) return null;
+  if ((settings.targetMode ?? 'boss') !== 'boss') return null;
+  if ((settings.levelPreset ?? 'lv90') !== 'lv90') return null;
+  if (settings.useAccountInvestment) return null;
+  if ((settings.lockedTeammates?.length ?? 0) > 0) return null;
+  if ((settings.excludedOperators?.length ?? 0) > 0) return null;
+
+  if (settings.potentialMode === 'all_p0') return 'p0_lv90_boss';
+  if (settings.potentialMode === 'mine') {
+    const hasNonZeroOpPot = Object.values(settings.operatorPotentials || {}).some((v) => v > 0);
+    const hasNonZeroWpnPot = Object.values(settings.weaponPotentials || {}).some((v) => v > 0);
+    const hasNonZeroCopyPot = Object.values(settings.weaponCopyPotentials || {}).some((arr) =>
+      Array.isArray(arr) && arr.some((v) => v > 0)
+    );
+    if (!hasNonZeroOpPot && !hasNonZeroWpnPot && !hasNonZeroCopyPot) {
+      return 'p0_lv90_boss';
+    }
+  }
+  return null;
+}
+
+function tryHydrateGlobalSnapshot(
+  settings: OptimizerSettings,
+  topN: number,
+  t0: number
+): GlobalExtremeTeamsResult | null {
+  const presetKey = resolveGlobalSnapshotPresetKey(settings);
+  if (!presetKey) return null;
+  if (
+    GLOBAL_META_SNAPSHOT.meta?.operatorCount &&
+    GLOBAL_META_SNAPSHOT.meta.operatorCount !== GAME_DATA.operators.length
+  ) {
+    return null;
+  }
+  const preset = GLOBAL_META_SNAPSHOT.presets?.[presetKey];
+  if (!preset) return null;
+
+  const precomputedKits = precomputeAdjustedKits(settings);
+  const hydrateEntry = (entry: GlobalSnapshotSquadEntry): TeamResult | null => {
+    const opIndices = entry.memberIds.map((id) => OP_INDEX_BY_ID.get(id));
+    if (opIndices.some((x) => x === undefined)) return null;
+    const weaponsArr = entry.weaponIds.map((id) => WEAPONS_BY_ID.get(id));
+    if (weaponsArr.some((w) => !w)) return null;
+    const gearArr: GearLoadout[] = [];
+    const vecArr: GearStatVector[] = [];
+    for (let i = 0; i < 4; i++) {
+      const [bId, gId, k1Id, k2Id] = entry.gearIds[i] || [];
+      const body = PIECES_BY_ID.get(bId);
+      const gloves = PIECES_BY_ID.get(gId);
+      const kit1 = PIECES_BY_ID.get(k1Id);
+      const kit2 = PIECES_BY_ID.get(k2Id);
+      if (!body || !gloves || !kit1 || !kit2) return null;
+      const loadout: GearLoadout = {
+        body,
+        gloves,
+        kit1,
+        kit2,
+        activeSuit: resolveActiveSuitFromPieces(body, gloves, kit1, kit2),
+      };
+      gearArr.push(loadout);
+      vecArr.push(getBakedGearStats(loadout, settings.gearArtifice));
+    }
+    const pIdx = Math.max(0, entry.memberIds.indexOf(entry.controlledId));
+    const wpArr = [0, 0, 0, 0];
+    return evaluateTeamByIndices(
+      pIdx,
+      opIndices[0]!,
+      opIndices[1]!,
+      opIndices[2]!,
+      opIndices[3]!,
+      weaponsArr as WeaponRaw[],
+      wpArr,
+      gearArr,
+      vecArr,
+      settings,
+      precomputedKits,
+      true
+    );
+  };
+
+  const hydrateList = (list: GlobalSnapshotSquadEntry[]) =>
+    list
+      .slice(0, topN)
+      .map(hydrateEntry)
+      .filter((t): t is TeamResult => t !== null);
+
+  const bestTeams = hydrateList(preset.bestTeams);
+  const worstTeams = hydrateList(preset.worstTeams);
+  const bestUniquePilots = hydrateList(preset.bestUniquePilots);
+  const worstUniquePilots = hydrateList(preset.worstUniquePilots);
+  if (bestTeams.length === 0 || worstTeams.length === 0) return null;
+
+  return {
+    bestTeams,
+    worstTeams,
+    bestUniquePilots,
+    worstUniquePilots,
+    evaluatedSquads: preset.evaluatedSquads,
+    evaluatedCount: preset.evaluatedCount,
+    elapsedMs: Math.round((performance.now() - t0) * 10) / 10,
+    fromSnapshot: true,
+  };
+}
+
 export function findGlobalExtremeTeams(
   settings: OptimizerSettings,
   topN = 15
 ): GlobalExtremeTeamsResult {
-  ensureEngineTypeFeedbackWarmed(settings);
   const t0 = performance.now();
+  const snapHit = tryHydrateGlobalSnapshot(settings, topN, t0);
+  if (snapHit) return snapHit;
+
+  ensureEngineTypeFeedbackWarmed(settings);
 
   const excluded = new Set(settings.excludedOperators || []);
   const ownedSet = new Set(settings.ownedOperators || []);

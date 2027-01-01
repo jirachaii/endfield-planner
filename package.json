@@ -20,6 +20,7 @@
     "fetch:data:force": "node scripts/fetch-raw-data.mjs --force",
     "fetch:assets": "node scripts/fetch-assets.mjs",
     "build:data": "node scripts/compile-game-data.mjs",
+    "build:meta-snapshot": "node -e \"require('esbuild').buildSync({entryPoints:['scripts/generate-global-meta-snapshot.ts'],bundle:true,platform:'node',format:'esm',outfile:'node_modules/.cache/gen-meta.mjs'})\" && node node_modules/.cache/gen-meta.mjs",
     "check:coverage": "node scripts/check-patch-coverage.mjs",
     "test:math": "tsx scripts/verify-math.ts",
     "test:data-integrity": "node scripts/verify-data-integrity.mjs",

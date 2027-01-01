@@ -542,6 +542,7 @@ export interface GlobalExtremeTeamsResult {
   evaluatedSquads: number;
   evaluatedCount: number;
   elapsedMs: number;
+  fromSnapshot?: boolean;
 }
 
 export interface BaselineEvalResult {

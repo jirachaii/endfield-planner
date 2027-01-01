@@ -1776,6 +1776,14 @@ export default function App() {
                             {globalResult.evaluatedSquads.toLocaleString()} SQUADS
                           </span>
                         )}
+                        {globalResult.fromSnapshot && (
+                          <span
+                            title="100% exhaustive 235,620-build precomputed snapshot — zero shortcuts, instant load"
+                            className="border border-ef-ok/50 bg-ef-ok/12 px-1.5 py-0.2 font-mono text-[9px] font-bold uppercase text-ef-ok"
+                          >
+                            EXACT SNAPSHOT
+                          </span>
+                        )}
                       </div>
 
                       <div className="mt-1 flex flex-wrap items-center gap-1.5">

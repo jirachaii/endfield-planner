@@ -323,10 +323,10 @@ function MemberDossier({
       </div>
 
       {/* ACTION-FIRST 2-COLUMN MAIN STAGE: WEAPON & ESSENCE (5/12) + 3+1 GEAR MATRIX (7/12) */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        {/* LEFT (5/12): Weapon Protocol + Essence Pre-Engraving */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
+        {/* LEFT (5/12): Weapon Protocol + Stats/Passive + Essence Pre-Engraving */}
         <div className="lg:col-span-5">
-          <div className="relative flex h-full flex-col justify-between overflow-hidden bg-ef-well/80 p-4 pl-5">
+          <div className="relative overflow-hidden bg-ef-well/80 p-4 pl-5 space-y-3.5">
             <span
               aria-hidden="true"
               className={`absolute inset-y-0 left-0 w-[3px] ${weaponRarityBar}`}
@@ -351,7 +351,7 @@ function MemberDossier({
                 </div>
               </div>
 
-              <div className="mt-3.5 flex items-center gap-3.5">
+              <div className="mt-3 flex items-center gap-3.5">
                 <WeaponIcon weapon={member.weapon} size="lg" />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
@@ -374,10 +374,36 @@ function MemberDossier({
                   </div>
                 </div>
               </div>
+
+              {/* Weapon Stat Bonuses & Signature Passive */}
+              {member.weapon.skills.length > 0 && (
+                <div className="mt-3 space-y-2 border-t border-ef-border/45 pt-3">
+                  {member.weapon.skills.slice(0, 2).length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {member.weapon.skills.slice(0, 2).map((sk) => (
+                        <span
+                          key={sk.id}
+                          className="bg-ef-panel px-2 py-0.5 font-mono text-[10px] text-ef-ink"
+                        >
+                          {sk.desc}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  {member.weapon.skills[2] && (
+                    <div className="text-[11px] leading-relaxed text-ef-muted">
+                      <span className="font-mono text-[10px] font-semibold uppercase tracking-wide text-ef-cyan">
+                        {member.weapon.skills[2].name}
+                      </span>
+                      <p className="mt-0.5 line-clamp-4">{member.weapon.skills[2].desc}</p>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Essence Pre-Engraving */}
-            <div className="mt-4 border-t border-ef-border/50 pt-3.5">
+            <div className="border-t border-ef-border/50 pt-3">
               <div className="flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-ef-dim">
                 <EssenceIcon rarity={5} size={16} />
                 <span>ESSENCE PRE-ENGRAVING</span>

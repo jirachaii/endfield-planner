@@ -4,6 +4,7 @@ import {
   Copy,
   Cpu,
   ExternalLink,
+  History,
   Info,
   Lock,
   Radio,
@@ -11,16 +12,16 @@ import {
   Terminal,
   X,
 } from 'lucide-react';
+import { CHANGELOG_ENTRIES } from '../../data/changelog';
 import { GAME_DATA } from '../../engine/optimizer';
 import { EndfieldLogoMark } from '../icons/EndfieldIcons';
 
-export type AboutModalTab = 'overview' | 'privacy' | 'mcp' | 'credits';
+export type AboutModalTab = 'overview' | 'privacy' | 'mcp' | 'changelog' | 'credits';
 
 export interface AboutModalProps {
   open: boolean;
   initialTab?: AboutModalTab;
   onClose: () => void;
-  onOpenCopilot?: () => void;
 }
 
 const MCP_SNIPPET = JSON.stringify(
@@ -126,8 +127,9 @@ export function AboutModal({
             [
               { id: 'overview', label: '01 HOW IT WORKS', icon: Cpu },
               { id: 'privacy', label: '02 PRIVACY & DATA', icon: Shield },
-              { id: 'mcp', label: '03 AI CO-PILOT (MCP)', icon: Radio },
-              { id: 'credits', label: '04 CREDITS & FAQ', icon: Info },
+              { id: 'mcp', label: '03 AI CO-PILOT', icon: Radio },
+              { id: 'changelog', label: '04 CHANGELOG', icon: History },
+              { id: 'credits', label: '05 CREDITS & FAQ', icon: Info },
             ] as const
           ).map((item) => {
             const Icon = item.icon;
@@ -159,11 +161,11 @@ export function AboutModal({
                   BUILT FOR ZERO-SWAP CONTROLLED PILOTS
                 </div>
                 <p className="mt-1 text-ef-ink">
-                  Most online tier lists assume sweaty 4-character quick-swap rotations where
-                  support characters only appear off-field. <strong>Endmin.dev</strong> lets you
-                  lock <em>any</em> operator you actually enjoy piloting on-field and mathematically
-                  solves their best 3 AI teammates, weapons, Essences, and 3+1 Gold T4 gear sets
-                  around that pilot.
+                  Most build guides assume you&apos;re frequently swapping between all four
+                  operators mid-fight, which often leaves support or favorite characters off-field.{' '}
+                  <strong>Endmin.dev</strong> lets you pick <em>any</em> operator you enjoy playing
+                  on-field and builds the strongest 3 AI teammates, weapons, Essences, and 3+1 Gold
+                  T4 gear sets around them — with no mid-battle character swapping needed.
                 </p>
               </div>
 
@@ -173,10 +175,10 @@ export function AboutModal({
                     01 · SQUAD &amp; GEAR SOLVER
                   </div>
                   <p className="mt-1.5 text-xs leading-relaxed">
-                    Runs a 30-second combat simulation in a local Web Worker modeling SP generation
-                    vs. spend, Arts Reactions &amp; Physical Vulnerability/Crush stacks, Combo QTE
-                    triggers, Stagger uptime, P0–P5 potentials, and exact 3+1 Gold T4 gear + Flex
-                    stat-stick optimization.
+                    Simulates a full 30-second combat rotation right on your device — factoring in
+                    SP generation and spend, Arts Reactions, Physical Vulnerability &amp; Crush
+                    stacks, Combo QTE triggers, Stagger uptime, P0–P5 potentials, and optimal 3+1
+                    Gold T4 gear + Flex pieces.
                   </p>
                 </div>
 
@@ -185,10 +187,10 @@ export function AboutModal({
                     02 · DPS-PER-EFFORT UPGRADE LADDER
                   </div>
                   <p className="mt-1.5 text-xs leading-relaxed">
-                    Sync your public Enka Business Card UID (or SKPORT manifest) to turn on{' '}
-                    <strong className="text-ef-ink">Account Reality</strong>, then rank every
-                    possible upgrade from 0-sanity re-equips and AIC Artifice to Energy Alluvium
-                    Essence etching and 80-pull headhunting banners.
+                    Sync your public Enka Business Card UID (or SKPORT roster) to enable{' '}
+                    <strong className="text-ef-ink">Account Reality</strong>, then see every
+                    possible upgrade ranked from free gear swaps and Artifice/Essence farming up to
+                    banner pulls.
                   </p>
                 </div>
 
@@ -197,21 +199,21 @@ export function AboutModal({
                     03 · AUTO-PILOT &amp; BENCHMARKING
                   </div>
                   <p className="mt-1.5 text-xs leading-relaxed">
-                    Toggle <strong className="text-ef-ink">AUTO-PILOT</strong> to see where an
-                    operator fits best even as an AI sub-DPS/buffer, or pin your current in-game
-                    squad in <strong className="text-ef-ink">02 BENCHMARK</strong> to measure exact
-                    percentage DPS gains before spending sanity or pulls.
+                    Switch to <strong className="text-ef-ink">AUTO-PILOT</strong> to find the best
+                    squad for an operator even when they play off-field, or save your current
+                    in-game team in <strong className="text-ef-ink">02 BENCHMARK</strong> to check
+                    exact percentage DPS gains before spending sanity or pulls.
                   </p>
                 </div>
 
                 <div className="bg-ef-well/70 p-3.5">
                   <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-ef-ink">
-                    04 · AUTOMATED PATCH TRACKING
+                    04 · PATCH-READY DATA
                   </div>
                   <p className="mt-1.5 text-xs leading-relaxed">
-                    Game tables sync automatically from public live-patch data with Day-1
-                    provisional kit fallback so newly released operators and weapons work
-                    immediately without waiting for manual updates.
+                    Operator, weapon, and gear tables update automatically when new game patches
+                    drop, with automatic Day-1 kit support so brand-new characters are usable right
+                    away.
                   </p>
                 </div>
               </div>
@@ -223,12 +225,12 @@ export function AboutModal({
               <div className="border-l-2 border-ef-ok bg-ef-ok/8 px-4 py-3">
                 <div className="flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-ef-ok">
                   <Lock className="h-3.5 w-3.5" />
-                  100% LOCAL-FIRST · ZERO PERMANENT USER DATABASE
+                  100% LOCAL-FIRST · NO ACCOUNTS OR TRACKING
                 </div>
                 <p className="mt-1 text-ef-ink">
-                  Endmin.dev does not have user accounts, cookies, ad trackers, or a cloud database
-                  of your roster. Everything you configure lives inside your own browser&apos;s{' '}
-                  <code>localStorage</code>.
+                  Endmin.dev has no logins, no ad trackers, and no cloud database storing your
+                  account. Your roster, potentials, builds, and saved teams stay right in your own
+                  browser.
                 </p>
               </div>
 
@@ -238,20 +240,20 @@ export function AboutModal({
                     ENKA.NETWORK UID SYNC
                   </div>
                   <p className="mt-1">
-                    Only fetches your public Endfield Business Card showcase via Enka.Network using
-                    your numeric UID. No login or credentials are used.
+                    Only looks up your public Endfield Business Card showcase using your numeric
+                    UID. No account login or passwords are ever requested.
                   </p>
                 </div>
 
                 <div className="bg-ef-well/70 p-3.5">
                   <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-ef-ink">
-                    SKPORT ROSTER SYNC (STATELESS PROXY)
+                    SKPORT ROSTER SYNC
                   </div>
                   <p className="mt-1">
-                    If you opt into SKPORT sync, your token is sent over HTTPS to a stateless
-                    Cloudflare Worker strictly to bypass browser CORS and fetch your operator card.
-                    It is <strong>never logged, never stored in KV/D1/Durable Objects</strong>, and
-                    never exposed to the AI Co-Pilot MCP server.
+                    If you choose to use SKPORT sync, your token is passed through once over HTTPS
+                    to fetch your operator list and immediately discarded. It is{' '}
+                    <strong>never logged, never saved on our servers</strong>, and never accessible
+                    to the AI Co-Pilot.
                   </p>
                 </div>
 
@@ -260,21 +262,20 @@ export function AboutModal({
                     PHONE TRANSFER CODES &amp; LIVE AI CO-PILOT
                   </div>
                   <p className="mt-1">
-                    6-character Phone Transfer snapshots auto-expire from Cloudflare KV after{' '}
-                    <strong>15 minutes</strong>. Live AI Co-Pilot rooms use ephemeral,
-                    single-client-locked 128-bit tokens that burn on first claim, auto-expire after
-                    2 hours (or immediately on Disconnect), and never write your roster to disk on
-                    the server.
+                    6-character Phone Transfer codes automatically self-delete after{' '}
+                    <strong>15 minutes</strong>. Live AI Co-Pilot uses private, one-time pairing
+                    codes locked to a single AI chat — sessions expire automatically after 2 hours
+                    (or immediately when you click Disconnect) and never save your roster on our
+                    servers.
                   </p>
                 </div>
 
                 <div className="bg-ef-well/70 p-3.5">
                   <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-ef-ink">
-                    OPEN SOURCE &amp; AUDITABLE
+                    OPEN SOURCE &amp; VERIFIABLE
                   </div>
                   <p className="mt-1">
-                    The complete frontend, DPS engine, and Cloudflare Worker source code is public
-                    on{' '}
+                    The full source code for the planner and server is open on{' '}
                     <a
                       href="https://github.com/jirachaii/endfield-planner"
                       target="_blank"
@@ -283,7 +284,7 @@ export function AboutModal({
                     >
                       GitHub (jirachaii/endfield-planner) ↗
                     </a>{' '}
-                    so you can inspect every network call yourself.
+                    so anyone can inspect how data is handled.
                   </p>
                 </div>
               </div>
@@ -298,11 +299,11 @@ export function AboutModal({
                   TALK TO YOUR PLANNER FROM CLAUDE, ANTIGRAVITY, CURSOR &amp; MORE
                 </div>
                 <p className="mt-1 text-ef-ink">
-                  Connect any Streamable HTTP MCP client to{' '}
+                  Connect any MCP-compatible AI assistant to{' '}
                   <code className="text-ef-cyan">https://endmin.dev/mcp</code>. Your AI can read
-                  your live roster, run exact Web Worker math in your open browser tab, update your
-                  gear/skills from post-grind screenshots, and notify you through Fiona&apos;s
-                  in-game Comms HUD with 1-click Undo.
+                  your roster, run squad &amp; upgrade calculations directly in your open browser
+                  tab, update your gear/skills from screenshots, and pop up Fiona notifications
+                  with 1-click Undo.
                 </p>
               </div>
 
@@ -335,9 +336,8 @@ export function AboutModal({
                     1
                   </span>
                   <span>
-                    Add the JSON block above to your AI client&apos;s MCP settings (standalone
-                    catalog &amp; Enka UID lookup tools work immediately even with no browser tab
-                    open).
+                    Add the JSON block above to your AI client&apos;s MCP settings (operator lookup
+                    and Enka UID checks work right away even without a browser tab open).
                   </span>
                 </li>
                 <li className="flex gap-2.5 bg-ef-well/70 p-3">
@@ -356,13 +356,55 @@ export function AboutModal({
                   </span>
                   <span>
                     Switch between <strong className="text-ef-yellow">VIEW + EDIT (AUTO-UNDO)</strong>{' '}
-                    and <strong className="text-ef-cyan">READ-ONLY</strong> anytime. Every AI edit
-                    snapshots your prior state so you can revert with one click inside Fiona&apos;s
+                    and <strong className="text-ef-cyan">READ-ONLY</strong> anytime. Every change
+                    your AI makes is saved so you can undo it in one click from Fiona&apos;s
                     notification bar.
                   </span>
                 </li>
               </ol>
             </>
+          )}
+
+          {tab === 'changelog' && (
+            <div className="space-y-3">
+              {CHANGELOG_ENTRIES.map((entry, idx) => (
+                <div
+                  key={entry.version}
+                  className={`bg-ef-well/70 p-4 ${
+                    idx === 0 ? 'border-l-2 border-ef-yellow' : 'border-l-2 border-ef-border-hi'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase ${
+                          idx === 0
+                            ? 'bg-ef-yellow text-ef-void'
+                            : 'bg-ef-panel text-ef-muted'
+                        }`}
+                      >
+                        {entry.version}
+                      </span>
+                      <h3 className="font-display text-sm font-bold uppercase tracking-wide text-ef-ink">
+                        {entry.title}
+                      </h3>
+                    </div>
+                    <span className="font-mono text-[10px] uppercase tracking-wider text-ef-dim">
+                      {entry.date}
+                    </span>
+                  </div>
+
+                  <ul className="mt-2.5 space-y-1.5 text-xs leading-relaxed text-ef-muted">
+                    {entry.highlights.map((line, i) => (
+                      <li key={i} className="flex items-start gap-2">
+                        <span className="mt-1.5 h-1 w-1 shrink-0 bg-ef-yellow/80" />
+                        <span>{line}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
           )}
 
           {tab === 'credits' && (
@@ -373,8 +415,8 @@ export function AboutModal({
                     UNOFFICIAL FAN PROJECT DISCLAIMER
                   </div>
                   <p className="mt-1 text-ef-ink">
-                    <strong>Endmin.dev</strong> is an independent, non-commercial fan-made theorycraft
-                    and squad planning tool for <em>Arknights: Endfield</em>. It is not affiliated
+                    <strong>Endmin.dev</strong> is an independent, non-commercial fan-made squad
+                    and gear planning tool for <em>Arknights: Endfield</em>. It is not affiliated
                     with, endorsed by, or sponsored by Hypergryph, Mountain Contour, or Gryphline.
                     All game names, character icons, weapon icons, and trademarks belong to their
                     respective owners.
@@ -415,12 +457,12 @@ export function AboutModal({
 
                 <div className="bg-ef-well/70 p-3.5">
                   <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-ef-ok">
-                    FOUND A MATH BUG OR MISSING KIT DETAIL?
+                    FOUND A BUG OR MISSING KIT DETAIL?
                   </div>
                   <p className="mt-1">
-                    Simulations are deterministic approximations — real fights depend on enemy
-                    aggression, positioning, and dodge timing. If you spot a kit scaling error or
-                    want to suggest a feature, open an issue on GitHub:
+                    DPS numbers are simulated approximations — real fights always depend on enemy
+                    patterns, positioning, and dodge timing. If you spot a calculation error or want
+                    to suggest an improvement, open an issue on GitHub:
                   </p>
                   <a
                     href="https://github.com/jirachaii/endfield-planner/issues"

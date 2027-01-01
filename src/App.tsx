@@ -2239,6 +2239,13 @@ export default function App() {
             >
               AI MCP GUIDE
             </button>
+            <button
+              type="button"
+              onClick={() => setAboutTab('changelog')}
+              className="text-ef-muted underline decoration-ef-border hover:text-ef-yellow"
+            >
+              CHANGELOG
+            </button>
             <span>
               DATA: <a href="https://github.com/rmxlinux/EndfieldData" target="_blank" rel="noreferrer" className="text-ef-muted underline decoration-ef-border hover:text-ef-yellow">EndfieldData</a> ({GAME_DATA.meta.operatorCount} ops · {GAME_DATA.meta.weaponCount} weapons)
             </span>

@@ -10,6 +10,7 @@ import {
   Radio,
   Shield,
   Terminal,
+  Trash2,
   X,
 } from 'lucide-react';
 import { CHANGELOG_ENTRIES } from '../../data/changelog';
@@ -22,6 +23,7 @@ export interface AboutModalProps {
   open: boolean;
   initialTab?: AboutModalTab;
   onClose: () => void;
+  onResetLocalData?: () => void;
 }
 
 const MCP_SNIPPET = JSON.stringify(
@@ -40,12 +42,17 @@ export function AboutModal({
   open,
   initialTab = 'overview',
   onClose,
+  onResetLocalData,
 }: AboutModalProps) {
   const [tab, setTab] = useState<AboutModalTab>(initialTab);
   const [copiedMcp, setCopiedMcp] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
 
   useEffect(() => {
-    if (open) setTab(initialTab);
+    if (open) {
+      setTab(initialTab);
+      setConfirmReset(false);
+    }
   }, [open, initialTab]);
 
   useEffect(() => {
@@ -287,6 +294,53 @@ export function AboutModal({
                     so anyone can inspect how data is handled.
                   </p>
                 </div>
+
+                {onResetLocalData && (
+                  <div className="border border-ef-danger/35 bg-ef-danger/[0.06] p-3.5">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-ef-danger">
+                          CLEAR LOCAL BROWSER DATA
+                        </div>
+                        <p className="mt-1 text-ef-muted">
+                          Wipe your saved roster, weapon copies, synced UID stats, presets, and
+                          settings from this browser and start fresh.
+                        </p>
+                      </div>
+
+                      {!confirmReset ? (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmReset(true)}
+                          className="ef-chamfer-sm inline-flex shrink-0 items-center gap-1.5 border border-ef-danger/60 bg-ef-danger/15 px-3 py-1.5 font-mono text-[10.5px] font-bold uppercase text-ef-danger transition hover:bg-ef-danger hover:text-ef-void"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          RESET LOCAL DATA
+                        </button>
+                      ) : (
+                        <div className="inline-flex shrink-0 items-center gap-1.5 font-mono text-[10.5px]">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setConfirmReset(false);
+                              onResetLocalData();
+                            }}
+                            className="ef-chamfer-sm bg-ef-danger px-3 py-1.5 font-bold uppercase text-ef-void transition hover:brightness-110"
+                          >
+                            YES, WIPE DATA
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmReset(false)}
+                            className="border border-ef-border-hi bg-ef-panel px-2.5 py-1.5 font-bold uppercase text-ef-ink hover:border-ef-yellow"
+                          >
+                            CANCEL
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
             </>
           )}

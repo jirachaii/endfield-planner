@@ -162,10 +162,85 @@ export function resolveOperatorPotential(opId: string, settings: OptimizerSettin
   return Math.max(0, Math.min(5, settings.operatorPotentials?.[opId] ?? 0));
 }
 
-export function resolveWeaponPotential(weaponId: string, settings: OptimizerSettings): number {
+export function resolveWeaponCopyPotentials(
+  weaponId: string,
+  settings: OptimizerSettings
+): number[] {
+  if (settings.potentialMode === 'all_p0') return [0];
+  if (settings.potentialMode === 'all_p5') return [5];
+  const rawCopies = settings.weaponCopyPotentials?.[weaponId];
+  if (Array.isArray(rawCopies) && rawCopies.length > 0) {
+    return rawCopies
+      .map((p) => Math.max(0, Math.min(5, Math.round(Number(p) || 0))))
+      .sort((a, b) => b - a);
+  }
+  return [Math.max(0, Math.min(5, settings.weaponPotentials?.[weaponId] ?? 0))];
+}
+
+export function resolveWeaponPotential(
+  weaponId: string,
+  settings: OptimizerSettings,
+  copyIndex = 0
+): number {
   if (settings.potentialMode === 'all_p0') return 0;
   if (settings.potentialMode === 'all_p5') return 5;
+  const rawCopies = settings.weaponCopyPotentials?.[weaponId];
+  if (Array.isArray(rawCopies) && rawCopies.length > 0) {
+    const sorted =
+      rawCopies.length === 1
+        ? rawCopies
+        : [...rawCopies].sort((a, b) => b - a);
+    const val = sorted[Math.min(copyIndex, sorted.length - 1)] ?? sorted[0] ?? 0;
+    return Math.max(0, Math.min(5, Math.round(Number(val) || 0)));
+  }
   return Math.max(0, Math.min(5, settings.weaponPotentials?.[weaponId] ?? 0));
+}
+
+export function resolveSquadWeaponPotentials(
+  pilotIdx: number,
+  weaponsArr: WeaponRaw[],
+  settings: OptimizerSettings,
+  outArr: number[] = [0, 0, 0, 0]
+): number[] {
+  if (settings.potentialMode === 'all_p0') {
+    outArr[0] = 0; outArr[1] = 0; outArr[2] = 0; outArr[3] = 0;
+    return outArr;
+  }
+  if (settings.potentialMode === 'all_p5') {
+    outArr[0] = 5; outArr[1] = 5; outArr[2] = 5; outArr[3] = 5;
+    return outArr;
+  }
+
+  const copyMap = settings.weaponCopyPotentials;
+  const w0 = weaponsArr[0].id;
+  const w1 = weaponsArr[1].id;
+  const w2 = weaponsArr[2].id;
+  const w3 = weaponsArr[3].id;
+  const hasDup =
+    w0 === w1 || w0 === w2 || w0 === w3 || w1 === w2 || w1 === w3 || w2 === w3;
+
+  if (!copyMap || !hasDup) {
+    outArr[0] = resolveWeaponPotential(w0, settings, 0);
+    outArr[1] = resolveWeaponPotential(w1, settings, 0);
+    outArr[2] = resolveWeaponPotential(w2, settings, 0);
+    outArr[3] = resolveWeaponPotential(w3, settings, 0);
+    return outArr;
+  }
+
+  // Assign highest-potential copy to Pilot first, then remaining slots in order
+  const order = [pilotIdx];
+  for (let i = 0; i < 4; i++) {
+    if (i !== pilotIdx) order.push(i);
+  }
+  const copyIdxUsed = new Map<string, number>();
+  for (let o = 0; o < 4; o++) {
+    const slot = order[o];
+    const wid = weaponsArr[slot].id;
+    const used = copyIdxUsed.get(wid) ?? 0;
+    outArr[slot] = resolveWeaponPotential(wid, settings, used);
+    copyIdxUsed.set(wid, used + 1);
+  }
+  return outArr;
 }
 
 function precomputeAdjustedKits(settings: OptimizerSettings): PotentialAdjustedKit[] {
@@ -3277,19 +3352,16 @@ export function evaluateTeamScoreOnly(
   const w2 = loadouts.weapons[memberIds[2]];
   const w3 = loadouts.weapons[memberIds[3]];
   const pilotIdx = memberIds.indexOf(controlledId);
+  const pIdx = pilotIdx >= 0 ? pilotIdx : 0;
+  const wArr = [w0, w1, w2, w3];
   return evaluateTeamByIndices(
-    pilotIdx >= 0 ? pilotIdx : 0,
+    pIdx,
     OP_INDEX_BY_ID.get(memberIds[0])!,
     OP_INDEX_BY_ID.get(memberIds[1])!,
     OP_INDEX_BY_ID.get(memberIds[2])!,
     OP_INDEX_BY_ID.get(memberIds[3])!,
-    [w0, w1, w2, w3],
-    [
-      resolveWeaponPotential(w0.id, settings),
-      resolveWeaponPotential(w1.id, settings),
-      resolveWeaponPotential(w2.id, settings),
-      resolveWeaponPotential(w3.id, settings),
-    ],
+    wArr,
+    resolveSquadWeaponPotentials(pIdx, wArr, settings),
     [g0, g1, g2, g3],
     [
       getBakedGearStatsForOp(memberIds[0], g0, settings),
@@ -3319,19 +3391,16 @@ export function evaluateTeam(
   const w2 = loadouts.weapons[memberIds[2]];
   const w3 = loadouts.weapons[memberIds[3]];
   const pilotIdx = memberIds.indexOf(controlledId);
+  const pIdx = pilotIdx >= 0 ? pilotIdx : 0;
+  const wArr = [w0, w1, w2, w3];
   return evaluateTeamByIndices(
-    pilotIdx >= 0 ? pilotIdx : 0,
+    pIdx,
     OP_INDEX_BY_ID.get(memberIds[0])!,
     OP_INDEX_BY_ID.get(memberIds[1])!,
     OP_INDEX_BY_ID.get(memberIds[2])!,
     OP_INDEX_BY_ID.get(memberIds[3])!,
-    [w0, w1, w2, w3],
-    [
-      resolveWeaponPotential(w0.id, settings),
-      resolveWeaponPotential(w1.id, settings),
-      resolveWeaponPotential(w2.id, settings),
-      resolveWeaponPotential(w3.id, settings),
-    ],
+    wArr,
+    resolveSquadWeaponPotentials(pIdx, wArr, settings),
     [g0, g1, g2, g3],
     [
       getBakedGearStatsForOp(memberIds[0], g0, settings),
@@ -3754,6 +3823,7 @@ function optimizeTeamLoadoutsInternal(
 ): {
   score: number;
   weaponsArr: WeaponRaw[];
+  wPotsArr: number[];
   gearCandsPicked: BakedGearCandidate[];
 } {
   const art = settings.gearArtifice;
@@ -3832,9 +3902,9 @@ function optimizeTeamLoadoutsInternal(
   if (initialState) {
     for (let i = 0; i < 4; i++) {
       weaponsArr[i] = initialState.weaponsArr[i];
-      wPotsArr[i] = resolveWeaponPotential(weaponsArr[i].id, settings);
       gearCandsPicked[i] = initialState.gearCandsPicked[i];
     }
+    resolveSquadWeaponPotentials(pilotIdx, weaponsArr, settings, wPotsArr);
   } else {
     const usedCounts = new Map<string, number>();
     for (const idx of initOrder) {
@@ -3861,8 +3931,8 @@ function optimizeTeamLoadoutsInternal(
           usedCounts.set(avail.id, (usedCounts.get(avail.id) || 0) + 1);
         }
       }
-      wPotsArr[idx] = resolveWeaponPotential(weaponsArr[idx].id, settings);
     }
+    resolveSquadWeaponPotentials(pilotIdx, weaponsArr, settings, wPotsArr);
   }
 
   const gearArr: GearLoadout[] = [
@@ -3923,7 +3993,12 @@ function optimizeTeamLoadoutsInternal(
 
           if (otherCount < cap) {
             weaponsArr[idx] = w;
-            wPotsArr[idx] = wPot;
+            const prevWPots = [wPotsArr[0], wPotsArr[1], wPotsArr[2], wPotsArr[3]];
+            if (otherCount > 0 && settings.weaponCopyPotentials?.[w.id]) {
+              resolveSquadWeaponPotentials(pilotIdx, weaponsArr, settings, wPotsArr);
+            } else {
+              wPotsArr[idx] = wPot;
+            }
             const sc = evaluateTeamByIndices(
               pilotIdx,
               opIndices[0],
@@ -3941,10 +4016,14 @@ function optimizeTeamLoadoutsInternal(
             if (sc > bestTeamDps) {
               bestTeamDps = sc;
               bestW = w;
-              bestWPot = wPot;
+              bestWPot = wPotsArr[idx];
               swapPartnerIdx = -1;
               swapPartnerNewW = null;
             }
+            wPotsArr[0] = prevWPots[0];
+            wPotsArr[1] = prevWPots[1];
+            wPotsArr[2] = prevWPots[2];
+            wPotsArr[3] = prevWPots[3];
           } else if (firstUnlockedHolder !== -1) {
             const holderOldW = weaponsArr[firstUnlockedHolder];
             const holderOldPot = wPotsArr[firstUnlockedHolder];
@@ -4005,6 +4084,7 @@ function optimizeTeamLoadoutsInternal(
           weaponsArr[swapPartnerIdx] = swapPartnerNewW;
           wPotsArr[swapPartnerIdx] = swapPartnerNewPot;
         }
+        resolveSquadWeaponPotentials(pilotIdx, weaponsArr, settings, wPotsArr);
       }
 
       const gList = candidateGearByIdx[idx];
@@ -4040,7 +4120,47 @@ function optimizeTeamLoadoutsInternal(
     }
   }
 
-  return { score: bestTeamDps, weaponsArr, gearCandsPicked };
+  // If two or more members share a weapon with distinct per-copy potentials (e.g. P3 + P1),
+  // test swapping copies among sharers so the higher-potential copy always goes to the higher-DPS wearer.
+  if (settings.potentialMode === 'mine' && settings.weaponCopyPotentials) {
+    resolveSquadWeaponPotentials(pilotIdx, weaponsArr, settings, wPotsArr);
+    let improved = true;
+    while (improved) {
+      improved = false;
+      for (let i = 0; i < 4; i++) {
+        for (let j = i + 1; j < 4; j++) {
+          if (weaponsArr[i].id !== weaponsArr[j].id) continue;
+          if (wPotsArr[i] === wPotsArr[j]) continue;
+          const tmp = wPotsArr[i];
+          wPotsArr[i] = wPotsArr[j];
+          wPotsArr[j] = tmp;
+          const sc = evaluateTeamByIndices(
+            pilotIdx,
+            opIndices[0],
+            opIndices[1],
+            opIndices[2],
+            opIndices[3],
+            weaponsArr,
+            wPotsArr,
+            gearArr,
+            gearVecArr,
+            settings,
+            precomputedKits,
+            false
+          );
+          if (sc > bestTeamDps) {
+            bestTeamDps = sc;
+            improved = true;
+          } else {
+            wPotsArr[j] = wPotsArr[i];
+            wPotsArr[i] = tmp;
+          }
+        }
+      }
+    }
+  }
+
+  return { score: bestTeamDps, weaponsArr, wPotsArr, gearCandsPicked };
 }
 
 export function optimizeTeamLoadouts(
@@ -4069,7 +4189,7 @@ export function optimizeTeamLoadouts(
     OP_INDEX_BY_ID.get(memberIds[2])!,
     OP_INDEX_BY_ID.get(memberIds[3])!,
     res.weaponsArr,
-    res.weaponsArr.map((w) => resolveWeaponPotential(w.id, settings)),
+    res.wPotsArr,
     res.gearCandsPicked.map((c) => c.loadout),
     res.gearCandsPicked.map((c) => c.gearStats),
     settings,
@@ -4402,6 +4522,7 @@ export function findBestTeams(
       memberIds: item.memberIds,
       score: p2.score,
       weaponsArr: p2.weaponsArr,
+      wPotsArr: p2.wPotsArr,
       gearCandsPicked: p2.gearCandsPicked,
     };
   });
@@ -4416,7 +4537,7 @@ export function findBestTeams(
       OP_INDEX_BY_ID.get(item.memberIds[2])!,
       OP_INDEX_BY_ID.get(item.memberIds[3])!,
       item.weaponsArr,
-      item.weaponsArr.map((w) => resolveWeaponPotential(w.id, settings)),
+      item.wPotsArr,
       item.gearCandsPicked.map((c) => c.loadout),
       item.gearCandsPicked.map((c) => c.gearStats),
       settings,

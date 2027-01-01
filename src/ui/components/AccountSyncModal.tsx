@@ -53,6 +53,7 @@ export interface ManifestImportPayload {
   operatorPotentials?: Record<string, number>;
   weaponPotentials?: Record<string, number>;
   weaponCopies?: Record<string, number>;
+  weaponCopyPotentials?: Record<string, number[]>;
   operatorInvestments?: Record<string, OperatorInvestment>;
   useAccountInvestment?: boolean;
   baseline?: BaselineSquad;
@@ -178,6 +179,10 @@ function extractManifestPayload(parsed: unknown):
     weaponCopies:
       obj.weaponCopies && typeof obj.weaponCopies === 'object'
         ? (obj.weaponCopies as Record<string, number>)
+        : undefined,
+    weaponCopyPotentials:
+      obj.weaponCopyPotentials && typeof obj.weaponCopyPotentials === 'object'
+        ? (obj.weaponCopyPotentials as Record<string, number[]>)
         : undefined,
     operatorInvestments:
       obj.operatorInvestments && typeof obj.operatorInvestments === 'object'

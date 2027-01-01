@@ -55,6 +55,7 @@ export interface UndoStatePayload {
   operatorPotentials: Record<string, number>;
   weaponPotentials: Record<string, number>;
   weaponCopies: Record<string, number>;
+  weaponCopyPotentials: Record<string, number[]>;
   operatorInvestments: Record<string, OperatorInvestment>;
   useAccountInvestment: boolean;
   baseline: BaselineSquad;
@@ -81,6 +82,7 @@ export interface CopilotPlannerSnapshot {
   operatorPotentials: Record<string, number>;
   weaponPotentials: Record<string, number>;
   weaponCopies: Record<string, number>;
+  weaponCopyPotentials: Record<string, number[]>;
   operatorInvestments: Record<string, OperatorInvestment>;
   useAccountInvestment: boolean;
   baseline: BaselineSquad;
@@ -112,6 +114,7 @@ export interface CopilotDispatchActions {
   setOperatorPotentials: (map: Record<string, number>) => void;
   setWeaponPotentials: (map: Record<string, number>) => void;
   setWeaponCopies: (map: Record<string, number>) => void;
+  setWeaponCopyPotentials: (map: Record<string, number[]>) => void;
   setOperatorInvestments: (map: Record<string, OperatorInvestment>) => void;
   setBaseline: (next: BaselineSquad) => void;
   setSavedPresets: (next: SavedSquadPreset[]) => void;
@@ -299,6 +302,7 @@ export async function executeCopilotCommand(
           weaponType: w.weaponType,
           potential: snap.weaponPotentials[w.id] ?? 0,
           copies: snap.weaponCopies[w.id] ?? 1,
+          copyPotentials: snap.weaponCopyPotentials[w.id] ?? undefined,
         }));
 
       return {
@@ -743,6 +747,7 @@ export async function executeCopilotCommand(
       const nextOpPots = { ...snap.operatorPotentials };
       const nextWpnPots = { ...snap.weaponPotentials };
       const nextWpnCopies = { ...snap.weaponCopies };
+      const nextWpnCopyPots = { ...snap.weaponCopyPotentials };
 
       const diffs: FionaDiffChip[] = [];
       const changes: string[] = [];
@@ -849,8 +854,37 @@ export async function executeCopilotCommand(
           const copies = clampInt(v, 1, 4, 1);
           ownedWpnSet.add(w.id);
           nextWpnCopies[w.id] = copies;
+          if (copies <= 1) {
+            delete nextWpnCopyPots[w.id];
+          } else {
+            const cur = nextWpnCopyPots[w.id] ?? [nextWpnPots[w.id] ?? 0];
+            nextWpnCopyPots[w.id] = Array.from({ length: copies }, (_, i) => cur[i] ?? 0);
+          }
           diffs.push({ label: `${w.name} ×${copies}`, tone: 'neutral' });
           changes.push(`${w.name} copies -> ${copies}`);
+        }
+      }
+
+      const wpnCopyPotsRec = asRecord(args.weaponCopyPotentials);
+      if (wpnCopyPotsRec) {
+        for (const [k, v] of Object.entries(wpnCopyPotsRec)) {
+          const w = resolveWeaponInput(k);
+          if (!w || !Array.isArray(v) || v.length === 0) {
+            unresolved.push(`weaponCopyPotentials:${k}`);
+            continue;
+          }
+          const pots = v.slice(0, 4).map((p) => clampInt(p, 0, 5, 0));
+          ownedWpnSet.add(w.id);
+          nextWpnCopies[w.id] = pots.length;
+          nextWpnPots[w.id] = Math.max(...pots);
+          if (pots.length > 1) {
+            nextWpnCopyPots[w.id] = pots;
+          } else {
+            delete nextWpnCopyPots[w.id];
+          }
+          const label = pots.map((p) => `P${p}`).join('+');
+          diffs.push({ label: `${w.name} ${label}`, tone: 'cyan' });
+          changes.push(`${w.name} copies -> ${label}`);
         }
       }
 
@@ -873,6 +907,7 @@ export async function executeCopilotCommand(
       actions.setOperatorPotentials(nextOpPots);
       actions.setWeaponPotentials(nextWpnPots);
       actions.setWeaponCopies(nextWpnCopies);
+      actions.setWeaponCopyPotentials(nextWpnCopyPots);
 
       actions.emitFiona({
         mood: 'roster_updated',
@@ -1324,6 +1359,7 @@ export async function executeCopilotCommand(
             operatorPotentials: snap.operatorPotentials,
             weaponPotentials: snap.weaponPotentials,
             weaponCopies: snap.weaponCopies,
+            weaponCopyPotentials: snap.weaponCopyPotentials,
             operatorInvestments: snap.operatorInvestments,
           },
           profile,
@@ -1335,6 +1371,7 @@ export async function executeCopilotCommand(
         actions.setOperatorPotentials(merged.operatorPotentials);
         actions.setWeaponPotentials(merged.weaponPotentials);
         actions.setWeaponCopies(merged.weaponCopies);
+        actions.setWeaponCopyPotentials(merged.weaponCopyPotentials ?? {});
         actions.setOperatorInvestments(merged.operatorInvestments);
         actions.setLastSyncProfile(profile);
         if (Object.keys(merged.operatorInvestments).length > 0) {

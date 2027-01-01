@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { BookOpen, Check, Download, RefreshCw, RotateCcw, Search, Upload } from 'lucide-react';
+import { BookOpen, Check, Download, RefreshCw, RotateCcw, Search, Trash2, Upload } from 'lucide-react';
 import { GAME_DATA } from '../engine/optimizer';
 import type { Element, OperatorInvestment, WeaponType } from '../types';
 import { ELEMENT_STYLES, RARITY_BAR_COLORS, RARITY_COLORS } from './constants';
@@ -14,20 +14,25 @@ interface RosterViewProps {
   operatorPotentials: Record<string, number>;
   weaponPotentials: Record<string, number>;
   weaponCopies: Record<string, number>;
+  weaponCopyPotentials: Record<string, number[]>;
   operatorInvestments?: Record<string, OperatorInvestment>;
   onChangeOperators: (ids: string[]) => void;
   onChangeWeapons: (ids: string[]) => void;
   onChangeOperatorPotential: (opId: string, pot: number) => void;
   onChangeWeaponPotential: (weaponId: string, pot: number) => void;
   onChangeWeaponCopies: (weaponId: string, copies: number) => void;
+  onChangeWeaponCopyPotential: (weaponId: string, copyIndex: number, pot: number) => void;
   onInspectKit?: (opId: string) => void;
+  onInspectWeapon?: (weaponId: string) => void;
   onOpenSyncModal?: () => void;
+  onResetLocalData?: () => void;
   onImportAll?: (data: {
     ownedOperators?: string[];
     ownedWeapons?: string[];
     operatorPotentials?: Record<string, number>;
     weaponPotentials?: Record<string, number>;
     weaponCopies?: Record<string, number>;
+    weaponCopyPotentials?: Record<string, number[]>;
     operatorInvestments?: Record<string, OperatorInvestment>;
   }) => void;
 }
@@ -55,14 +60,18 @@ export function RosterView({
   operatorPotentials,
   weaponPotentials,
   weaponCopies,
+  weaponCopyPotentials,
   operatorInvestments = {},
   onChangeOperators,
   onChangeWeapons,
   onChangeOperatorPotential,
   onChangeWeaponPotential,
   onChangeWeaponCopies,
+  onChangeWeaponCopyPotential,
   onInspectKit,
+  onInspectWeapon,
   onOpenSyncModal,
+  onResetLocalData,
   onImportAll,
 }: RosterViewProps) {
   const [subTab, setSubTab] = useState<'operators' | 'weapons'>('operators');
@@ -72,6 +81,7 @@ export function RosterView({
   const [wpnFilter, setWpnFilter] = useState<'All' | WeaponType>('All');
   const [undoSnap, setUndoSnap] = useState<BulkUndoSnapshot | null>(null);
   const [importStatus, setImportStatus] = useState<string | null>(null);
+  const [confirmReset, setConfirmReset] = useState(false);
 
   const ownedOpSet = useMemo(() => new Set(ownedOperators), [ownedOperators]);
   const ownedWpnSet = useMemo(() => new Set(ownedWeapons), [ownedWeapons]);
@@ -152,6 +162,7 @@ export function RosterView({
         operatorPotentials,
         weaponPotentials,
         weaponCopies,
+        weaponCopyPotentials,
         operatorInvestments,
         exportedAt: new Date().toISOString(),
       },
@@ -250,6 +261,37 @@ export function RosterView({
               <Upload className="h-3.5 w-3.5" /> IMPORT JSON
               <input type="file" accept=".json" className="hidden" onChange={handleImport} />
             </label>
+            {onResetLocalData &&
+              (!confirmReset ? (
+                <button
+                  type="button"
+                  onClick={() => setConfirmReset(true)}
+                  title="Clear all saved operators, weapons, synced stats, presets, and settings from this browser"
+                  className="ef-chamfer-sm inline-flex items-center gap-1.5 border border-ef-danger/45 bg-ef-danger/10 px-2.5 py-1.5 font-mono text-[11px] font-bold uppercase text-ef-danger transition hover:bg-ef-danger hover:text-ef-void"
+                >
+                  <Trash2 className="h-3.5 w-3.5" /> RESET
+                </button>
+              ) : (
+                <div className="inline-flex items-center gap-1 border border-ef-danger bg-ef-danger/15 p-0.5 font-mono text-[10px]">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConfirmReset(false);
+                      onResetLocalData();
+                    }}
+                    className="bg-ef-danger px-2 py-1 font-bold uppercase text-ef-void hover:brightness-110"
+                  >
+                    CONFIRM WIPE
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmReset(false)}
+                    className="px-2 py-1 font-bold uppercase text-ef-ink hover:text-ef-yellow"
+                  >
+                    CANCEL
+                  </button>
+                </div>
+              ))}
           </div>
         </div>
 
@@ -594,6 +636,16 @@ export function RosterView({
             const owned = ownedWpnSet.has(w.id);
             const pot = weaponPotentials[w.id] ?? 0;
             const copies = Math.max(1, Math.min(4, weaponCopies[w.id] ?? 1));
+            const copyPots =
+              copies > 1
+                ? Array.from({ length: copies }, (_, i) => {
+                    const existing = weaponCopyPotentials[w.id];
+                    if (Array.isArray(existing) && existing[i] !== undefined) {
+                      return existing[i];
+                    }
+                    return i === 0 ? pot : 0;
+                  })
+                : [pot];
             const rarityBar = RARITY_BAR_COLORS[w.rarity] ?? 'bg-ef-muted';
 
             return (
@@ -627,15 +679,39 @@ export function RosterView({
                             <span className={`font-bold ${RARITY_COLORS[w.rarity]}`}>{w.rarity}★</span>
                             <span className="truncate text-ef-muted">{w.weaponType}</span>
                           </span>
-                          <span
-                            className={`flex h-5 w-5 shrink-0 items-center justify-center border ${
-                              owned
-                                ? 'border-ef-yellow bg-ef-yellow text-ef-void'
-                                : 'border-ef-border-hi bg-ef-void text-transparent'
-                            }`}
-                          >
-                            <Check className="h-3.5 w-3.5 stroke-[3]" />
-                          </span>
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            {onInspectWeapon && (
+                              <span
+                                role="button"
+                                tabIndex={0}
+                                title={`Inspect ${w.name} passive, Essence domains & Best Users`}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onInspectWeapon(w.id);
+                                }}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter' || e.key === ' ') {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    onInspectWeapon(w.id);
+                                  }
+                                }}
+                                className="inline-flex items-center gap-1 border border-ef-border-hi bg-ef-well px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-ef-muted transition hover:border-ef-yellow hover:text-ef-yellow"
+                              >
+                                <BookOpen className="h-2.5 w-2.5" />
+                                INFO
+                              </span>
+                            )}
+                            <span
+                              className={`flex h-5 w-5 shrink-0 items-center justify-center border ${
+                                owned
+                                  ? 'border-ef-yellow bg-ef-yellow text-ef-void'
+                                  : 'border-ef-border-hi bg-ef-void text-transparent'
+                              }`}
+                            >
+                              <Check className="h-3.5 w-3.5 stroke-[3]" />
+                            </span>
+                          </div>
                         </div>
 
                         <div
@@ -668,34 +744,67 @@ export function RosterView({
                     </div>
                   </button>
 
-                  {/* Per-Weapon Potential P0..P5 */}
-                  <div className="mt-2.5 flex items-center gap-1 border-t border-ef-border/80 pt-2">
-                    <span className="mr-0.5 shrink-0 font-mono text-[9px] font-bold uppercase text-ef-dim">
-                      POT
-                    </span>
-                    {POTS.map((lv) => {
-                      const active = owned && pot === lv;
-                      return (
-                        <button
-                          key={lv}
-                          title={`Weapon Potential P${lv} (Skill 3 Lv ${4 + lv} w/ Max Essence)`}
-                          onClick={() => {
-                            onChangeWeaponPotential(w.id, lv);
-                            if (!owned) onChangeWeapons([...ownedWeapons, w.id]);
-                          }}
-                          className={`flex-1 py-0.5 font-mono text-[10px] font-bold transition ${
-                            active
-                              ? lv > 0
-                                ? 'bg-ef-cyan text-ef-void'
-                                : 'border border-ef-border-hi bg-ef-elevated text-ef-ink'
-                              : 'bg-ef-void/70 text-ef-dim hover:bg-ef-elevated hover:text-ef-ink'
-                          }`}
-                        >
-                          P{lv}
-                        </button>
-                      );
-                    })}
-                  </div>
+                  {/* Per-Weapon Potential P0..P5 (single row for 1×, per-copy rows for 2×–4×) */}
+                  {copies === 1 || !owned ? (
+                    <div className="mt-2.5 flex items-center gap-1 border-t border-ef-border/80 pt-2">
+                      <span className="mr-0.5 shrink-0 font-mono text-[9px] font-bold uppercase text-ef-dim">
+                        POT
+                      </span>
+                      {POTS.map((lv) => {
+                        const active = owned && pot === lv;
+                        return (
+                          <button
+                            key={lv}
+                            title={`Weapon Potential P${lv} (Skill 3 Lv ${4 + lv} w/ Max Essence)`}
+                            onClick={() => {
+                              onChangeWeaponPotential(w.id, lv);
+                              if (!owned) onChangeWeapons([...ownedWeapons, w.id]);
+                            }}
+                            className={`flex-1 py-0.5 font-mono text-[10px] font-bold transition ${
+                              active
+                                ? lv > 0
+                                  ? 'bg-ef-cyan text-ef-void'
+                                  : 'border border-ef-border-hi bg-ef-elevated text-ef-ink'
+                                : 'bg-ef-void/70 text-ef-dim hover:bg-ef-elevated hover:text-ef-ink'
+                            }`}
+                          >
+                            P{lv}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="mt-2.5 space-y-1 border-t border-ef-border/80 pt-2">
+                      {copyPots.map((cPot, copyIdx) => (
+                        <div key={copyIdx} className="flex items-center gap-1">
+                          <span className="w-10 shrink-0 font-mono text-[9px] font-bold uppercase text-ef-muted">
+                            #{copyIdx + 1}
+                          </span>
+                          {POTS.map((lv) => {
+                            const active = cPot === lv;
+                            return (
+                              <button
+                                key={lv}
+                                title={`Copy #${copyIdx + 1} Potential P${lv}`}
+                                onClick={() =>
+                                  onChangeWeaponCopyPotential(w.id, copyIdx, lv)
+                                }
+                                className={`flex-1 py-0.5 font-mono text-[10px] font-bold transition ${
+                                  active
+                                    ? lv > 0
+                                      ? 'bg-ef-cyan text-ef-void'
+                                      : 'border border-ef-border-hi bg-ef-elevated text-ef-ink'
+                                    : 'bg-ef-void/70 text-ef-dim hover:bg-ef-elevated hover:text-ef-ink'
+                                }`}
+                              >
+                                P{lv}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      ))}
+                    </div>
+                  )}
 
                   {/* Owned 6★ Copy Count Stepper (1× - 4×) */}
                   {owned && w.rarity === 6 && (

@@ -580,6 +580,14 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
           additionalProperties: { type: 'number' },
           description: 'Map of 6-star weapon name/ID -> owned copy count (1 to 4).',
         },
+        weaponCopyPotentials: {
+          type: 'object',
+          additionalProperties: {
+            type: 'array',
+            items: { type: 'number' },
+          },
+          description: 'Optional map of weapon name/ID -> array of per-copy potentials (e.g. `[3, 1]` when owning one P3 copy and one P1 copy).',
+        },
         note: {
           type: 'string',
           description: 'Optional short summary shown in the Fiona live action log.',

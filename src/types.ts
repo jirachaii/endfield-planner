@@ -384,6 +384,8 @@ export interface OptimizerSettings {
   uniqueSixStarWeapons?: boolean;
   /** Optional copy counts per weapon ID when uniqueSixStarWeapons is enabled (defaults to 1 per 6★) */
   weaponCopies?: Record<string, number>;
+  /** Optional per-copy potential ranks (0..5) when owning multiple copies of a weapon (e.g. [3, 1]) */
+  weaponCopyPotentials?: Record<string, number[]>;
   /** 'pilot' locks focusOpId as Controlled Pilot; 'auto_pilot' picks best Pilot among squad containing focusOpId (default: 'pilot') */
   roleMode?: RoleMode;
   /** 'boss' = single neutral boss; 'aoe' = 3-enemy wave (default: 'boss') */
@@ -606,6 +608,8 @@ export interface AccountSyncProfile {
   weaponPotentials: Record<string, number>;
   /** Detected copy counts when multiple operators equip the same 6★ simultaneously */
   weaponCopies: Record<string, number>;
+  /** Detected per-copy refines (sorted highest-first) when multiple operators equip the same 6★ simultaneously */
+  weaponCopyPotentials?: Record<string, number[]>;
   /** Per-operator levels, skills, equipped weapons, essences, and gear artifice */
   operatorInvestments: Record<string, OperatorInvestment>;
   /** If 4 showcase/featured ops were found, suggests a baseline squad */

@@ -32,6 +32,7 @@ export interface RosterSyncSnapshot {
   operatorPotentials: Record<string, number>;
   weaponPotentials: Record<string, number>;
   weaponCopies: Record<string, number>;
+  weaponCopyPotentials?: Record<string, number[]>;
   operatorInvestments: Record<string, OperatorInvestment>;
 }
 
@@ -654,6 +655,7 @@ export function parseEnkaProfile(raw: unknown): AccountSyncProfile {
   const operatorPotentials: Record<string, number> = {};
   const weaponPotentials: Record<string, number> = {};
   const sixStarEquipCounts = new Map<string, number>();
+  const sixStarEquipRefines = new Map<string, number[]>();
   const operatorInvestments: Record<string, OperatorInvestment> = {};
 
   charDataList.forEach((rawChar, idx) => {
@@ -751,6 +753,9 @@ export function parseEnkaProfile(raw: unknown): AccountSyncProfile {
           validWpn.id,
           (sixStarEquipCounts.get(validWpn.id) ?? 0) + 1
         );
+        const list = sixStarEquipRefines.get(validWpn.id) ?? [];
+        list.push(equippedWeaponRefine ?? 0);
+        sixStarEquipRefines.set(validWpn.id, list);
       }
     }
 
@@ -805,9 +810,14 @@ export function parseEnkaProfile(raw: unknown): AccountSyncProfile {
   }
 
   const weaponCopies: Record<string, number> = {};
+  const weaponCopyPotentials: Record<string, number[]> = {};
   for (const [wpnId, count] of sixStarEquipCounts.entries()) {
     if (count >= 2) {
       weaponCopies[wpnId] = count;
+      const refs = sixStarEquipRefines.get(wpnId);
+      if (refs && refs.length >= 2) {
+        weaponCopyPotentials[wpnId] = [...refs].sort((a, b) => b - a);
+      }
     }
   }
 
@@ -850,6 +860,7 @@ export function parseEnkaProfile(raw: unknown): AccountSyncProfile {
     operatorPotentials,
     weaponPotentials,
     weaponCopies,
+    weaponCopyPotentials,
     operatorInvestments,
     suggestedBaseline,
   };
@@ -1001,6 +1012,7 @@ export function parseSkportCard(raw: { role?: unknown; detail?: unknown } | unkn
   const operatorPotentials: Record<string, number> = {};
   const weaponPotentials: Record<string, number> = {};
   const sixStarEquipCounts = new Map<string, number>();
+  const sixStarEquipRefines = new Map<string, number[]>();
   const operatorInvestments: Record<string, OperatorInvestment> = {};
 
   for (const rawChar of chars) {
@@ -1064,6 +1076,9 @@ export function parseSkportCard(raw: { role?: unknown; detail?: unknown } | unkn
           validWpn.id,
           (sixStarEquipCounts.get(validWpn.id) ?? 0) + 1
         );
+        const list = sixStarEquipRefines.get(validWpn.id) ?? [];
+        list.push(equippedWeaponRefine ?? 0);
+        sixStarEquipRefines.set(validWpn.id, list);
       }
     }
 
@@ -1129,9 +1144,14 @@ export function parseSkportCard(raw: { role?: unknown; detail?: unknown } | unkn
 
   // Detect duplicate 6★ weapon copies simultaneously equipped across operators
   const weaponCopies: Record<string, number> = {};
+  const weaponCopyPotentials: Record<string, number[]> = {};
   for (const [wpnId, count] of sixStarEquipCounts.entries()) {
     if (count >= 2) {
       weaponCopies[wpnId] = count;
+      const refs = sixStarEquipRefines.get(wpnId);
+      if (refs && refs.length >= 2) {
+        weaponCopyPotentials[wpnId] = [...refs].sort((a, b) => b - a);
+      }
     }
   }
 
@@ -1150,6 +1170,7 @@ export function parseSkportCard(raw: { role?: unknown; detail?: unknown } | unkn
     operatorPotentials,
     weaponPotentials,
     weaponCopies,
+    weaponCopyPotentials,
     operatorInvestments,
     stamina,
   };
@@ -1270,9 +1291,19 @@ export function mergeSyncIntoRoster(
     }
 
     const weaponCopies: Record<string, number> = {};
+    const weaponCopyPotentials: Record<string, number[]> = {};
     for (const [wpnId, copies] of Object.entries(incoming.weaponCopies)) {
       if (WEAPONS_BY_ID.has(wpnId) && copies >= 2) {
         weaponCopies[wpnId] = Math.floor(copies);
+      }
+    }
+    if (incoming.weaponCopyPotentials) {
+      for (const [wpnId, pots] of Object.entries(incoming.weaponCopyPotentials)) {
+        if (WEAPONS_BY_ID.has(wpnId) && Array.isArray(pots) && pots.length >= 2) {
+          weaponCopyPotentials[wpnId] = pots
+            .map((p) => clampInt(p, 0, 5, 0))
+            .sort((a, b) => b - a);
+        }
       }
     }
 
@@ -1289,6 +1320,7 @@ export function mergeSyncIntoRoster(
       operatorPotentials,
       weaponPotentials,
       weaponCopies,
+      weaponCopyPotentials,
       operatorInvestments,
     };
   }
@@ -1327,11 +1359,30 @@ export function mergeSyncIntoRoster(
   const weaponCopies: Record<string, number> = {
     ...current.weaponCopies,
   };
+  const weaponCopyPotentials: Record<string, number[]> = {
+    ...(current.weaponCopyPotentials ?? {}),
+  };
   for (const [wpnId, copies] of Object.entries(incoming.weaponCopies)) {
     if (!WEAPONS_BY_ID.has(wpnId)) continue;
     const nextCount = Math.max(weaponCopies[wpnId] ?? 1, Math.floor(copies));
     if (nextCount >= 2) {
       weaponCopies[wpnId] = nextCount;
+    }
+  }
+  if (incoming.weaponCopyPotentials) {
+    for (const [wpnId, incPots] of Object.entries(incoming.weaponCopyPotentials)) {
+      if (!WEAPONS_BY_ID.has(wpnId) || !Array.isArray(incPots) || incPots.length < 2) continue;
+      const existing = weaponCopyPotentials[wpnId] ?? [];
+      const targetLen = Math.max(weaponCopies[wpnId] ?? 1, existing.length, incPots.length);
+      const sortedInc = incPots.map((p) => clampInt(p, 0, 5, 0)).sort((a, b) => b - a);
+      const sortedCur = existing.map((p) => clampInt(p, 0, 5, 0)).sort((a, b) => b - a);
+      const merged: number[] = [];
+      for (let i = 0; i < targetLen; i++) {
+        merged.push(Math.max(sortedCur[i] ?? 0, sortedInc[i] ?? 0));
+      }
+      weaponCopyPotentials[wpnId] = merged.sort((a, b) => b - a);
+      weaponCopies[wpnId] = targetLen;
+      weaponPotentials[wpnId] = Math.max(weaponPotentials[wpnId] ?? 0, merged[0] ?? 0);
     }
   }
 
@@ -1364,6 +1415,7 @@ export function mergeSyncIntoRoster(
     operatorPotentials,
     weaponPotentials,
     weaponCopies,
+    weaponCopyPotentials,
     operatorInvestments,
   };
 }

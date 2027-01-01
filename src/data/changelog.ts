@@ -15,6 +15,7 @@ export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
       'Added Live AI Co-Pilot (MCP) at https://endmin.dev/mcp — pair Claude, Antigravity, Cursor, or other AI assistants to inspect your account, run live builds, and update gear/skills from screenshots.',
       'Added Fiona Comms Officer in-game call notifications with change tags and 1-click Undo (15-step history + Read-Only safety switch).',
       'Decluttered 01 Optimizer & 04 Upgrades: calmer Top-5 squad list, compact status ribbon, collapsible combat math breakdown, weapon stats & passives inside Weapon Protocol, and auto-collapsed empty upgrade tiers.',
+      'Added per-copy weapon potentials (e.g. Copy #1 P3 + Copy #2 P1 when owning multiple 6★ copies) and a detailed Weapon Inspector modal in 03 Manifest showing full passives, Essence domains, and Best Users.',
     ],
   },
   {

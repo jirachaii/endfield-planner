@@ -61,6 +61,7 @@ import { AboutModal, type AboutModalTab } from './ui/components/AboutModal';
 import { CopilotPopover } from './ui/components/CopilotPopover';
 import { FionaCommsToast } from './ui/components/FionaCommsToast';
 import { KitInspectorModal } from './ui/components/KitInspectorModal';
+import { WeaponInspectorModal } from './ui/components/WeaponInspectorModal';
 import { OperatorPlate } from './ui/components/OperatorPlate';
 import { PilotSelectorModal } from './ui/components/PilotSelectorModal';
 import { SavedPresetsBar } from './ui/components/SavedPresetsBar';
@@ -86,6 +87,7 @@ interface SavedState {
   operatorPotentials: Record<string, number>;
   weaponPotentials: Record<string, number>;
   weaponCopies: Record<string, number>;
+  weaponCopyPotentials: Record<string, number[]>;
   operatorInvestments: Record<string, OperatorInvestment>;
   useAccountInvestment: boolean;
   savedPresets: SavedSquadPreset[];
@@ -166,6 +168,7 @@ function defaultSavedState(): SavedState {
     operatorPotentials: {},
     weaponPotentials: {},
     weaponCopies: {},
+    weaponCopyPotentials: {},
     operatorInvestments: {},
     useAccountInvestment: false,
     savedPresets: [],
@@ -227,6 +230,10 @@ function loadSavedState(): SavedState {
           : {},
       weaponCopies:
         p.weaponCopies && typeof p.weaponCopies === 'object' ? p.weaponCopies : {},
+      weaponCopyPotentials:
+        p.weaponCopyPotentials && typeof p.weaponCopyPotentials === 'object'
+          ? p.weaponCopyPotentials
+          : {},
       operatorInvestments:
         p.operatorInvestments && typeof p.operatorInvestments === 'object'
           ? p.operatorInvestments
@@ -306,6 +313,9 @@ export default function App() {
   const [weaponCopies, setWeaponCopies] = useState<Record<string, number>>(
     initial.weaponCopies
   );
+  const [weaponCopyPotentials, setWeaponCopyPotentials] = useState<Record<string, number[]>>(
+    initial.weaponCopyPotentials
+  );
   const [operatorInvestments, setOperatorInvestments] = useState<
     Record<string, OperatorInvestment>
   >(initial.operatorInvestments);
@@ -347,6 +357,7 @@ export default function App() {
   const [mobileSquadsOpen, setMobileSquadsOpen] = useState<boolean>(false);
   const [showAllSquads, setShowAllSquads] = useState<boolean>(false);
   const [inspectKitOpId, setInspectKitOpId] = useState<string | null>(null);
+  const [inspectWeaponId, setInspectWeaponId] = useState<string | null>(null);
   const [selectedTeamId, setSelectedTeamId] = useState<string>('');
   const [shareCopied, setShareCopied] = useState<boolean>(false);
   const [sharedBanner, setSharedBanner] = useState<string | null>(null);
@@ -429,6 +440,7 @@ export default function App() {
         operatorPotentials,
         weaponPotentials,
         weaponCopies,
+        weaponCopyPotentials,
         operatorInvestments,
         useAccountInvestment,
         savedPresets,
@@ -460,6 +472,7 @@ export default function App() {
     operatorPotentials,
     weaponPotentials,
     weaponCopies,
+    weaponCopyPotentials,
     operatorInvestments,
     useAccountInvestment,
     savedPresets,
@@ -502,6 +515,7 @@ export default function App() {
       weaponPotentials,
       uniqueSixStarWeapons,
       weaponCopies,
+      weaponCopyPotentials,
       roleMode,
       targetMode,
       levelPreset,
@@ -524,6 +538,7 @@ export default function App() {
     weaponPotentials,
     uniqueSixStarWeapons,
     weaponCopies,
+    weaponCopyPotentials,
     roleMode,
     targetMode,
     levelPreset,
@@ -716,6 +731,7 @@ export default function App() {
         operatorPotentials,
         weaponPotentials,
         weaponCopies,
+        weaponCopyPotentials,
         operatorInvestments,
       },
       profile,
@@ -726,6 +742,7 @@ export default function App() {
     setOperatorPotentials(merged.operatorPotentials);
     setWeaponPotentials(merged.weaponPotentials);
     setWeaponCopies(merged.weaponCopies);
+    setWeaponCopyPotentials(merged.weaponCopyPotentials ?? {});
     setOperatorInvestments(merged.operatorInvestments);
     setLastSyncProfile(profile);
     if (Object.keys(merged.operatorInvestments).length > 0) {
@@ -774,6 +791,18 @@ export default function App() {
         if (WEAPONS_BY_ID.has(k) && Number.isFinite(n)) clean[k] = Math.max(1, Math.min(4, Math.round(n)));
       }
       setWeaponCopies(clean);
+    }
+    if (d.weaponCopyPotentials && typeof d.weaponCopyPotentials === 'object') {
+      const clean: Record<string, number[]> = {};
+      for (const [k, v] of Object.entries(d.weaponCopyPotentials)) {
+        if (WEAPONS_BY_ID.has(k) && Array.isArray(v) && v.length >= 2) {
+          clean[k] = v.slice(0, 4).map((p) => {
+            const n = Number(p);
+            return Number.isFinite(n) ? Math.max(0, Math.min(5, Math.round(n))) : 0;
+          });
+        }
+      }
+      setWeaponCopyPotentials(clean);
     }
     if (d.operatorInvestments && typeof d.operatorInvestments === 'object') {
       const cleanInv: Record<string, OperatorInvestment> = {};
@@ -910,6 +939,7 @@ export default function App() {
     operatorPotentials,
     weaponPotentials,
     weaponCopies,
+    weaponCopyPotentials,
     operatorInvestments,
     useAccountInvestment,
     baseline,
@@ -930,6 +960,7 @@ export default function App() {
     operatorPotentials,
     weaponPotentials,
     weaponCopies,
+    weaponCopyPotentials,
     operatorInvestments,
     useAccountInvestment,
     baseline,
@@ -986,6 +1017,7 @@ export default function App() {
         operatorPotentials: { ...snap.operatorPotentials },
         weaponPotentials: { ...snap.weaponPotentials },
         weaponCopies: { ...snap.weaponCopies },
+        weaponCopyPotentials: structuredClone(snap.weaponCopyPotentials),
         operatorInvestments: structuredClone(snap.operatorInvestments),
         useAccountInvestment: snap.useAccountInvestment,
         baseline: structuredClone(snap.baseline),
@@ -1020,6 +1052,7 @@ export default function App() {
       setOperatorPotentials(s.operatorPotentials);
       setWeaponPotentials(s.weaponPotentials);
       setWeaponCopies(s.weaponCopies);
+      setWeaponCopyPotentials(s.weaponCopyPotentials);
       setOperatorInvestments(s.operatorInvestments);
       setUseAccountInvestment(s.useAccountInvestment);
       setBaseline(s.baseline);
@@ -1034,6 +1067,7 @@ export default function App() {
         operatorPotentials: s.operatorPotentials,
         weaponPotentials: s.weaponPotentials,
         weaponCopies: s.weaponCopies,
+        weaponCopyPotentials: s.weaponCopyPotentials,
         operatorInvestments: s.operatorInvestments,
         useAccountInvestment: s.useAccountInvestment,
         baseline: s.baseline,
@@ -1154,6 +1188,14 @@ export default function App() {
       copilotSnapshotRef.current.settings = { ...copilotSnapshotRef.current.settings, weaponCopies: next };
       setWeaponCopies(next);
     },
+    setWeaponCopyPotentials: (next) => {
+      copilotSnapshotRef.current.weaponCopyPotentials = next;
+      copilotSnapshotRef.current.settings = {
+        ...copilotSnapshotRef.current.settings,
+        weaponCopyPotentials: next,
+      };
+      setWeaponCopyPotentials(next);
+    },
     setOperatorInvestments: (next) => {
       copilotSnapshotRef.current.operatorInvestments = next;
       copilotSnapshotRef.current.settings = { ...copilotSnapshotRef.current.settings, operatorInvestments: next };
@@ -1268,6 +1310,51 @@ export default function App() {
     copilotClientRef.current?.setPermissionMode(mode);
   }, []);
 
+  const handleResetAllLocalData = useCallback(() => {
+    try {
+      localStorage.removeItem(STORAGE_KEY_V2);
+      localStorage.removeItem(STORAGE_KEY_V1);
+      localStorage.removeItem('endfield-last-enka-uid');
+    } catch {
+      // ignore storage errors
+    }
+    copilotClientRef.current?.stopSession();
+    const d = defaultSavedState();
+    setOwnedOperators(d.ownedOperators);
+    setOwnedWeapons(d.ownedWeapons);
+    setOperatorPotentials(d.operatorPotentials);
+    setWeaponPotentials(d.weaponPotentials);
+    setWeaponCopies(d.weaponCopies);
+    setWeaponCopyPotentials(d.weaponCopyPotentials);
+    setOperatorInvestments(d.operatorInvestments);
+    setUseAccountInvestment(d.useAccountInvestment);
+    setSavedPresets(d.savedPresets);
+    setActivePresetId(d.activePresetId);
+    setLastSyncProfile(d.lastSyncProfile);
+    setBaseline(d.baseline);
+    setControlledId(d.controlledId);
+    setRosterMode(d.rosterMode);
+    setWeaponMode(d.weaponMode);
+    setPotentialMode(d.potentialMode);
+    setWeaponHasEssence(d.weaponHasEssence);
+    setGearArtifice(d.gearArtifice);
+    setRequireSustain(d.requireSustain);
+    setEnemyPreset(d.enemyPreset);
+    setUniqueSixStarWeapons(d.uniqueSixStarWeapons);
+    setRoleMode(d.roleMode);
+    setTargetMode(d.targetMode);
+    setLevelPreset(d.levelPreset);
+    setLockedTeammates(d.lockedTeammates);
+    setExcludedOperators(d.excludedOperators);
+    setSelectedTeamId('');
+    setActionLog([]);
+    undoStackRef.current = [];
+    setUndoStack([]);
+    setFionaTransmission(null);
+    setAboutTab(null);
+    setSharedBanner('LOCAL DATA CLEARED — RESET TO DEFAULTS');
+  }, []);
+
   const handleTestFionaToast = useCallback(() => {
     pushFiona({
       mood: 'loadout_updated',
@@ -1281,6 +1368,52 @@ export default function App() {
   }, [pushFiona]);
 
   const inspectKitOp = inspectKitOpId ? OPERATORS_BY_ID.get(inspectKitOpId) || null : null;
+  const inspectWeapon = inspectWeaponId ? WEAPONS_BY_ID.get(inspectWeaponId) || null : null;
+  const inspectWeaponCopyPots = useMemo(() => {
+    if (!inspectWeapon) return [0];
+    const copies = Math.max(1, Math.min(4, weaponCopies[inspectWeapon.id] ?? 1));
+    const basePot = weaponPotentials[inspectWeapon.id] ?? 0;
+    if (copies <= 1) return [basePot];
+    const existing = weaponCopyPotentials[inspectWeapon.id];
+    return Array.from({ length: copies }, (_, i) =>
+      Array.isArray(existing) && existing[i] !== undefined ? existing[i] : i === 0 ? basePot : 0
+    );
+  }, [inspectWeapon, weaponCopies, weaponPotentials, weaponCopyPotentials]);
+
+  const handleChangeWeaponCopies = useCallback(
+    (wId: string, copies: number) => {
+      const clamped = Math.max(1, Math.min(4, Math.round(copies)));
+      const curArr = weaponCopyPotentials[wId] ?? [weaponPotentials[wId] ?? 0];
+      setWeaponCopies((prev) => ({ ...prev, [wId]: clamped }));
+      if (clamped <= 1) {
+        setWeaponPotentials((wp) => ({ ...wp, [wId]: curArr[0] ?? 0 }));
+        setWeaponCopyPotentials((prev) => {
+          if (!(wId in prev)) return prev;
+          const next = { ...prev };
+          delete next[wId];
+          return next;
+        });
+      } else {
+        const resized = Array.from({ length: clamped }, (_, i) => curArr[i] ?? 0);
+        setWeaponPotentials((wp) => ({ ...wp, [wId]: Math.max(...resized) }));
+        setWeaponCopyPotentials((prev) => ({ ...prev, [wId]: resized }));
+      }
+    },
+    [weaponCopies, weaponCopyPotentials, weaponPotentials]
+  );
+
+  const handleChangeWeaponCopyPotential = useCallback(
+    (wId: string, copyIdx: number, pot: number) => {
+      const clampedPot = Math.max(0, Math.min(5, Math.round(pot)));
+      const copies = Math.max(2, Math.min(4, weaponCopies[wId] ?? 2));
+      const cur = weaponCopyPotentials[wId] ?? [weaponPotentials[wId] ?? 0];
+      const nextArr = Array.from({ length: copies }, (_, i) => cur[i] ?? 0);
+      nextArr[copyIdx] = clampedPot;
+      setWeaponCopyPotentials((prev) => ({ ...prev, [wId]: nextArr }));
+      setWeaponPotentials((wp) => ({ ...wp, [wId]: Math.max(...nextArr) }));
+    },
+    [weaponCopies, weaponCopyPotentials, weaponPotentials]
+  );
   const inspectKitPotential = inspectKitOp
     ? potentialMode === 'all_p0'
       ? 0
@@ -1471,6 +1604,7 @@ export default function App() {
             operatorPotentials={operatorPotentials}
             weaponPotentials={weaponPotentials}
             weaponCopies={weaponCopies}
+            weaponCopyPotentials={weaponCopyPotentials}
             operatorInvestments={operatorInvestments}
             onChangeOperators={setOwnedOperators}
             onChangeWeapons={setOwnedWeapons}
@@ -1480,12 +1614,13 @@ export default function App() {
             onChangeWeaponPotential={(wId, pot) =>
               setWeaponPotentials((prev) => ({ ...prev, [wId]: pot }))
             }
-            onChangeWeaponCopies={(wId, copies) =>
-              setWeaponCopies((prev) => ({ ...prev, [wId]: copies }))
-            }
+            onChangeWeaponCopies={handleChangeWeaponCopies}
+            onChangeWeaponCopyPotential={handleChangeWeaponCopyPotential}
             onInspectKit={(opId) => setInspectKitOpId(opId)}
+            onInspectWeapon={(wId) => setInspectWeaponId(wId)}
             onOpenSyncModal={() => setSyncModalOpen(true)}
             onImportAll={(d) => handleImportTransferOrFile(d)}
+            onResetLocalData={handleResetAllLocalData}
           />
         )}
 
@@ -2278,6 +2413,20 @@ export default function App() {
         onClose={() => setInspectKitOpId(null)}
       />
 
+      <WeaponInspectorModal
+        weapon={inspectWeapon}
+        owned={inspectWeapon ? ownedWpnSet.has(inspectWeapon.id) : false}
+        copyPotentials={inspectWeaponCopyPots}
+        ownedOperatorIds={ownedOpSet}
+        onClose={() => setInspectWeaponId(null)}
+        onSelectPilot={(opId) => {
+          setControlledId(opId);
+          setSelectedTeamId('');
+          setTab('optimizer');
+        }}
+        onInspectOperatorKit={(opId) => setInspectKitOpId(opId)}
+      />
+
       <AccountSyncModal
         open={syncModalOpen}
         lastSyncProfile={lastSyncProfile}
@@ -2289,6 +2438,7 @@ export default function App() {
           operatorPotentials,
           weaponPotentials,
           weaponCopies,
+          weaponCopyPotentials,
           operatorInvestments,
           useAccountInvestment,
           baseline,
@@ -2302,6 +2452,7 @@ export default function App() {
         open={aboutTab !== null}
         initialTab={aboutTab ?? 'overview'}
         onClose={() => setAboutTab(null)}
+        onResetLocalData={handleResetAllLocalData}
       />
 
       {/* FIONA COMMS OFFICER — IN-GAME ENDFIELD CALL HUD OVERLAY */}

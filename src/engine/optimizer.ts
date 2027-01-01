@@ -5558,7 +5558,7 @@ export function evaluateSquadMaxed(
   const maxedSettings: OptimizerSettings = {
     ...baseSettings,
     rosterMode: 'all',
-    weaponMode: potMode === 'mine' ? baseSettings.weaponMode : 'all',
+    weaponMode: 'all',
     potentialMode: potMode,
     weaponInvestment: potMode === 'all_p5' ? 'p5_essence' : 'p0_essence',
     weaponHasEssence: true,

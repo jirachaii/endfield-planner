@@ -352,6 +352,7 @@ export default function App() {
   const [selectedTeamId, setSelectedTeamId] = useState<string>('');
   const [shareCopied, setShareCopied] = useState<boolean>(false);
   const [sharedBanner, setSharedBanner] = useState<string | null>(null);
+  const [quickStartDismissed, setQuickStartDismissed] = useState<boolean>(false);
 
   // Live AI Co-Pilot + Fiona Comms HUD + 15-step Auto-Undo stack
   const copilotClientRef = useRef<CopilotClient | null>(null);
@@ -658,12 +659,51 @@ export default function App() {
     };
   }, [tab, isAccountBestMode, ownedOperators.length, optimizerSettings]);
 
-  // Web Worker: Persistent Baseline Evaluator (deferred while editing Roster)
+  // Dedicated, self-contained settings for 02 MY SQUAD & Baseline evaluation — NEVER affected by 01 OPTIMIZER filters!
+  const mySquadSettings: OptimizerSettings = useMemo(
+    () => ({
+      rosterMode: 'all',
+      weaponMode: ownedWeapons.length > 0 ? 'owned' : 'all',
+      weaponInvestment: 'p0_essence',
+      potentialMode: 'mine',
+      weaponHasEssence: true,
+      gearArtifice: 'max',
+      enemyDef: 100,
+      enemyRes: 20,
+      requireSustain: false,
+      lockedTeammates: [],
+      excludedOperators: [],
+      ownedOperators,
+      ownedWeapons,
+      operatorPotentials,
+      weaponPotentials,
+      uniqueSixStarWeapons: true,
+      weaponCopies,
+      weaponCopyPotentials,
+      roleMode: 'pilot',
+      targetMode: 'boss',
+      levelPreset: 'lv90',
+      operatorInvestments,
+      useAccountInvestment,
+    }),
+    [
+      ownedOperators,
+      ownedWeapons,
+      operatorPotentials,
+      weaponPotentials,
+      weaponCopies,
+      weaponCopyPotentials,
+      operatorInvestments,
+      useAccountInvestment,
+    ]
+  );
+
+  // Web Worker: Persistent Baseline Evaluator (uses self-contained mySquadSettings, never 01 OPTIMIZER filters)
   useEffect(() => {
     if (tab === 'roster') return;
     let cancelled = false;
     setIsBaselineComputing(true);
-    evaluateBaselineSquadAsync(baseline, settings)
+    evaluateBaselineSquadAsync(baseline, mySquadSettings)
       .then((res) => {
         if (cancelled || res === null) return;
         setBaselineEval(res);
@@ -675,14 +715,14 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [tab, baseline, settings]);
+  }, [tab, baseline, mySquadSettings]);
 
-  // Web Worker: DPS-per-Effort Upgrade Ladder (computed when on My Squad tab)
+  // Web Worker: DPS-per-Effort Upgrade Ladder (uses self-contained mySquadSettings, never 01 OPTIMIZER filters)
   useEffect(() => {
     if (tab !== 'squad') return;
     let cancelled = false;
     setIsUpgradesComputing(true);
-    computeUpgradeLadderAsync(baseline, settings)
+    computeUpgradeLadderAsync(baseline, mySquadSettings)
       .then((res) => {
         if (cancelled || !res) return;
         setUpgradeResult(res);
@@ -694,7 +734,7 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [tab, baseline, settings]);
+  }, [tab, baseline, mySquadSettings]);
 
   const optimizerTeams: TeamResult[] = useMemo(() => {
     if (isAccountBestMode) {
@@ -1759,6 +1799,46 @@ export default function App() {
       </header>
 
       <main className="mx-auto max-w-[1600px] px-3 py-4 sm:px-4">
+        {ownedOperators.length === 0 && !quickStartDismissed && (
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border border-ef-yellow/40 bg-ef-yellow/8 px-3.5 py-2 font-mono text-[11px] text-ef-ink">
+            <span className="leading-relaxed">
+              <strong className="text-ef-yellow">NEW HERE?</strong>{' '}
+              <button
+                type="button"
+                onClick={() => setSyncModalOpen(true)}
+                className="font-bold text-ef-yellow underline hover:text-ef-yellow-hot"
+              >
+                Sync your UID / SKPORT
+              </button>{' '}
+              to import your roster, audit your team in{' '}
+              <button
+                type="button"
+                onClick={() => setTab('squad')}
+                className="font-bold text-ef-cyan underline"
+              >
+                02 MY SQUAD
+              </button>
+              , or explore the 58,905-squad leaderboard in{' '}
+              <button
+                type="button"
+                onClick={() => setTab('meta')}
+                className="font-bold text-ef-yellow underline"
+              >
+                04 META
+              </button>
+              .
+            </span>
+            <button
+              type="button"
+              onClick={() => setQuickStartDismissed(true)}
+              className="shrink-0 p-0.5 text-ef-muted hover:text-ef-ink"
+              title="Dismiss quick start"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
+
         {sharedBanner && (
           <div className="mb-3 flex items-center justify-between gap-2 border border-ef-cyan/50 bg-ef-cyan/10 px-3 py-2 font-mono text-[11px] text-ef-cyan">
             <span className="font-bold uppercase tracking-wide">{sharedBanner}</span>
@@ -1808,7 +1888,7 @@ export default function App() {
             isBaselineComputing={isBaselineComputing}
             upgradeResult={upgradeResult}
             isUpgradesComputing={isUpgradesComputing}
-            settings={settings}
+            settings={mySquadSettings}
             useAccountInvestment={useAccountInvestment}
             hasSyncedInvestment={hasSyncedInvestment}
             operatorInvestments={operatorInvestments}
@@ -2200,6 +2280,71 @@ export default function App() {
                       </span>
                     )}
                   </button>
+                </div>
+              </div>
+
+              {/* 1-LINE LIVE PLAIN-ENGLISH SOLVER SUMMARY STRIP */}
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-ef-border/70 bg-ef-void/65 px-3.5 py-1.5 font-mono text-[10.5px] text-ef-muted">
+                <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                  <span className="font-bold uppercase tracking-wider text-ef-yellow">
+                    SOLVING:
+                  </span>
+                  <span>
+                    {isAccountBestMode ? (
+                      <>
+                        Best squad from your account{' '}
+                        <span className="text-ef-dim">(best Pilot per unique squad)</span>
+                      </>
+                    ) : roleMode === 'pilot' ? (
+                      <>
+                        Best squad with <strong className="text-ef-ink">{controlledOp.name}</strong>{' '}
+                        locked as Pilot
+                      </>
+                    ) : (
+                      <>
+                        Best squad containing{' '}
+                        <strong className="text-ef-ink">{controlledOp.name}</strong>{' '}
+                        <span className="text-ef-dim">(best Pilot per unique squad)</span>
+                      </>
+                    )}
+                  </span>
+                  <span className="text-ef-border-hi">·</span>
+                  <span>
+                    {optimizerSettings.rosterMode === 'owned' ? (
+                      <strong className="text-ef-ink">{ownedOperators.length} owned ops</strong>
+                    ) : (
+                      'all 36 ops'
+                    )}
+                  </span>
+                  <span className="text-ef-border-hi">·</span>
+                  <span>
+                    {optimizerSettings.weaponMode === 'owned' ? (
+                      <strong className="text-ef-cyan">{ownedWeapons.length} owned weapons</strong>
+                    ) : optimizerSettings.weaponMode === 'no_6star' ? (
+                      <strong className="text-ef-cyan">≤5★ weapons</strong>
+                    ) : (
+                      <strong className="text-ef-cyan">all weapons (incl. unowned 6★)</strong>
+                    )}
+                  </span>
+                  <span className="text-ef-border-hi">·</span>
+                  <span>
+                    {isOptimizerRealityActive ? (
+                      <strong className="text-ef-cyan">
+                        your exact synced levels, skills, essences &amp; artifice
+                      </strong>
+                    ) : (
+                      <>
+                        {optimizerSettings.levelPreset === 'lv80' ? 'Lv80 / Sk9' : 'Lv90 / Sk12'} ·{' '}
+                        {optimizerSettings.potentialMode === 'all_p0'
+                          ? 'All P0'
+                          : optimizerSettings.potentialMode === 'all_p5'
+                            ? 'All P5'
+                            : 'My P0–P5'}{' '}
+                        · {optimizerSettings.gearArtifice === 'max' ? '3/3 Art' : '0/3 Art'} ·{' '}
+                        {optimizerSettings.weaponHasEssence ? 'Max Essence' : 'No Essence'}
+                      </>
+                    )}
+                  </span>
                 </div>
               </div>
 
@@ -2717,7 +2862,31 @@ export default function App() {
               </div>
 
               {/* ZONE C (8/12): TACTICAL SQUAD DOSSIER */}
-              <div className="lg:col-span-8">
+              <div className="space-y-2.5 lg:col-span-8">
+                {selectedTeam &&
+                  !isAccountBestMode &&
+                  roleMode === 'auto_pilot' &&
+                  selectedTeam.controlledId !== controlledOp.id && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 border border-ef-cyan/45 bg-ef-cyan/8 px-3.5 py-2 font-mono text-[10.5px] text-ef-cyan">
+                      <span>
+                        <strong>AUTO-PILOT NOTE:</strong>{' '}
+                        <strong>
+                          {OPERATORS_BY_ID.get(selectedTeam.controlledId)?.name ??
+                            selectedTeam.controlledId}
+                        </strong>{' '}
+                        out-pilots <strong>{controlledOp.name}</strong> on this exact 4-op squad
+                        (1 best Pilot shown per unique squad).
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setRoleMode('pilot')}
+                        className="shrink-0 border border-ef-yellow/70 bg-ef-yellow/15 px-2 py-0.5 text-[10px] font-bold uppercase text-ef-yellow transition hover:bg-ef-yellow hover:text-ef-void"
+                      >
+                        LOCK {controlledOp.name.toUpperCase()} AS PILOT
+                      </button>
+                    </div>
+                  )}
+
                 {selectedTeam ? (
                   <TeamDetail
                     team={selectedTeam}

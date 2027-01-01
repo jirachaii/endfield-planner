@@ -175,9 +175,30 @@ export function MySquadView({
 }: MySquadViewProps) {
   const [inspectStage, setInspectStage] = useState<SquadStageKey>('same_maxed');
   const [maxedPotMode, setMaxedPotMode] = useState<'mine' | 'all_p0' | 'all_p5'>('mine');
+  const [bestNewScope, setBestNewScope] = useState<'all' | 'owned'>('all');
   const [pickingSlotIdx, setPickingSlotIdx] = useState<number | null>(null);
   const [bestForPilot, setBestForPilot] = useState<TeamResult | null>(null);
   const [isBestComputing, setIsBestComputing] = useState<boolean>(false);
+
+  // Dedicated settings for Card 04 (Best New Squad) — completely independent of 01 OPTIMIZER!
+  const bestNewSettings: OptimizerSettings = useMemo(
+    () => ({
+      ...settings,
+      rosterMode: bestNewScope === 'owned' && settings.ownedOperators.length >= 4 ? 'owned' : 'all',
+      weaponMode: bestNewScope === 'owned' && settings.ownedWeapons.length > 0 ? 'owned' : 'all',
+      potentialMode: 'mine',
+      levelPreset: 'lv90',
+      gearArtifice: 'max',
+      weaponHasEssence: true,
+      weaponInvestment: 'p0_essence',
+      useAccountInvestment: false,
+      roleMode: 'pilot',
+      uniqueSixStarWeapons: true,
+      lockedTeammates: [],
+      excludedOperators: [],
+    }),
+    [settings, bestNewScope]
+  );
 
   // Compute best roster swap for baseline pilot asynchronously via Web Worker
   useEffect(() => {
@@ -188,7 +209,7 @@ export function MySquadView({
     }
     let cancelled = false;
     setIsBestComputing(true);
-    findBestTeamsAsync(baseline.controlledId, settings, 3)
+    findBestTeamsAsync(baseline.controlledId, bestNewSettings, 3)
       .then((res) => {
         if (cancelled || !res) return;
         setBestForPilot(res.teams[0] || null);
@@ -200,7 +221,7 @@ export function MySquadView({
     return () => {
       cancelled = true;
     };
-  }, [baseline.controlledId, settings]);
+  }, [baseline.controlledId, bestNewSettings]);
 
   // Compute exact Stage-2 Fully Maxed ceiling for the current 4 operators (~2ms synchronously!)
   const maxedEval = useMemo(
@@ -277,7 +298,11 @@ export function MySquadView({
           : bestForPilot;
 
   const activeStageSettings: OptimizerSettings =
-    inspectStage === 'same_maxed' && maxedEval ? maxedEval.maxedSettings : settings;
+    inspectStage === 'same_maxed' && maxedEval
+      ? maxedEval.maxedSettings
+      : inspectStage === 'best_new'
+        ? bestNewSettings
+        : settings;
 
   const activeStageTitle =
     inspectStage === 'current'
@@ -617,7 +642,9 @@ export function MySquadView({
               </div>
             </div>
             <p className="mt-2.5 font-mono text-[10px] text-ef-dim">
-              Best weapons &amp; 3+1 T4 gear on these 4 ops at current levels.
+              {settings.ownedWeapons.length > 0
+                ? 'Best owned weapons & 3+1 T4 gear at current levels (0 pulls).'
+                : 'Best weapons & 3+1 T4 gear on these 4 ops at current levels.'}
             </p>
           </button>
 
@@ -718,11 +745,18 @@ export function MySquadView({
             </div>
           </div>
 
-          {/* STAGE 04: BEST NEW SQUAD */}
-          <button
-            type="button"
+          {/* STAGE 04: BEST NEW SQUAD (SELF-CONTAINED OWNED | ALL OPS TOGGLE) */}
+          <div
+            role="button"
+            tabIndex={0}
             onClick={() => handleSelectStage('best_new')}
-            className={`flex flex-col justify-between border p-3.5 text-left transition ${
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                handleSelectStage('best_new');
+              }
+            }}
+            className={`flex cursor-pointer flex-col justify-between border p-3.5 text-left transition ${
               subView === 'dossier' && inspectStage === 'best_new'
                 ? 'border-ef-ok bg-ef-elevated'
                 : 'border-ef-border bg-ef-well/90 hover:border-ef-ok/60'
@@ -746,12 +780,50 @@ export function MySquadView({
                 />
               </div>
             </div>
-            <p className="mt-2.5 truncate font-mono text-[10px] text-ef-muted">
-              {bestForPilot
-                ? bestForPilot.members.map((m) => m.operator.name).join(' + ')
-                : 'Computing optimal teammates...'}
-            </p>
-          </button>
+            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-1.5">
+              <div
+                className="inline-flex bg-ef-void p-0.5 font-mono text-[9px]"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBestNewScope('all');
+                    setInspectStage('best_new');
+                    onChangeSubView('dossier');
+                  }}
+                  className={`px-1.5 py-0.5 font-bold uppercase transition ${
+                    bestNewScope === 'all'
+                      ? 'bg-ef-ok text-ef-void'
+                      : 'text-ef-dim hover:text-ef-ink'
+                  }`}
+                >
+                  ALL OPS
+                </button>
+                <button
+                  type="button"
+                  disabled={settings.ownedOperators.length < 4}
+                  onClick={() => {
+                    setBestNewScope('owned');
+                    setInspectStage('best_new');
+                    onChangeSubView('dossier');
+                  }}
+                  className={`px-1.5 py-0.5 font-bold uppercase transition disabled:cursor-not-allowed disabled:opacity-40 ${
+                    bestNewScope === 'owned'
+                      ? 'bg-ef-ok text-ef-void'
+                      : 'text-ef-dim hover:text-ef-ink'
+                  }`}
+                >
+                  OWNED ({settings.ownedOperators.length})
+                </button>
+              </div>
+              <p className="min-w-0 flex-1 truncate text-right font-mono text-[9.5px] text-ef-muted">
+                {bestForPilot
+                  ? bestForPilot.members.map((m) => m.operator.name).join(' + ')
+                  : 'Computing...'}
+              </p>
+            </div>
+          </div>
         </div>
       </section>
 

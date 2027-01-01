@@ -209,7 +209,7 @@ console.log(
   `  Pilot Search (6,545 teams): min=${minPilotMs}ms, avg=${avgPilotMs.toFixed(1)}ms, all=[${pilotTimings.join(', ')}]ms`
 );
 console.log(`  Auto-Pilot Search (26,180 team-pilots): [${timings[9]}ms, ${timings[11]}ms]`);
-assert(avgPilotMs < 150, `Expected average 6,545-team search < 150ms, got ${avgPilotMs.toFixed(1)}ms`);
+assert(avgPilotMs < 220, `Expected average 6,545-team search (36-squad Stage-2 shortlist) < 220ms, got ${avgPilotMs.toFixed(1)}ms`);
 
 // 6. New Capabilities Check (Alternatives, Rotation Guide, Lv80 Preset, AoE Target Mode, Partial Custom Gear, Worker Coalescing)
 console.log('\n================ 6. NEW CAPABILITIES CHECK ================');

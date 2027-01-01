@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ChevronDown, ChevronUp, RotateCcw, Wrench } from 'lucide-react';
+import { ChevronDown, ChevronUp, RefreshCw, RotateCcw, Wrench } from 'lucide-react';
 import { GAME_DATA, OPERATORS_BY_ID } from '../engine/optimizer';
 import { findBestTeamsAsync } from '../engine/workerClient';
 import type {
@@ -7,10 +7,12 @@ import type {
   BaselineSquad,
   CustomGearOverride,
   OptimizerSettings,
+  SavedSquadPreset,
   TeamResult,
 } from '../types';
 import { formatDeltaPct, formatDps } from './constants';
 import { OperatorPlate } from './components/OperatorPlate';
+import { SavedPresetsBar } from './components/SavedPresetsBar';
 import { SectionHeader } from './components/SectionHeader';
 import { GearPartIcon, WeaponTypeIcon } from './icons/EndfieldIcons';
 import { TeamDetail } from './TeamDetail';
@@ -23,6 +25,15 @@ interface BaselineCompareViewProps {
   onChangeBaseline: (next: BaselineSquad) => void;
   onInspectKit?: (opId: string) => void;
   onSelectPilot?: (opId: string) => void;
+  onOpenSyncModal?: () => void;
+  savedPresets?: SavedSquadPreset[];
+  activePresetId?: string | null;
+  onLoadPreset?: (preset: SavedSquadPreset) => void;
+  onSavePreset?: (name: string) => void;
+  onDeletePreset?: (id: string) => void;
+  onCopyShareLink?: () => void;
+  shareCopied?: boolean;
+  onShareTeam?: (team: TeamResult) => void;
 }
 
 const BODIES = GAME_DATA.gearPieces.filter((p) => p.part === 'body');
@@ -37,6 +48,15 @@ export function BaselineCompareView({
   onChangeBaseline,
   onInspectKit,
   onSelectPilot,
+  onOpenSyncModal,
+  savedPresets = [],
+  activePresetId = null,
+  onLoadPreset,
+  onSavePreset,
+  onDeletePreset,
+  onCopyShareLink,
+  shareCopied = false,
+  onShareTeam,
 }: BaselineCompareViewProps) {
   const [inspectTab, setInspectTab] = useState<'current' | 'same_opt' | 'best_new'>('best_new');
   const [openSlots, setOpenSlots] = useState<Record<number, boolean>>({});
@@ -160,6 +180,19 @@ export function BaselineCompareView({
 
   return (
     <div className="space-y-5">
+      {/* SAVED SQUAD PRESETS & SHARE BAR */}
+      {onLoadPreset && onSavePreset && onDeletePreset && onCopyShareLink && (
+        <SavedPresetsBar
+          presets={savedPresets}
+          activePresetId={activePresetId}
+          onLoadPreset={onLoadPreset}
+          onSaveCurrent={onSavePreset}
+          onDeletePreset={onDeletePreset}
+          onCopyShareLink={onCopyShareLink}
+          shareCopied={shareCopied}
+        />
+      )}
+
       {/* 01 · BASELINE SQUAD CONFIGURATION */}
       <section className="ef-frame border border-ef-border bg-ef-panel p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -170,6 +203,15 @@ export function BaselineCompareView({
             className="flex-1"
           />
           <div className="flex flex-wrap items-center gap-2">
+            {onOpenSyncModal && (
+              <button
+                onClick={onOpenSyncModal}
+                className="ef-chamfer-sm inline-flex items-center gap-1.5 border border-ef-yellow/60 bg-ef-yellow/12 px-2.5 py-1 font-mono text-[11px] font-bold uppercase text-ef-yellow transition hover:bg-ef-yellow hover:text-ef-void"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                SYNC UID / SKPORT
+              </button>
+            )}
             <button
               onClick={toggleAllSlots}
               className={`ef-chamfer-sm inline-flex items-center gap-1.5 border px-2.5 py-1 font-mono text-[11px] font-bold uppercase transition ${
@@ -521,6 +563,8 @@ export function BaselineCompareView({
           settings={settings}
           baselineDps={inspectTab === 'current' ? undefined : currentDps}
           baselineLabel="Current Setup"
+          onShareTeam={onShareTeam}
+          shareCopied={shareCopied}
           onInspectKit={onInspectKit}
           onSelectPilot={onSelectPilot}
         />

@@ -20,6 +20,7 @@
     "fetch:data:force": "node scripts/fetch-raw-data.mjs --force",
     "fetch:assets": "node scripts/fetch-assets.mjs",
     "build:data": "node scripts/compile-game-data.mjs",
+    "check:coverage": "node scripts/check-patch-coverage.mjs",
     "test:math": "tsx scripts/verify-math.ts",
     "test:benchmarks": "tsx scripts/verify-benchmarks.ts"
   },

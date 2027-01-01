@@ -3,34 +3,49 @@ import {
   Ban,
   BookOpen,
   ChevronDown,
+  ChevronUp,
   Lock,
+  RefreshCw,
   SlidersHorizontal,
   X,
 } from 'lucide-react';
 import { GAME_DATA, OPERATORS_BY_ID, WEAPONS_BY_ID } from './engine/optimizer';
 import {
+  computeUpgradeLadderAsync,
   evaluateBaselineSquadAsync,
   findBestTeamsAsync,
 } from './engine/workerClient';
+import { mergeSyncIntoRoster } from './sync/accountSync';
+import { decodeShareHash, encodeShareHash } from './sync/shareState';
 import type {
+  AccountSyncProfile,
   BaselineEvalResult,
   BaselineSquad,
   FindBestTeamsResult,
   GearArtifice,
   LevelPreset,
+  OperatorInvestment,
   OptimizerSettings,
   PotentialMode,
   RoleMode,
   RosterPoolMode,
+  SavedSquadPreset,
   TargetMode,
   TeamResult,
+  UpgradeLadderResult,
   WeaponPoolMode,
 } from './types';
 import { getOperatorIconUrl } from './ui/assets';
 import { BaselineCompareView } from './ui/BaselineCompareView';
+import {
+  AccountSyncModal,
+  type AccountSyncApplyOptions,
+  type ManifestImportPayload,
+} from './ui/components/AccountSyncModal';
 import { KitInspectorModal } from './ui/components/KitInspectorModal';
 import { OperatorPlate } from './ui/components/OperatorPlate';
 import { PilotSelectorModal } from './ui/components/PilotSelectorModal';
+import { SavedPresetsBar } from './ui/components/SavedPresetsBar';
 import { SectionHeader } from './ui/components/SectionHeader';
 import { ELEMENT_STYLES, formatDeltaPct, formatDps } from './ui/constants';
 import {
@@ -40,6 +55,7 @@ import {
 } from './ui/icons/EndfieldIcons';
 import { RosterView } from './ui/RosterView';
 import { TeamDetail } from './ui/TeamDetail';
+import { UpgradeLadderView } from './ui/UpgradeLadderView';
 
 const STORAGE_KEY_V2 = 'endfield-planner-state-v2';
 const STORAGE_KEY_V1 = 'endfield-planner-state-v1';
@@ -52,6 +68,11 @@ interface SavedState {
   operatorPotentials: Record<string, number>;
   weaponPotentials: Record<string, number>;
   weaponCopies: Record<string, number>;
+  operatorInvestments: Record<string, OperatorInvestment>;
+  useAccountInvestment: boolean;
+  savedPresets: SavedSquadPreset[];
+  activePresetId: string | null;
+  lastSyncProfile: AccountSyncProfile | null;
   baseline: BaselineSquad;
   controlledId: string;
   rosterMode: RosterPoolMode;
@@ -127,6 +148,11 @@ function defaultSavedState(): SavedState {
     operatorPotentials: {},
     weaponPotentials: {},
     weaponCopies: {},
+    operatorInvestments: {},
+    useAccountInvestment: false,
+    savedPresets: [],
+    activePresetId: null,
+    lastSyncProfile: null,
     baseline: DEFAULT_BASELINE,
     controlledId: 'chr_0004_pelica',
     rosterMode: 'all',
@@ -183,6 +209,17 @@ function loadSavedState(): SavedState {
           : {},
       weaponCopies:
         p.weaponCopies && typeof p.weaponCopies === 'object' ? p.weaponCopies : {},
+      operatorInvestments:
+        p.operatorInvestments && typeof p.operatorInvestments === 'object'
+          ? p.operatorInvestments
+          : {},
+      useAccountInvestment: Boolean(p.useAccountInvestment),
+      savedPresets: Array.isArray(p.savedPresets) ? p.savedPresets : [],
+      activePresetId: typeof p.activePresetId === 'string' ? p.activePresetId : null,
+      lastSyncProfile:
+        p.lastSyncProfile && typeof p.lastSyncProfile === 'object'
+          ? p.lastSyncProfile
+          : null,
       baseline:
         p.baseline && typeof p.baseline === 'object'
           ? {
@@ -237,7 +274,7 @@ function loadSavedState(): SavedState {
 
 export default function App() {
   const initial = useMemo(() => loadSavedState(), []);
-  const [tab, setTab] = useState<'optimizer' | 'compare' | 'roster'>('optimizer');
+  const [tab, setTab] = useState<'optimizer' | 'compare' | 'roster' | 'upgrades'>('optimizer');
 
   // Persisted user manifest & baseline
   const [ownedOperators, setOwnedOperators] = useState<string[]>(initial.ownedOperators);
@@ -250,6 +287,17 @@ export default function App() {
   );
   const [weaponCopies, setWeaponCopies] = useState<Record<string, number>>(
     initial.weaponCopies
+  );
+  const [operatorInvestments, setOperatorInvestments] = useState<
+    Record<string, OperatorInvestment>
+  >(initial.operatorInvestments);
+  const [useAccountInvestment, setUseAccountInvestment] = useState<boolean>(
+    initial.useAccountInvestment
+  );
+  const [savedPresets, setSavedPresets] = useState<SavedSquadPreset[]>(initial.savedPresets);
+  const [activePresetId, setActivePresetId] = useState<string | null>(initial.activePresetId);
+  const [lastSyncProfile, setLastSyncProfile] = useState<AccountSyncProfile | null>(
+    initial.lastSyncProfile
   );
   const [baseline, setBaseline] = useState<BaselineSquad>(initial.baseline);
   const [controlledId, setControlledId] = useState<string>(initial.controlledId);
@@ -276,8 +324,12 @@ export default function App() {
   // UI state
   const [paramsOpen, setParamsOpen] = useState<boolean>(false);
   const [pilotModalOpen, setPilotModalOpen] = useState<boolean>(false);
+  const [syncModalOpen, setSyncModalOpen] = useState<boolean>(false);
+  const [mobileSquadsOpen, setMobileSquadsOpen] = useState<boolean>(false);
   const [inspectKitOpId, setInspectKitOpId] = useState<string | null>(null);
   const [selectedTeamId, setSelectedTeamId] = useState<string>('');
+  const [shareCopied, setShareCopied] = useState<boolean>(false);
+  const [sharedBanner, setSharedBanner] = useState<string | null>(null);
 
   // Async Web Worker results
   const [searchResult, setSearchResult] = useState<FindBestTeamsResult>({
@@ -288,6 +340,46 @@ export default function App() {
   const [isSearching, setIsSearching] = useState<boolean>(true);
   const [baselineEval, setBaselineEval] = useState<BaselineEvalResult | null>(null);
   const [isBaselineComputing, setIsBaselineComputing] = useState<boolean>(true);
+  const [upgradeResult, setUpgradeResult] = useState<UpgradeLadderResult | null>(null);
+  const [isUpgradesComputing, setIsUpgradesComputing] = useState<boolean>(false);
+
+  // Hydrate shared build link (`#s=...`) on initial mount
+  useEffect(() => {
+    const hash = window.location.hash;
+    if (!hash || !hash.includes('s=')) return;
+    const shared = decodeShareHash(hash);
+    if (!shared) return;
+    if (OPERATORS_BY_ID.has(shared.controlledId)) {
+      const validMates = shared.teammateIds.filter(
+        (id) => OPERATORS_BY_ID.has(id) && id !== shared.controlledId
+      );
+      if (validMates.length === 3) {
+        setBaseline({
+          controlledId: shared.controlledId,
+          teammateIds: validMates,
+          customWeapons: shared.customWeapons || {},
+          customGear: shared.customGear || {},
+        });
+        setControlledId(shared.controlledId);
+        if (shared.operatorPotentials) {
+          setOperatorPotentials((prev) => ({ ...prev, ...shared.operatorPotentials }));
+        }
+        if (shared.weaponPotentials) {
+          setWeaponPotentials((prev) => ({ ...prev, ...shared.weaponPotentials }));
+        }
+        if (shared.roleMode) setRoleMode(shared.roleMode);
+        if (shared.targetMode) setTargetMode(shared.targetMode);
+        if (shared.levelPreset) setLevelPreset(shared.levelPreset);
+        setTab('compare');
+        const names = [shared.controlledId, ...validMates]
+          .map((id) => OPERATORS_BY_ID.get(id)?.name || id)
+          .join(' + ');
+        setSharedBanner(`LOADED SHARED SQUAD: ${names}`);
+        // Clean hash so reloads stay on user's saved state
+        window.history.replaceState(null, '', window.location.pathname + window.location.search);
+      }
+    }
+  }, []);
 
   // Persist ALL user & tuning state to localStorage
   useEffect(() => {
@@ -298,6 +390,11 @@ export default function App() {
         operatorPotentials,
         weaponPotentials,
         weaponCopies,
+        operatorInvestments,
+        useAccountInvestment,
+        savedPresets,
+        activePresetId,
+        lastSyncProfile,
         baseline,
         controlledId,
         rosterMode,
@@ -324,6 +421,11 @@ export default function App() {
     operatorPotentials,
     weaponPotentials,
     weaponCopies,
+    operatorInvestments,
+    useAccountInvestment,
+    savedPresets,
+    activePresetId,
+    lastSyncProfile,
     baseline,
     controlledId,
     rosterMode,
@@ -364,6 +466,8 @@ export default function App() {
       roleMode,
       targetMode,
       levelPreset,
+      operatorInvestments,
+      useAccountInvestment,
     };
   }, [
     rosterMode,
@@ -384,6 +488,8 @@ export default function App() {
     roleMode,
     targetMode,
     levelPreset,
+    operatorInvestments,
+    useAccountInvestment,
     controlledId,
   ]);
 
@@ -425,6 +531,25 @@ export default function App() {
     };
   }, [tab, baseline, settings]);
 
+  // Web Worker: DPS-per-Effort Upgrade Ladder (computed when on Upgrades tab)
+  useEffect(() => {
+    if (tab !== 'upgrades') return;
+    let cancelled = false;
+    setIsUpgradesComputing(true);
+    computeUpgradeLadderAsync(baseline, settings)
+      .then((res) => {
+        if (cancelled || !res) return;
+        setUpgradeResult(res);
+        setIsUpgradesComputing(false);
+      })
+      .catch(() => {
+        if (!cancelled) setIsUpgradesComputing(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [tab, baseline, settings]);
+
   const selectedTeam: TeamResult | null = useMemo(() => {
     if (!searchResult.teams.length) return null;
     return searchResult.teams.find((t) => t.id === selectedTeamId) || searchResult.teams[0];
@@ -444,6 +569,188 @@ export default function App() {
       customWeapons: {},
       customGear: {},
     });
+    setActivePresetId(null);
+  };
+
+  const copyTextToClipboard = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+    setShareCopied(true);
+    window.setTimeout(() => setShareCopied(false), 1900);
+  };
+
+  const handleShareBaseline = () => {
+    const hash = encodeShareHash({
+      controlledId: baseline.controlledId,
+      teammateIds: baseline.teammateIds,
+      customWeapons: baseline.customWeapons,
+      customGear: baseline.customGear,
+      operatorPotentials,
+      weaponPotentials,
+      roleMode,
+      targetMode,
+      levelPreset,
+    });
+    const url = `${window.location.origin}${window.location.pathname}${hash}`;
+    void copyTextToClipboard(url);
+  };
+
+  const handleShareTeam = (team: TeamResult) => {
+    const customWeapons: Record<string, string> = {};
+    const customGear: Record<string, { bodyId: string; glovesId: string; kit1Id: string; kit2Id: string }> = {};
+    const opPots: Record<string, number> = {};
+    const wPots: Record<string, number> = {};
+    for (const m of team.members) {
+      customWeapons[m.operator.id] = m.weapon.id;
+      customGear[m.operator.id] = {
+        bodyId: m.gear.body.id,
+        glovesId: m.gear.gloves.id,
+        kit1Id: m.gear.kit1.id,
+        kit2Id: m.gear.kit2.id,
+      };
+      opPots[m.operator.id] = m.potential;
+      wPots[m.weapon.id] = m.weaponPotential;
+    }
+    const hash = encodeShareHash({
+      controlledId: team.controlledId,
+      teammateIds: team.memberIds.filter((id) => id !== team.controlledId),
+      customWeapons,
+      customGear,
+      operatorPotentials: opPots,
+      weaponPotentials: wPots,
+      roleMode,
+      targetMode,
+      levelPreset,
+    });
+    const url = `${window.location.origin}${window.location.pathname}${hash}`;
+    void copyTextToClipboard(url);
+  };
+
+  const handleSavePreset = (name: string) => {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    const preset: SavedSquadPreset = {
+      id: `preset_${Date.now().toString(36)}`,
+      name: trimmed,
+      controlledId: baseline.controlledId,
+      teammateIds: [...baseline.teammateIds],
+      customWeapons: { ...baseline.customWeapons },
+      customGear: { ...baseline.customGear },
+      createdAt: new Date().toISOString(),
+    };
+    setSavedPresets((prev) => [preset, ...prev.slice(0, 11)]);
+    setActivePresetId(preset.id);
+  };
+
+  const handleLoadPreset = (preset: SavedSquadPreset) => {
+    setBaseline({
+      controlledId: preset.controlledId,
+      teammateIds: [...preset.teammateIds],
+      customWeapons: { ...preset.customWeapons },
+      customGear: { ...preset.customGear },
+    });
+    setActivePresetId(preset.id);
+  };
+
+  const handleDeletePreset = (id: string) => {
+    setSavedPresets((prev) => prev.filter((p) => p.id !== id));
+    if (activePresetId === id) setActivePresetId(null);
+  };
+
+  const handleApplyAccountSync = ({
+    profile,
+    mergeMode,
+    applyToBenchmark,
+  }: AccountSyncApplyOptions) => {
+    const merged = mergeSyncIntoRoster(
+      {
+        ownedOperators,
+        ownedWeapons,
+        operatorPotentials,
+        weaponPotentials,
+        weaponCopies,
+        operatorInvestments,
+      },
+      profile,
+      mergeMode
+    );
+    setOwnedOperators(merged.ownedOperators);
+    setOwnedWeapons(merged.ownedWeapons);
+    setOperatorPotentials(merged.operatorPotentials);
+    setWeaponPotentials(merged.weaponPotentials);
+    setWeaponCopies(merged.weaponCopies);
+    setOperatorInvestments(merged.operatorInvestments);
+    setLastSyncProfile(profile);
+    if (Object.keys(merged.operatorInvestments).length > 0) {
+      setUseAccountInvestment(true);
+    }
+    if (applyToBenchmark && profile.suggestedBaseline) {
+      setBaseline(profile.suggestedBaseline);
+      setActivePresetId(null);
+    }
+    setSyncModalOpen(false);
+    setSharedBanner(
+      `SYNCED ${profile.playerName.toUpperCase()} (${profile.source.toUpperCase()} · ${profile.ownedOperators.length} OPS)`
+    );
+  };
+
+  const handleImportTransferOrFile = (d: ManifestImportPayload) => {
+    if (!d || typeof d !== 'object') return;
+    if (Array.isArray(d.ownedOperators)) {
+      const ops = [...new Set(d.ownedOperators.filter((id) => typeof id === 'string' && OPERATORS_BY_ID.has(id)))];
+      if (ops.length > 0) setOwnedOperators(ops);
+    }
+    if (Array.isArray(d.ownedWeapons)) {
+      const wpns = [...new Set(d.ownedWeapons.filter((id) => typeof id === 'string' && WEAPONS_BY_ID.has(id)))];
+      if (wpns.length > 0) setOwnedWeapons(wpns);
+    }
+    if (d.operatorPotentials && typeof d.operatorPotentials === 'object') {
+      const clean: Record<string, number> = {};
+      for (const [k, v] of Object.entries(d.operatorPotentials)) {
+        const n = Number(v);
+        if (OPERATORS_BY_ID.has(k) && Number.isFinite(n)) clean[k] = Math.max(0, Math.min(5, Math.round(n)));
+      }
+      setOperatorPotentials(clean);
+    }
+    if (d.weaponPotentials && typeof d.weaponPotentials === 'object') {
+      const clean: Record<string, number> = {};
+      for (const [k, v] of Object.entries(d.weaponPotentials)) {
+        const n = Number(v);
+        if (WEAPONS_BY_ID.has(k) && Number.isFinite(n)) clean[k] = Math.max(0, Math.min(5, Math.round(n)));
+      }
+      setWeaponPotentials(clean);
+    }
+    if (d.weaponCopies && typeof d.weaponCopies === 'object') {
+      const clean: Record<string, number> = {};
+      for (const [k, v] of Object.entries(d.weaponCopies)) {
+        const n = Number(v);
+        if (WEAPONS_BY_ID.has(k) && Number.isFinite(n)) clean[k] = Math.max(1, Math.min(4, Math.round(n)));
+      }
+      setWeaponCopies(clean);
+    }
+    if (d.operatorInvestments && typeof d.operatorInvestments === 'object') {
+      setOperatorInvestments((prev) => ({ ...prev, ...d.operatorInvestments }));
+      if (Object.keys(d.operatorInvestments).length > 0) setUseAccountInvestment(true);
+    }
+    if (typeof d.useAccountInvestment === 'boolean') {
+      setUseAccountInvestment(d.useAccountInvestment);
+    }
+    if (d.baseline && OPERATORS_BY_ID.has(d.baseline.controlledId)) {
+      setBaseline(d.baseline);
+    }
+    if (Array.isArray(d.savedPresets)) {
+      setSavedPresets(d.savedPresets);
+    }
+    setSyncModalOpen(false);
+    setSharedBanner('ACCOUNT DATA IMPORTED SUCCESSFULLY');
   };
 
   const toggleLockTeammate = (id: string) => {
@@ -485,7 +792,14 @@ export default function App() {
 
   const baselineDps = baselineEval?.currentAsIs.totalDps;
   const topTeamDps = searchResult.teams[0]?.totalDps || 1;
-  const isComputing = (tab === 'optimizer' && isSearching) || (tab !== 'roster' && isBaselineComputing);
+  const isComputing =
+    (tab === 'optimizer' && isSearching) ||
+    (tab === 'upgrades' && isUpgradesComputing) ||
+    (tab !== 'roster' && isBaselineComputing);
+  const hasSyncedInvestment = Object.keys(operatorInvestments).length > 0;
+  const activePresetName =
+    savedPresets.find((p) => p.id === activePresetId)?.name ||
+    (lastSyncProfile ? `${lastSyncProfile.playerName}'s Squad` : 'Current Baseline Squad');
 
   const inspectKitOp = inspectKitOpId ? OPERATORS_BY_ID.get(inspectKitOpId) || null : null;
   const inspectKitPotential = inspectKitOp
@@ -550,10 +864,10 @@ export default function App() {
           </div>
 
           {/* Center: Sharp Chamfered Navigation Tabs */}
-          <nav className="flex items-center gap-1 border border-ef-border bg-ef-panel p-0.5">
+          <nav className="ef-scroll-x flex max-w-full items-center gap-1 border border-ef-border bg-ef-panel p-0.5">
             <button
               onClick={() => setTab('optimizer')}
-              className={`px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-wider transition ${
+              className={`shrink-0 whitespace-nowrap px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-wider transition ${
                 tab === 'optimizer'
                   ? 'ef-chamfer-tr bg-ef-yellow text-ef-void'
                   : 'text-ef-muted hover:bg-ef-elevated hover:text-ef-ink'
@@ -563,7 +877,7 @@ export default function App() {
             </button>
             <button
               onClick={() => setTab('compare')}
-              className={`px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-wider transition ${
+              className={`shrink-0 whitespace-nowrap px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-wider transition ${
                 tab === 'compare'
                   ? 'ef-chamfer-tr bg-ef-yellow text-ef-void'
                   : 'text-ef-muted hover:bg-ef-elevated hover:text-ef-ink'
@@ -573,7 +887,7 @@ export default function App() {
             </button>
             <button
               onClick={() => setTab('roster')}
-              className={`px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-wider transition ${
+              className={`shrink-0 whitespace-nowrap px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-wider transition ${
                 tab === 'roster'
                   ? 'ef-chamfer-tr bg-ef-yellow text-ef-void'
                   : 'text-ef-muted hover:bg-ef-elevated hover:text-ef-ink'
@@ -581,24 +895,43 @@ export default function App() {
             >
               03 MANIFEST [{ownedOperators.length}/{GAME_DATA.meta.operatorCount}]
             </button>
+            <button
+              onClick={() => setTab('upgrades')}
+              className={`shrink-0 whitespace-nowrap px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-wider transition ${
+                tab === 'upgrades'
+                  ? 'ef-chamfer-tr bg-ef-yellow text-ef-void'
+                  : 'text-ef-muted hover:bg-ef-elevated hover:text-ef-ink'
+              }`}
+            >
+              04 UPGRADES
+            </button>
           </nav>
 
-          {/* Right: Persistent Baseline Telemetry Pill + Worker Beacon */}
-          <div className="flex items-center gap-2.5">
+          {/* Right: Sync Button + Persistent Baseline Telemetry Pill + Worker Beacon */}
+          <div className="flex items-center gap-2">
             {isComputing && (
               <span
                 title="Web Worker solver computing..."
                 className="inline-flex items-center gap-1.5 border border-ef-yellow/40 bg-ef-yellow/10 px-2 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-ef-yellow"
               >
                 <span className="ef-pulse-beacon h-2 w-2 bg-ef-yellow" />
-                SYNC
+                BUSY
               </span>
             )}
 
             <button
+              onClick={() => setSyncModalOpen(true)}
+              title="Sync account via Enka UID, SKPORT, or Phone Transfer Code"
+              className="ef-chamfer-sm inline-flex items-center gap-1.5 border border-ef-yellow/60 bg-ef-yellow/12 px-2.5 py-1.5 font-mono text-[10px] font-bold uppercase text-ef-yellow transition hover:bg-ef-yellow hover:text-ef-void"
+            >
+              <RefreshCw className="h-3 w-3" />
+              <span>{lastSyncProfile ? lastSyncProfile.playerName : 'SYNC UID'}</span>
+            </button>
+
+            <button
               onClick={() => setTab('compare')}
               title="Open Benchmark Progression Terminal"
-              className="ef-chamfer-sm inline-flex items-center gap-2 border border-ef-border-hi bg-ef-panel px-2.5 py-1.5 font-mono text-[11px] transition hover:border-ef-yellow"
+              className="ef-chamfer-sm hidden items-center gap-2 border border-ef-border-hi bg-ef-panel px-2.5 py-1.5 font-mono text-[11px] transition hover:border-ef-yellow sm:inline-flex"
             >
               <span className="text-[10px] uppercase text-ef-dim">BASE</span>
               <span className="font-bold tabular-nums text-ef-ink">
@@ -610,7 +943,20 @@ export default function App() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-[1600px] px-4 py-4">
+      <main className="mx-auto max-w-[1600px] px-3 py-4 sm:px-4">
+        {sharedBanner && (
+          <div className="mb-3 flex items-center justify-between gap-2 border border-ef-cyan/50 bg-ef-cyan/10 px-3 py-2 font-mono text-[11px] text-ef-cyan">
+            <span className="font-bold uppercase tracking-wide">{sharedBanner}</span>
+            <button
+              onClick={() => setSharedBanner(null)}
+              className="shrink-0 p-0.5 text-ef-cyan hover:text-ef-ink"
+              title="Dismiss"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
+
         {tab === 'roster' && (
           <RosterView
             ownedOperators={ownedOperators}
@@ -618,6 +964,7 @@ export default function App() {
             operatorPotentials={operatorPotentials}
             weaponPotentials={weaponPotentials}
             weaponCopies={weaponCopies}
+            operatorInvestments={operatorInvestments}
             onChangeOperators={setOwnedOperators}
             onChangeWeapons={setOwnedWeapons}
             onChangeOperatorPotential={(opId, pot) =>
@@ -630,42 +977,8 @@ export default function App() {
               setWeaponCopies((prev) => ({ ...prev, [wId]: copies }))
             }
             onInspectKit={(opId) => setInspectKitOpId(opId)}
-            onImportAll={(d) => {
-              if (!d || typeof d !== 'object' || Array.isArray(d)) return;
-              const rec = d as Record<string, unknown>;
-              if (Array.isArray(rec.ownedOperators)) {
-                const ops = [...new Set(rec.ownedOperators.filter((id): id is string => typeof id === 'string' && OPERATORS_BY_ID.has(id)))];
-                if (ops.length > 0) setOwnedOperators(ops);
-              }
-              if (Array.isArray(rec.ownedWeapons)) {
-                const wpns = [...new Set(rec.ownedWeapons.filter((id): id is string => typeof id === 'string' && WEAPONS_BY_ID.has(id)))];
-                setOwnedWeapons(wpns);
-              }
-              if (rec.operatorPotentials && typeof rec.operatorPotentials === 'object' && !Array.isArray(rec.operatorPotentials)) {
-                const clean: Record<string, number> = {};
-                for (const [k, v] of Object.entries(rec.operatorPotentials as Record<string, unknown>)) {
-                  const n = Number(v);
-                  if (OPERATORS_BY_ID.has(k) && Number.isFinite(n)) clean[k] = Math.max(0, Math.min(5, Math.round(n)));
-                }
-                setOperatorPotentials(clean);
-              }
-              if (rec.weaponPotentials && typeof rec.weaponPotentials === 'object' && !Array.isArray(rec.weaponPotentials)) {
-                const clean: Record<string, number> = {};
-                for (const [k, v] of Object.entries(rec.weaponPotentials as Record<string, unknown>)) {
-                  const n = Number(v);
-                  if (WEAPONS_BY_ID.has(k) && Number.isFinite(n)) clean[k] = Math.max(0, Math.min(5, Math.round(n)));
-                }
-                setWeaponPotentials(clean);
-              }
-              if (rec.weaponCopies && typeof rec.weaponCopies === 'object' && !Array.isArray(rec.weaponCopies)) {
-                const clean: Record<string, number> = {};
-                for (const [k, v] of Object.entries(rec.weaponCopies as Record<string, unknown>)) {
-                  const n = Number(v);
-                  if (WEAPONS_BY_ID.has(k) && Number.isFinite(n)) clean[k] = Math.max(1, Math.min(4, Math.round(n)));
-                }
-                setWeaponCopies(clean);
-              }
-            }}
+            onOpenSyncModal={() => setSyncModalOpen(true)}
+            onImportAll={(d) => handleImportTransferOrFile(d)}
           />
         )}
 
@@ -675,14 +988,67 @@ export default function App() {
             baselineEval={baselineEval}
             isBaselineComputing={isBaselineComputing}
             settings={settings}
-            onChangeBaseline={setBaseline}
+            onChangeBaseline={(next) => {
+              setBaseline(next);
+              setActivePresetId(null);
+            }}
             onInspectKit={(opId) => setInspectKitOpId(opId)}
             onSelectPilot={(opId) => {
               setControlledId(opId);
               setSelectedTeamId('');
               setTab('optimizer');
             }}
+            onOpenSyncModal={() => setSyncModalOpen(true)}
+            savedPresets={savedPresets}
+            activePresetId={activePresetId}
+            onLoadPreset={handleLoadPreset}
+            onSavePreset={handleSavePreset}
+            onDeletePreset={handleDeletePreset}
+            onCopyShareLink={handleShareBaseline}
+            shareCopied={shareCopied}
+            onShareTeam={handleShareTeam}
           />
+        )}
+
+        {tab === 'upgrades' && (
+          <div className="space-y-4">
+            <SavedPresetsBar
+              presets={savedPresets}
+              activePresetId={activePresetId}
+              onLoadPreset={handleLoadPreset}
+              onSaveCurrent={handleSavePreset}
+              onDeletePreset={handleDeletePreset}
+              onCopyShareLink={handleShareBaseline}
+              shareCopied={shareCopied}
+            />
+            <UpgradeLadderView
+              squadName={activePresetName}
+              baseline={baseline}
+              result={upgradeResult}
+              isComputing={isUpgradesComputing}
+              useAccountInvestment={useAccountInvestment}
+              hasSyncedInvestment={hasSyncedInvestment}
+              operatorInvestments={operatorInvestments}
+              onToggleAccountInvestment={setUseAccountInvestment}
+              onOpenSyncModal={() => setSyncModalOpen(true)}
+              onInspectKit={(opId) => setInspectKitOpId(opId)}
+              onApplySwapOperator={(oldOpId, newOpId) => {
+                if (!OPERATORS_BY_ID.has(newOpId)) return;
+                const mates = [...baseline.teammateIds];
+                const idx = oldOpId ? mates.indexOf(oldOpId) : -1;
+                if (idx >= 0) {
+                  mates[idx] = newOpId;
+                } else if (oldOpId === baseline.controlledId) {
+                  setBaseline({ ...baseline, controlledId: newOpId });
+                  return;
+                } else {
+                  mates[mates.length - 1] = newOpId;
+                }
+                setBaseline({ ...baseline, teammateIds: mates });
+                setActivePresetId(null);
+              }}
+            />
+          </div>
         )}
 
         {tab === 'optimizer' && (
@@ -769,7 +1135,7 @@ export default function App() {
                 </div>
 
                 {/* Center: Role Mode + Roster & Weapon Pool Toggles */}
-                <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                <div className="flex min-w-0 flex-wrap items-center gap-1.5 xl:shrink-0">
                   <div className="inline-flex border border-ef-border bg-ef-well p-0.5 font-mono text-[10px]">
                     <button
                       onClick={() => setRoleMode('pilot')}
@@ -1084,10 +1450,23 @@ export default function App() {
                   index="02"
                   title="RANKED SQUADS"
                   right={
-                    <span className="whitespace-nowrap tabular-nums">
-                      {searchResult.evaluatedCount.toLocaleString()} ·{' '}
-                      {Math.round(searchResult.elapsedMs)}ms
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className="whitespace-nowrap tabular-nums">
+                        {searchResult.evaluatedCount.toLocaleString()} ·{' '}
+                        {Math.round(searchResult.elapsedMs)}ms
+                      </span>
+                      <button
+                        onClick={() => setMobileSquadsOpen((v) => !v)}
+                        className="inline-flex items-center gap-1 border border-ef-border-hi bg-ef-well px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-ef-yellow lg:hidden"
+                      >
+                        {mobileSquadsOpen ? 'HIDE ALL' : `ALL ${searchResult.teams.length}`}
+                        {mobileSquadsOpen ? (
+                          <ChevronUp className="h-3 w-3" />
+                        ) : (
+                          <ChevronDown className="h-3 w-3" />
+                        )}
+                      </button>
+                    </div>
                   }
                 />
 
@@ -1117,6 +1496,7 @@ export default function App() {
                   <div className={`space-y-2 transition-opacity ${isSearching ? 'opacity-70' : 'opacity-100'}`}>
                     {searchResult.teams.map((team, idx) => {
                       const active = selectedTeam?.id === team.id;
+                      const hiddenOnMobile = !mobileSquadsOpen && !active && idx > 2;
                       const pilotMember =
                         team.members.find((m) => m.operator.id === team.controlledId) ||
                         team.members[0];
@@ -1139,6 +1519,8 @@ export default function App() {
                           key={team.id}
                           onClick={() => setSelectedTeamId(team.id)}
                           className={`relative w-full border p-3 text-left transition ${
+                            hiddenOnMobile ? 'hidden lg:block' : ''
+                          } ${
                             active
                               ? 'ef-frame ef-chamfer-br border-ef-yellow bg-ef-elevated'
                               : 'border-ef-border bg-ef-panel hover:border-ef-border-hi hover:bg-ef-elevated/60'
@@ -1277,6 +1659,8 @@ export default function App() {
                     baselineDps={baselineDps}
                     baselineLabel="Baseline"
                     onSetAsBaseline={handlePinTeamAsBaseline}
+                    onShareTeam={handleShareTeam}
+                    shareCopied={shareCopied}
                     onSelectPilot={(id) => {
                       setControlledId(id);
                       setSelectedTeamId('');
@@ -1332,6 +1716,26 @@ export default function App() {
         levelPreset={levelPreset}
         ownedWeaponIds={ownedWpnSet}
         onClose={() => setInspectKitOpId(null)}
+      />
+
+      <AccountSyncModal
+        open={syncModalOpen}
+        lastSyncProfile={lastSyncProfile}
+        onClose={() => setSyncModalOpen(false)}
+        onApplySync={handleApplyAccountSync}
+        getTransferPayload={() => ({
+          ownedOperators,
+          ownedWeapons,
+          operatorPotentials,
+          weaponPotentials,
+          weaponCopies,
+          operatorInvestments,
+          useAccountInvestment,
+          baseline,
+          savedPresets,
+          exportedAt: new Date().toISOString(),
+        })}
+        onImportTransferOrFile={handleImportTransferOrFile}
       />
     </div>
   );

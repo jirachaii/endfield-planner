@@ -4,7 +4,9 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const RAW_DIR = path.resolve(__dirname, '../raw-data/TableCfg');
+const ENKA_RAW_DIR = path.resolve(__dirname, '../raw-data/enka');
 const OUT_FILE = path.resolve(__dirname, '../src/data/game-data.json');
+const ENKA_OUT_FILE = path.resolve(__dirname, '../src/data/enka-id-map.json');
 fs.mkdirSync(path.dirname(OUT_FILE), { recursive: true });
 
 const loadSafe = (file) =>
@@ -527,10 +529,36 @@ for (const [eid, e] of Object.entries(equips)) {
 }
 gearPieces.sort((a, b) => a.part.localeCompare(b.part) || a.suitName.localeCompare(b.suitName) || a.name.localeCompare(b.name));
 
+let compiledAt = new Date().toISOString();
+if (!process.argv.includes('--touch') && fs.existsSync(OUT_FILE)) {
+  try {
+    const prev = JSON.parse(fs.readFileSync(OUT_FILE, 'utf8'));
+    if (
+      prev?.meta?.compiledAt &&
+      JSON.stringify({
+        operators: prev.operators,
+        weapons: prev.weapons,
+        gearSuits: prev.gearSuits,
+        gearPieces: prev.gearPieces,
+      }) ===
+        JSON.stringify({
+          operators,
+          weapons,
+          gearSuits,
+          gearPieces,
+        })
+    ) {
+      compiledAt = prev.meta.compiledAt;
+    }
+  } catch {
+    // ignore corrupt previous output
+  }
+}
+
 const compiled = {
   meta: {
     source: 'rmxlinux/EndfieldData',
-    compiledAt: new Date().toISOString(),
+    compiledAt,
     operatorCount: operators.length,
     weaponCount: weapons.length,
     gearSuitCount: gearSuits.length,
@@ -545,3 +573,87 @@ const compiled = {
 fs.writeFileSync(OUT_FILE, JSON.stringify(compiled, null, 2));
 console.log('Compiled game-data.json:', compiled.meta);
 console.log('Size:', Math.round(fs.statSync(OUT_FILE).size / 1024), 'KB');
+
+// 5. Compile Enka Numeric ID Map (src/data/enka-id-map.json)
+const enkaFiles = ['avatars.json', 'weapons.json', 'equips.json', 'gems.json'];
+if (enkaFiles.every((f) => fs.existsSync(path.join(ENKA_RAW_DIR, f)))) {
+  const loadEnka = (file) => JSON.parse(fs.readFileSync(path.join(ENKA_RAW_DIR, file), 'utf8'));
+  const enkaAvatarsRaw = loadEnka('avatars.json');
+  const enkaWeaponsRaw = loadEnka('weapons.json');
+  const enkaEquipsRaw = loadEnka('equips.json');
+  const enkaGemsRaw = loadEnka('gems.json');
+
+  // Index EquipTable entries by ItemTable iconId to disambiguate variants sharing an icon
+  const equipsByIconId = new Map();
+  for (const [eid, e] of Object.entries(equips)) {
+    const iconId = items[eid]?.iconId || eid;
+    if (!equipsByIconId.has(iconId)) equipsByIconId.set(iconId, []);
+    equipsByIconId.get(iconId).push([eid, e]);
+  }
+
+  const avatarsMap = {};
+  for (const [numId, entry] of Object.entries(enkaAvatarsRaw)) {
+    if (entry?.StrId) {
+      avatarsMap[numId] = entry.StrId;
+    }
+  }
+
+  const weaponsMap = {};
+  for (const [numId, entry] of Object.entries(enkaWeaponsRaw)) {
+    if (entry?.Icon) {
+      weaponsMap[numId] = path.basename(entry.Icon, '.png');
+    }
+  }
+
+  const equipsMap = {};
+  for (const [numId, entry] of Object.entries(enkaEquipsRaw?.Items || {})) {
+    if (!entry?.Icon) continue;
+    const iconBase = path.basename(entry.Icon, '.png');
+    const sharedCandidates = equipsByIconId.get(iconBase);
+    let resolvedId = iconBase;
+    if (sharedCandidates && sharedCandidates.length > 1 && Array.isArray(entry.AttrModifiers)) {
+      const enkaNonDef = entry.AttrModifiers.filter((m) => m.AttrType !== 3);
+      const exact = sharedCandidates.find(([, eqEntry]) => {
+        if (entry.SuitId && eqEntry.suitID && entry.SuitId !== eqEntry.suitID) return false;
+        const tblMods = eqEntry.displayAttrModifiers || [];
+        if (tblMods.length !== enkaNonDef.length) return false;
+        return enkaNonDef.every((em) =>
+          tblMods.some(
+            (tm) =>
+              tm.attrType === em.AttrType &&
+              Math.abs((tm.attrValue ?? 0) - (em.Values?.[0] ?? 0)) < 1e-4
+          )
+        );
+      });
+      if (exact) resolvedId = exact[0];
+    }
+    equipsMap[numId] = resolvedId;
+  }
+
+  const gemTermsMap = {};
+  for (const [numId, entry] of Object.entries(enkaGemsRaw?.TermNums || {})) {
+    if (entry?.TagId !== undefined && entry?.TermType !== undefined) {
+      gemTermsMap[numId] = {
+        termType: entry.TermType,
+        tagId: entry.TagId,
+      };
+    }
+  }
+
+  const enkaIdMap = {
+    avatars: avatarsMap,
+    weapons: weaponsMap,
+    equips: equipsMap,
+    gemTerms: gemTermsMap,
+  };
+
+  fs.writeFileSync(ENKA_OUT_FILE, JSON.stringify(enkaIdMap, null, 2) + '\n');
+  console.log('Compiled enka-id-map.json:', {
+    avatars: Object.keys(avatarsMap).length,
+    weapons: Object.keys(weaponsMap).length,
+    equips: Object.keys(equipsMap).length,
+    gemTerms: Object.keys(gemTermsMap).length,
+  });
+} else {
+  console.warn('Skipped enka-id-map.json (raw-data/enka/*.json missing; run npm run fetch:data)');
+}

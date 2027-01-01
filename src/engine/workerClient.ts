@@ -1,5 +1,6 @@
 import {
   computeMemberAlternatives,
+  computeUpgradeLadder,
   evaluateBaselineSquad,
   findBestTeams,
   generateRotationGuide,
@@ -16,6 +17,7 @@ import type {
   MemberAlternatives,
   OptimizerSettings,
   TeamResult,
+  UpgradeLadderResult,
 } from '../types';
 
 interface QueuedJob<T> {
@@ -39,10 +41,12 @@ const channels: {
   findBestTeams: ActionChannel<FindBestTeamsResult>;
   evaluateBaselineSquad: ActionChannel<BaselineEvalResult | null>;
   computeMemberAlternatives: ActionChannel<MemberAlternatives>;
+  computeUpgradeLadder: ActionChannel<UpgradeLadderResult>;
 } = {
   findBestTeams: { latestSeqId: 0, inFlight: null, pending: null },
   evaluateBaselineSquad: { latestSeqId: 0, inFlight: null, pending: null },
   computeMemberAlternatives: { latestSeqId: 0, inFlight: null, pending: null },
+  computeUpgradeLadder: { latestSeqId: 0, inFlight: null, pending: null },
 };
 
 function getOrCreateWorker(): Worker | null {
@@ -206,6 +210,21 @@ export function computeMemberAlternativesAsync(
   );
 }
 
+/**
+ * Runs `computeUpgradeLadder` asynchronously inside the Optimizer Web Worker with automatic
+ * monotonic `seqId` request coalescing. Resolves to `null` if superseded by a newer call.
+ */
+export function computeUpgradeLadderAsync(
+  baseline: BaselineSquad,
+  settings: OptimizerSettings
+): Promise<UpgradeLadderResult | null> {
+  return enqueueCoalesced(
+    'computeUpgradeLadder',
+    (seqId) => ({ type: 'computeUpgradeLadder', seqId, baseline, settings }),
+    () => computeUpgradeLadder(baseline, settings)
+  );
+}
+
 export function terminateOptimizerWorker(): void {
   if (sharedWorker) {
     sharedWorker.terminate();
@@ -219,6 +238,7 @@ export const optimizerWorkerClient = {
   findBestTeams: findBestTeamsAsync,
   evaluateBaselineSquad: evaluateBaselineSquadAsync,
   computeMemberAlternatives: computeMemberAlternativesAsync,
+  computeUpgradeLadder: computeUpgradeLadderAsync,
   generateRotationGuide,
   terminate: terminateOptimizerWorker,
 };

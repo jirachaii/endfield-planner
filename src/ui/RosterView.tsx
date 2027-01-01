@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
-import { BookOpen, Check, Download, RotateCcw, Search, Upload } from 'lucide-react';
+import { BookOpen, Check, Download, RefreshCw, RotateCcw, Search, Upload } from 'lucide-react';
 import { GAME_DATA } from '../engine/optimizer';
-import type { Element, WeaponType } from '../types';
+import type { Element, OperatorInvestment, WeaponType } from '../types';
 import { ELEMENT_STYLES, RARITY_BAR_COLORS, RARITY_COLORS } from './constants';
 import { EssenceIcon, WeaponIcon } from './components/ItemIcon';
 import { OperatorPlate } from './components/OperatorPlate';
@@ -14,18 +14,21 @@ interface RosterViewProps {
   operatorPotentials: Record<string, number>;
   weaponPotentials: Record<string, number>;
   weaponCopies: Record<string, number>;
+  operatorInvestments?: Record<string, OperatorInvestment>;
   onChangeOperators: (ids: string[]) => void;
   onChangeWeapons: (ids: string[]) => void;
   onChangeOperatorPotential: (opId: string, pot: number) => void;
   onChangeWeaponPotential: (weaponId: string, pot: number) => void;
   onChangeWeaponCopies: (weaponId: string, copies: number) => void;
   onInspectKit?: (opId: string) => void;
+  onOpenSyncModal?: () => void;
   onImportAll?: (data: {
     ownedOperators?: string[];
     ownedWeapons?: string[];
     operatorPotentials?: Record<string, number>;
     weaponPotentials?: Record<string, number>;
     weaponCopies?: Record<string, number>;
+    operatorInvestments?: Record<string, OperatorInvestment>;
   }) => void;
 }
 
@@ -52,12 +55,14 @@ export function RosterView({
   operatorPotentials,
   weaponPotentials,
   weaponCopies,
+  operatorInvestments = {},
   onChangeOperators,
   onChangeWeapons,
   onChangeOperatorPotential,
   onChangeWeaponPotential,
   onChangeWeaponCopies,
   onInspectKit,
+  onOpenSyncModal,
   onImportAll,
 }: RosterViewProps) {
   const [subTab, setSubTab] = useState<'operators' | 'weapons'>('operators');
@@ -147,6 +152,7 @@ export function RosterView({
         operatorPotentials,
         weaponPotentials,
         weaponCopies,
+        operatorInvestments,
         exportedAt: new Date().toISOString(),
       },
       null,
@@ -225,6 +231,14 @@ export function RosterView({
               <span className="border border-ef-yellow/50 bg-ef-yellow/10 px-2 py-1 font-mono text-[10px] font-bold text-ef-yellow">
                 {importStatus}
               </span>
+            )}
+            {onOpenSyncModal && (
+              <button
+                onClick={onOpenSyncModal}
+                className="ef-chamfer-sm inline-flex items-center gap-1.5 bg-ef-yellow px-3 py-1.5 font-mono text-[11px] font-bold uppercase text-ef-void transition hover:bg-ef-yellow-hot"
+              >
+                <RefreshCw className="h-3.5 w-3.5" /> SYNC UID / SKPORT
+              </button>
             )}
             <button
               onClick={handleExport}
@@ -497,6 +511,18 @@ export function RosterView({
                             <span className="truncate">{op.profession}</span>
                           </span>
                         </div>
+                        {operatorInvestments[op.id] && (
+                          <div className="mt-1 inline-flex items-center gap-1 border border-ef-cyan/35 bg-ef-cyan/10 px-1.5 py-0.2 font-mono text-[9px] tabular-nums text-ef-cyan">
+                            <span>LV{operatorInvestments[op.id].level}</span>
+                            <span>·</span>
+                            <span>
+                              {operatorInvestments[op.id].skillLevels.basic}/
+                              {operatorInvestments[op.id].skillLevels.battle}/
+                              {operatorInvestments[op.id].skillLevels.combo}/
+                              {operatorInvestments[op.id].skillLevels.ultimate}
+                            </span>
+                          </div>
+                        )}
                       </div>
                     </button>
 

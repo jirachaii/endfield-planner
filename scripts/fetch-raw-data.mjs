@@ -5,8 +5,11 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const BASE = 'https://raw.githubusercontent.com/rmxlinux/EndfieldData/main/TableCfg';
 const OUT_DIR = path.resolve(__dirname, '../raw-data/TableCfg');
+const ENKA_BASE = 'https://raw.githubusercontent.com/EnkaNetwork/API-docs/master/store/ef';
+const ENKA_OUT_DIR = path.resolve(__dirname, '../raw-data/enka');
 const FORCE = process.argv.includes('--force') || process.argv.includes('-f');
 fs.mkdirSync(OUT_DIR, { recursive: true });
+fs.mkdirSync(ENKA_OUT_DIR, { recursive: true });
 
 const FILES = [
   'CharacterTable.json',
@@ -44,25 +47,32 @@ const FILES = [
   'I18nTextTable_EN.json',
 ];
 
-async function download(file) {
-  const dest = path.join(OUT_DIR, file);
+const ENKA_FILES = ['avatars.json', 'weapons.json', 'equips.json', 'gems.json'];
+
+async function downloadFrom(baseUrl, outDir, labelPrefix, file) {
+  const dest = path.join(outDir, file);
+  const label = labelPrefix ? `${labelPrefix}/${file}` : file;
   if (!FORCE && fs.existsSync(dest) && fs.statSync(dest).size > 10) {
-    console.log(`SKIP ${file} (cached; pass --force to refresh)`);
+    console.log(`SKIP ${label} (cached; pass --force to refresh)`);
     return;
   }
-  const url = `${BASE}/${file}`;
+  const url = `${baseUrl}/${file}`;
   const res = await fetch(url, { headers: { 'User-Agent': 'endfield-planner' } });
   if (!res.ok) {
-    console.error(`FAIL ${file}: HTTP ${res.status}`);
+    console.error(`FAIL ${label}: HTTP ${res.status}`);
     return;
   }
   const buf = Buffer.from(await res.arrayBuffer());
   fs.writeFileSync(dest, buf);
-  console.log(`OK   ${file} (${Math.round(buf.length / 1024)} KB)`);
+  console.log(`OK   ${label} (${Math.round(buf.length / 1024)} KB)`);
 }
 
-// Download in batches of 6
+// Download TableCfg in batches of 6
 for (let i = 0; i < FILES.length; i += 6) {
-  await Promise.all(FILES.slice(i, i + 6).map(download));
+  await Promise.all(FILES.slice(i, i + 6).map((f) => downloadFrom(BASE, OUT_DIR, '', f)));
 }
+
+// Download Enka Network store files
+await Promise.all(ENKA_FILES.map((f) => downloadFrom(ENKA_BASE, ENKA_OUT_DIR, 'enka', f)));
+
 console.log('Done.');

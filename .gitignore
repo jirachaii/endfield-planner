@@ -1,6 +1,7 @@
 node_modules/
 dist/
 raw-data/
+skport-manifest.json
 .cloudflare/
 cloudflare.config.ts
 *.tsbuildinfo

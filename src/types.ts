@@ -308,6 +308,42 @@ export interface OperatorKit {
     reactionMultBonus?: number;
     summary: string;
   };
+  /** True when auto-generated from raw game tables for a brand-new patch operator without bespoke passive modeling yet */
+  isProvisional?: boolean;
+}
+
+export interface OperatorSkillLevels {
+  basic: number;
+  battle: number;
+  combo: number;
+  ultimate: number;
+}
+
+export type GearSlotKey = 'body' | 'gloves' | 'kit1' | 'kit2';
+
+export interface OperatorInvestment {
+  /** Operator level (1..90) */
+  level: number;
+  /** Promotion / breakthrough phase (0..4) */
+  promotion?: number;
+  /** Individual skill levels (1..12) */
+  skillLevels: OperatorSkillLevels;
+  /** Currently equipped weapon ID */
+  equippedWeaponId?: string;
+  /** Currently equipped weapon level (1..90) */
+  equippedWeaponLevel?: number;
+  /** Currently equipped weapon potential / refine level (0..5) */
+  equippedWeaponRefine?: number;
+  /** Attached Essence term ranks (3 slots, typically 1..6; e.g. [6,6,3] = maxed) */
+  essenceRanks?: [number, number, number];
+  /** Currently equipped 3+1 T4 gear IDs */
+  equippedGear?: CustomGearOverride;
+  /** Per-slot average artifice rank (0..3) */
+  gearArtificeBySlot?: Partial<Record<GearSlotKey, number>>;
+  /** Where this snapshot came from */
+  source?: 'enka' | 'skport' | 'manual';
+  /** ISO timestamp of last sync */
+  updatedAt?: string;
 }
 
 export type WeaponInvestment = 'no_essence' | 'p0_essence' | 'p5_essence';
@@ -354,6 +390,10 @@ export interface OptimizerSettings {
   targetMode?: TargetMode;
   /** 'lv90' = Lv90 Break 4 / Skill 12 / Wpn Lv90; 'lv80' = Lv80 Break 3 / Skill 9 / Wpn Lv80 (default: 'lv90') */
   levelPreset?: LevelPreset;
+  /** Optional per-operator synced/custom investment (levels, skills, artifice, essence ranks) */
+  operatorInvestments?: Record<string, OperatorInvestment>;
+  /** When true, apply per-operator synced levels, skill ranks, artifice, and essence ranks instead of uniform preset */
+  useAccountInvestment?: boolean;
 }
 
 export interface GearLoadout {
@@ -407,6 +447,8 @@ export interface MemberResult {
   comboTriggered: boolean;
   comboTriggerReason: string;
   activeBuffsProvided: string[];
+  /** True when operator is using an auto-extracted Day-1 provisional kit */
+  isProvisional?: boolean;
 }
 
 export interface RotationStep {
@@ -487,4 +529,87 @@ export interface FindBestTeamsResult {
 export interface BaselineEvalResult {
   currentAsIs: TeamResult;
   sameTeamOptimized: TeamResult;
+}
+
+export interface SavedSquadPreset {
+  id: string;
+  name: string;
+  controlledId: string;
+  teammateIds: string[];
+  customWeapons: Record<string, string>;
+  customGear: Record<string, CustomGearOverride>;
+  createdAt: string;
+}
+
+export type UpgradeEffortTier = 'free' | 'low' | 'medium' | 'high';
+
+export type UpgradeCategory =
+  | 'swap_op'
+  | 'swap_weapon'
+  | 'swap_gear'
+  | 'artifice'
+  | 'essence'
+  | 'level_skills'
+  | 'build_owned'
+  | 'pull_weapon'
+  | 'pull_op'
+  | 'pull_potential';
+
+export interface UpgradeRecommendation {
+  id: string;
+  tier: UpgradeEffortTier;
+  category: UpgradeCategory;
+  title: string;
+  detail: string;
+  operatorId?: string;
+  weaponId?: string;
+  gearPieceId?: string;
+  dpsGain: number;
+  dpsGainPct: number;
+  newTotalDps: number;
+  effortLabel: string;
+}
+
+export interface PotentialBreakpoint {
+  operatorId: string;
+  operatorName: string;
+  currentPot: number;
+  /** Team DPS at each potential level P0..P5 */
+  dpsByPot: [number, number, number, number, number, number];
+}
+
+export interface UpgradeLadderResult {
+  currentDps: number;
+  currentTeam: TeamResult;
+  recommendations: UpgradeRecommendation[];
+  potentialBreakpoints: PotentialBreakpoint[];
+  elapsedMs: number;
+}
+
+export interface AccountSyncProfile {
+  source: 'enka' | 'skport';
+  playerName: string;
+  uid: string;
+  region?: string;
+  authorityLevel?: number;
+  worldLevel?: number;
+  reportedOperatorCount?: number;
+  reportedWeaponCount?: number;
+  syncedAt: string;
+  /** Operators discovered in this sync */
+  ownedOperators: string[];
+  /** Equipped weapons discovered in this sync */
+  ownedWeapons: string[];
+  /** Operator potentials P0..P5 */
+  operatorPotentials: Record<string, number>;
+  /** Weapon potentials / refines P0..P5 */
+  weaponPotentials: Record<string, number>;
+  /** Detected copy counts when multiple operators equip the same 6★ simultaneously */
+  weaponCopies: Record<string, number>;
+  /** Per-operator levels, skills, equipped weapons, essences, and gear artifice */
+  operatorInvestments: Record<string, OperatorInvestment>;
+  /** If 4 showcase/featured ops were found, suggests a baseline squad */
+  suggestedBaseline?: BaselineSquad;
+  /** Optional live stamina info from SKPORT */
+  stamina?: { current: number; max: number };
 }

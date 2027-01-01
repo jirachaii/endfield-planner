@@ -255,3 +255,88 @@
 ::-webkit-scrollbar-corner {
   background: #0B0C0E;
 }
+
+/* Smooth Horizontal Scroll Strip (Mobile Nav Tabs, Filter Chips, Preset Bars) */
+.ef-scroll-x {
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  scroll-behavior: smooth;
+  scrollbar-width: thin;
+  scrollbar-color: #262930 transparent;
+}
+
+.ef-scroll-x::-webkit-scrollbar {
+  height: 3px;
+}
+
+.ef-scroll-x::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.ef-scroll-x::-webkit-scrollbar-thumb {
+  background: #262930;
+}
+
+.ef-scroll-x::-webkit-scrollbar-thumb:hover {
+  background: #3B404B;
+}
+
+/* Touch-Friendly Tap Targets & Safe-Area Inset Helpers */
+button,
+[role="button"],
+a,
+select,
+input,
+summary {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: rgba(255, 230, 0, 0.14);
+}
+
+.ef-tap {
+  min-height: 36px;
+}
+
+@media (pointer: coarse) {
+  .ef-tap {
+    min-height: 40px;
+  }
+}
+
+.ef-safe-px {
+  padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
+  padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
+}
+
+.ef-safe-pb {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+}
+
+/* Mobile Viewport Refinements (390px+ Zero Horizontal Overflow) */
+html,
+body {
+  overflow-x: clip;
+}
+
+.ef-frame {
+  min-width: 0;
+  max-width: 100%;
+}
+
+@media (max-width: 640px) {
+  body {
+    background-attachment: scroll;
+  }
+
+  .ef-chamfer-md {
+    clip-path: polygon(
+      0 0,
+      calc(100% - 8px) 0,
+      100% 8px,
+      100% 100%,
+      8px 100%,
+      0 calc(100% - 8px)
+    );
+  }
+}

@@ -6,6 +6,7 @@ import {
   ChevronUp,
   Copy,
   Pin,
+  Share2,
   Shield,
   Sparkles,
   Zap,
@@ -43,6 +44,8 @@ interface TeamDetailProps {
   baselineDps?: number;
   baselineLabel?: string;
   onSetAsBaseline?: (team: TeamResult) => void;
+  onShareTeam?: (team: TeamResult) => void;
+  shareCopied?: boolean;
   onSelectPilot?: (opId: string) => void;
   onInspectKit?: (opId: string) => void;
 }
@@ -226,6 +229,14 @@ function MemberDossier({
                     <ProfessionIcon profession={member.operator.profession} size={10} />
                     {member.operator.profession}
                   </span>
+                  {member.isProvisional && (
+                    <span
+                      title="Auto-extracted Day-1 provisional kit from official game tables — bespoke passives pending."
+                      className="border border-ef-warn/60 bg-ef-warn/15 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-ef-warn"
+                    >
+                      PROVISIONAL KIT
+                    </span>
+                  )}
                 </div>
 
                 <div className="mt-1 flex flex-wrap items-baseline gap-2">
@@ -738,6 +749,8 @@ export function TeamDetail({
   baselineDps,
   baselineLabel,
   onSetAsBaseline,
+  onShareTeam,
+  shareCopied = false,
   onSelectPilot,
   onInspectKit,
 }: TeamDetailProps) {
@@ -883,6 +896,20 @@ export function TeamDetail({
               {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
               {copied ? 'COPIED ✓' : 'COPY SUMMARY'}
             </button>
+
+            {onShareTeam && (
+              <button
+                onClick={() => onShareTeam(team)}
+                className={`ef-chamfer-sm inline-flex items-center gap-1.5 border px-3 py-1.5 font-mono text-[11px] font-bold uppercase transition ${
+                  shareCopied
+                    ? 'border-ef-ok bg-ef-ok text-ef-void'
+                    : 'border-ef-cyan/50 bg-ef-cyan/10 text-ef-cyan hover:bg-ef-cyan hover:text-ef-void'
+                }`}
+              >
+                {shareCopied ? <Check className="h-3.5 w-3.5" /> : <Share2 className="h-3.5 w-3.5" />}
+                {shareCopied ? 'LINK COPIED ✓' : 'SHARE LINK'}
+              </button>
+            )}
 
             {onSetAsBaseline && (
               <button

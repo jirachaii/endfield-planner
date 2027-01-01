@@ -1,0 +1,58 @@
+name: Sync Endfield Game Data & Assets
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 9 * * 1'
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  sync-data:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Fetch latest TableCfg & Enka store tables
+        run: npm run fetch:data:force
+
+      - name: Compile game-data.json & enka-id-map.json
+        run: npm run build:data
+
+      - name: Sync new WebP operator/weapon/gear icons
+        run: npm run fetch:assets
+
+      - name: Check patch engine coverage & generate PR summary
+        run: npm run check:coverage -- --write-summary patch-summary.md
+
+      - name: Verify optimizer math & meta benchmarks
+        run: npm run test:benchmarks
+
+      - name: Verify production TypeScript & Vite build
+        run: npm run build
+
+      - name: Create or update Pull Request
+        uses: peter-evans/create-pull-request@v7
+        with:
+          commit-message: 'chore(data): sync EndfieldData & assets'
+          title: 'chore(data): sync EndfieldData & assets'
+          body-path: patch-summary.md
+          branch: chore/sync-endfield-data
+          delete-branch: true
+          add-paths: |
+            src/data/game-data.json
+            src/data/enka-id-map.json
+            src/data/asset-manifest.json
+            public/assets

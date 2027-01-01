@@ -1,4 +1,11 @@
-import type { OperatorKit } from '../types';
+import type {
+  ComboTrigger,
+  Element,
+  OperatorKit,
+  OperatorRaw,
+  SkillGroupRaw,
+  StatusTag,
+} from '../types';
 
 /**
  * Structured combat kit definitions for all 36 playable Arknights: Endfield operators.
@@ -1647,3 +1654,211 @@ export const OPERATOR_KITS: Record<string, OperatorKit> = {
     },
   },
 };
+
+export function isProvisionalOperator(opId: string): boolean {
+  return !(opId in OPERATOR_KITS);
+}
+
+function extractGroupElement(group: SkillGroupRaw | undefined, fallback: Element): Element {
+  const desc = group?.desc || '';
+  if (/Heat DMG/i.test(desc)) return 'Heat';
+  if (/Electric DMG/i.test(desc)) return 'Electric';
+  if (/Cryo DMG/i.test(desc)) return 'Cryo';
+  if (/Nature DMG/i.test(desc)) return 'Nature';
+  if (/Physical DMG/i.test(desc)) return 'Physical';
+  return fallback;
+}
+
+function extractGroupInflicts(group: SkillGroupRaw | undefined): StatusTag[] {
+  const desc = group?.desc || '';
+  if (!desc) return [];
+  const tags: StatusTag[] = [];
+  const add = (t: StatusTag) => {
+    if (!tags.includes(t)) tags.push(t);
+  };
+  if (/Electric Infliction/i.test(desc)) add('electric_inflict');
+  if (/Heat Infliction/i.test(desc)) add('heat_inflict');
+  if (/Cryo Infliction/i.test(desc)) add('cryo_inflict');
+  if (/Nature Infliction/i.test(desc)) add('nature_inflict');
+  if (/Electrification/i.test(desc)) add('electrification');
+  if (/Combustion/i.test(desc)) add('combustion');
+  if (/Solidification/i.test(desc)) add('solidification');
+  if (/Corrosion/i.test(desc)) add('corrosion');
+  if (/Arts Burst/i.test(desc)) add('arts_burst');
+  if (/\bLift\b/i.test(desc)) add('lift');
+  if (/Knock\s*Down/i.test(desc)) add('knockdown');
+  if (/\bCrush\b/i.test(desc)) add('crush');
+  if (/\bBreach\b/i.test(desc)) add('breach');
+  if (/Vulnerability/i.test(desc)) add('vulnerability');
+  if (/Susceptibility/i.test(desc)) add('susceptibility');
+  if (/\bAmp\b/i.test(desc)) add('amp');
+  if (/\bShield\b/i.test(desc)) add('shield');
+  if (/restores?\s+.*HP|\bheals?\b/i.test(desc)) add('heal');
+  if (/recovers?\s+.*SP/i.test(desc)) add('sp_recover');
+  return tags;
+}
+
+function extractSkillMultiplier(group: SkillGroupRaw | undefined, fallbackMult: number): number {
+  const sub = group?.skills?.[0];
+  const bb = sub?.bbLv12;
+  const desc = group?.desc || '';
+  const mentionsDmg = /DMG|damage/i.test(desc);
+  if (!bb) return mentionsDmg ? fallbackMult : 0;
+
+  const entries = Object.entries(bb);
+  const displayScales = entries.filter(
+    ([k, v]) =>
+      (k.startsWith('display_atk_scale') || k.startsWith('atk_scale_display')) &&
+      !k.includes('_per_') &&
+      typeof v === 'number' &&
+      v > 0 &&
+      v <= 30
+  );
+  if (displayScales.length > 0) {
+    return Math.round(displayScales.reduce((s, [, v]) => s + v, 0) * 100) / 100;
+  }
+
+  const rawScales = entries.filter(
+    ([k, v]) =>
+      (k.startsWith('atk_scale') || k.startsWith('dmg_rate') || k.startsWith('damage_scale')) &&
+      !k.includes('display') &&
+      !k.includes('_per_') &&
+      typeof v === 'number' &&
+      v > 0 &&
+      v <= 30
+  );
+
+  if (rawScales.length > 0) {
+    let sum = rawScales.reduce((s, [, v]) => s + v, 0);
+    if (
+      rawScales.length === 1 &&
+      typeof bb.duration === 'number' &&
+      typeof bb.interval === 'number' &&
+      bb.interval > 0 &&
+      bb.duration > bb.interval
+    ) {
+      const ticks = Math.min(12, Math.max(1, Math.round(bb.duration / bb.interval)));
+      sum *= ticks;
+    }
+    return Math.round(Math.min(25, sum) * 100) / 100;
+  }
+
+  return mentionsDmg ? fallbackMult : 0;
+}
+
+function extractPoise(group: SkillGroupRaw | undefined, fallbackPoise: number): number {
+  const bb = group?.skills?.[0]?.bbLv12;
+  if (!bb) return fallbackPoise;
+  const val = bb.poise ?? bb.attack_poise ?? bb.poise_1;
+  return typeof val === 'number' && val >= 0 ? val : fallbackPoise;
+}
+
+function inferComboTrigger(group: SkillGroupRaw | undefined): {
+  trigger: ComboTrigger;
+  label: string;
+} {
+  const desc = group?.desc || '';
+  if (/Final Strike/i.test(desc)) {
+    return { trigger: 'controlled_final_strike', label: 'Controlled Final Strike' };
+  }
+  if (/Arts Reaction|Electrification|Combustion|Solidification|Corrosion/i.test(desc)) {
+    return { trigger: 'on_arts_reaction', label: 'Squad Arts Reaction' };
+  }
+  if (/Infliction/i.test(desc)) {
+    return { trigger: 'on_arts_infliction', label: 'Squad Arts Infliction' };
+  }
+  if (/Vulnerability|Lift|Knock\s*Down/i.test(desc)) {
+    return { trigger: 'on_vulnerability', label: 'Vulnerability applied' };
+  }
+  if (/Stagger/i.test(desc)) {
+    return { trigger: 'on_stagger', label: 'Enemy Stagger' };
+  }
+  return { trigger: 'controlled_final_strike', label: 'Auto-detected Combo Trigger' };
+}
+
+/**
+ * Day-1 Provisional Kit Auto-Fallback: extracts real multipliers, SP/Ultimate energy costs,
+ * cooldowns, stagger, and status tags directly from compiled official game tables whenever a
+ * brand-new patch operator lands before bespoke passive modeling is added.
+ */
+export function buildProvisionalKit(op: OperatorRaw): OperatorKit {
+  const bsGroup = op.skills.battle;
+  const cbGroup = op.skills.combo;
+  const ultGroup = op.skills.ultimate;
+
+  const bsSub = bsGroup?.skills?.[0];
+  const cbSub = cbGroup?.skills?.[0];
+  const ultSub = ultGroup?.skills?.[0];
+
+  const spCost = bsSub?.cost && bsSub.cost > 0 ? bsSub.cost : 100;
+  const bsBb = bsSub?.bbLv12 || {};
+  const spReturn =
+    typeof bsBb.atb_return === 'number' && bsBb.atb_return > 0
+      ? bsBb.atb_return
+      : typeof bsBb.atb === 'number' && bsBb.atb > 0
+        ? bsBb.atb
+        : 0;
+
+  const cbCd = cbSub?.cd && cbSub.cd > 0 ? cbSub.cd : 18;
+  const cbBb = cbSub?.bbLv12 || {};
+  const cbUsp =
+    typeof cbBb.usp === 'number' && cbBb.usp > 0
+      ? cbBb.usp
+      : typeof cbBb.usp_1_display === 'number' && cbBb.usp_1_display > 0
+        ? cbBb.usp_1_display
+        : 10;
+  const cbTrigger = inferComboTrigger(cbGroup);
+
+  const rawUltCost = ultSub?.cost && ultSub.cost > 0 ? ultSub.cost : 90;
+  const ultEnergyCost = Math.max(70, Math.min(140, rawUltCost));
+  const ultCd = ultSub?.cd && ultSub.cd > 0 ? ultSub.cd : 15;
+
+  const priorityByProf: Record<string, number> = {
+    Striker: 8,
+    Caster: 8,
+    Guard: 7,
+    Vanguard: 7,
+    Supporter: 6,
+    Defender: 5,
+  };
+
+  return {
+    id: op.id,
+    basicCycleSec: 2.4,
+    battle: {
+      spCost,
+      spReturn,
+      mult: extractSkillMultiplier(bsGroup, 3.6),
+      element: extractGroupElement(bsGroup, op.element),
+      poise: extractPoise(bsGroup, 10),
+      minRecastSec: bsSub?.cd && bsSub.cd > 0 ? Math.max(4, bsSub.cd) : 6,
+      priority: priorityByProf[op.profession] ?? 7,
+      inflicts: extractGroupInflicts(bsGroup),
+    },
+    combo: {
+      cd: cbCd,
+      trigger: cbTrigger.trigger,
+      triggerLabel: cbTrigger.label,
+      mult: extractSkillMultiplier(cbGroup, 2.8),
+      element: extractGroupElement(cbGroup, op.element),
+      poise: extractPoise(cbGroup, 10),
+      spReturn: typeof cbBb.atb_return === 'number' && cbBb.atb_return > 0 ? cbBb.atb_return : 0,
+      uspGain: cbUsp,
+      inflicts: extractGroupInflicts(cbGroup),
+    },
+    ultimate: {
+      energyCost: ultEnergyCost,
+      cd: ultCd,
+      mult: extractSkillMultiplier(ultGroup, 9.0),
+      element: extractGroupElement(ultGroup, op.element),
+      poise: extractPoise(ultGroup, 20),
+      spReturn: 0,
+      inflicts: extractGroupInflicts(ultGroup),
+    },
+    talents: {
+      summary:
+        'Auto-extracted Day-1 provisional kit from official game tables — bespoke passives pending.',
+    },
+    isProvisional: true,
+  };
+}

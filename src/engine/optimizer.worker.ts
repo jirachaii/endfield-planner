@@ -1,5 +1,6 @@
 import {
   computeMemberAlternatives,
+  computeUpgradeLadder,
   evaluateBaselineSquad,
   findBestTeams,
 } from './optimizer';
@@ -10,12 +11,14 @@ import type {
   MemberAlternatives,
   OptimizerSettings,
   TeamResult,
+  UpgradeLadderResult,
 } from '../types';
 
 export type WorkerActionType =
   | 'findBestTeams'
   | 'evaluateBaselineSquad'
-  | 'computeMemberAlternatives';
+  | 'computeMemberAlternatives'
+  | 'computeUpgradeLadder';
 
 export type OptimizerWorkerRequest =
   | {
@@ -37,6 +40,12 @@ export type OptimizerWorkerRequest =
       team: TeamResult;
       memberId: string;
       settings: OptimizerSettings;
+    }
+  | {
+      type: 'computeUpgradeLadder';
+      seqId: number;
+      baseline: BaselineSquad;
+      settings: OptimizerSettings;
     };
 
 export type OptimizerWorkerResponse =
@@ -54,6 +63,11 @@ export type OptimizerWorkerResponse =
       type: 'computeMemberAlternatives';
       seqId: number;
       result: MemberAlternatives;
+    }
+  | {
+      type: 'computeUpgradeLadder';
+      seqId: number;
+      result: UpgradeLadderResult;
     }
   | {
       type: 'error';
@@ -88,6 +102,11 @@ ctx.onmessage = (ev: MessageEvent<OptimizerWorkerRequest>) => {
       case 'computeMemberAlternatives': {
         const result = computeMemberAlternatives(msg.team, msg.memberId, msg.settings);
         ctx.postMessage({ type: 'computeMemberAlternatives', seqId: msg.seqId, result });
+        break;
+      }
+      case 'computeUpgradeLadder': {
+        const result = computeUpgradeLadder(msg.baseline, msg.settings);
+        ctx.postMessage({ type: 'computeUpgradeLadder', seqId: msg.seqId, result });
         break;
       }
     }

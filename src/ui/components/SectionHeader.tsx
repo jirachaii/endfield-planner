@@ -42,26 +42,29 @@ export function SectionHeader({
   const styles = ACCENT_STYLES[accent];
 
   return (
-    <div className={`flex items-center gap-2 ${className}`.trim()}>
-      <div className="flex shrink-0 items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.1em]">
-        <span className="text-ef-dim">[</span>
-        <span className={`font-semibold ${styles.prefix}`}>
+    <div className={`flex min-w-0 items-center gap-2 ${className}`.trim()}>
+      <div className="flex min-w-0 items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.1em]">
+        <span className="shrink-0 text-ef-dim">[</span>
+        <span className={`shrink-0 font-semibold ${styles.prefix}`}>
           //{formattedIndex ? ` ${formattedIndex}` : ''}
         </span>
-        <span className="text-ef-dim">·</span>
-        <h2 className="font-display text-xs font-semibold uppercase tracking-[0.12em] text-ef-ink">
+        <span className="shrink-0 text-ef-dim">·</span>
+        <h2 className="shrink-0 font-display text-xs font-semibold uppercase tracking-[0.12em] text-ef-ink">
           {title}
         </h2>
-        <span className="text-ef-dim">]</span>
+        <span className="shrink-0 text-ef-dim">]</span>
         {subtitle && (
-          <span className="ml-1 hidden font-mono text-[10px] tracking-[0.08em] text-ef-muted sm:inline">
+          <span
+            title={subtitle}
+            className="ml-1 hidden min-w-0 truncate font-mono text-[10px] tracking-[0.08em] text-ef-muted sm:inline"
+          >
             {subtitle}
           </span>
         )}
       </div>
 
       {/* Hairline horizontal rule + node pip */}
-      <div className="flex min-w-[6px] flex-1 items-center" aria-hidden="true">
+      <div className="flex min-w-[12px] flex-1 items-center" aria-hidden="true">
         <div className="h-px flex-1 bg-ef-border" />
         <div className={`h-1.5 w-1.5 shrink-0 ${styles.pip}`} />
       </div>

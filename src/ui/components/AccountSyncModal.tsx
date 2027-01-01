@@ -797,8 +797,8 @@ export function AccountSyncModal({
             <div className="space-y-3.5">
               <SectionHeader
                 index="02"
-                title="SKPORT FULL-ACCOUNT MANIFEST"
-                subtitle="ALL OWNED OPERATORS · EQUIPPED WEAPONS · STAMINA"
+                title="SKPORT ACCOUNT MANIFEST"
+                subtitle="ALL OPS · WEAPONS · STAMINA"
                 right={
                   <span className="inline-flex items-center gap-1 border border-ef-ok/40 bg-ef-ok/10 px-2 py-0.5 font-mono text-[9px] font-semibold tracking-[0.08em] text-ef-ok">
                     <ShieldCheck size={11} />

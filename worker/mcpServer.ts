@@ -2,14 +2,15 @@
  * Arknights: Endfield Protocol Terminal — Streamable HTTP MCP Server (`/mcp`)
  *
  * Implements Model Context Protocol (MCP) Streamable HTTP JSON-RPC 2.0 (`2025-03-26`)
- * with 12 tools:
+ * with 13 tools:
  * - 1 session pairing tool: `pair_session`
- * - 3 standalone catalog & Enka tools: `search_catalog`, `inspect_operator`, `lookup_enka_uid`
+ * - 4 standalone catalog, meta & Enka tools: `search_catalog`, `inspect_operator`, `lookup_enka_uid`, `get_global_meta`
  * - 8 live browser-bridged planner tools forwarded to `CopilotRoom` Durable Object
  */
 
 import rawEnkaIdMap from '../src/data/enka-id-map.json';
 import rawGameData from '../src/data/game-data.json';
+import rawGlobalMetaSnapshot from '../src/data/global-meta-snapshot.json';
 import { OPERATOR_KITS } from '../src/engine/operatorKits';
 import type {
   CopilotLiveToolName,
@@ -42,7 +43,7 @@ export const COPILOT_CORS_HEADERS: Record<string, string> = {
 
 const MCP_DEFAULT_PROTOCOL_VERSION = '2025-03-26';
 const MCP_SERVER_NAME = 'endfield-protocol-terminal';
-const MCP_SERVER_VERSION = '2.0.0';
+const MCP_SERVER_VERSION = '2.1.0';
 const MAX_MCP_BODY_BYTES = 256 * 1024;
 const ENKA_USER_AGENT = 'EndfieldPlanner/1.0 (+https://endmin.dev)';
 const UID_REGEX = /^\d{6,15}$/;
@@ -366,6 +367,35 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
   },
   {
+    name: 'get_global_meta',
+    description:
+      'Standalone (no browser tab required). Query the 100% exhaustive precomputed 58,905-squad global meta proof (235,620 full Stage-2 builds each for All P0 and All P5 Max, Lv90/Sk12/Max Essence & Artifice, Boss 100/20): Best Ever teams, Worst Ever teams, DPS Bell Curve percentiles, Top/Worst Duo Synergies (out of 630 pairs), and the 36-Operator Mathematical Tier List.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        preset: {
+          type: 'string',
+          enum: ['p0', 'p5'],
+          description: 'Investment ceiling: "p0" (All P0 base, default) or "p5" (All P5 Max ops & weapons).',
+        },
+        section: {
+          type: 'string',
+          enum: ['summary', 'best', 'worst', 'tier_list', 'duos'],
+          description: 'What to return (default: "summary" with Bell Curve, Top 5 Best, Top 5 Worst, Top 5 Duos & Top 10 Ops).',
+        },
+        uniquePilots: {
+          type: 'boolean',
+          description: 'For "best" or "worst", return at most 1 squad per unique Pilot instead of absolute rankings.',
+        },
+        topN: {
+          type: 'number',
+          description: 'Max entries to return for lists (default 10, max 36 for tier_list or 15 for teams).',
+        },
+      },
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
+  {
     name: 'get_account_state',
     description:
       'Live browser tool. Read the user\'s current Endfield Protocol Terminal state: owned operators & weapons, potentials, per-operator investments, active optimizer settings, current baseline/benchmark squad, saved presets, and permission mode.',
@@ -383,13 +413,18 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
   {
     name: 'find_best_teams',
     description:
-      'Live browser tool. Run the real Endfield Protocol Terminal zero-swap DPS optimizer in the user\'s browser to find top 4-operator teams, optimal weapons, and optimal 3+1 Gold T4 gear builds for a chosen pilot.',
+      'Live browser tool. Run the real Endfield Protocol Terminal zero-swap DPS optimizer in the user\'s browser — either for a chosen Focus/Pilot operator OR in `mode: "account_best"` to scan every 4-operator team across the user\'s owned operators, owned weapons, and potentials (auto-picking the best Pilot). Always enforces Manifest 1×–4× 6★ weapon copy counts.',
     inputSchema: {
       type: 'object',
       properties: {
+        mode: {
+          type: 'string',
+          enum: ['focus', 'account_best'],
+          description: '"focus" optimizes around `pilot`; "account_best" scans all owned 4-operator combinations using owned weapons & potentials (no `pilot` needed).',
+        },
         pilot: {
           type: 'string',
-          description: 'Pilot (controlled) operator name or ID.',
+          description: 'Pilot/focus operator name or ID (required when mode is "focus"; omit when mode is "account_best").',
         },
         roleMode: {
           type: 'string',
@@ -430,13 +465,9 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
           type: 'boolean',
           description: 'If true, require at least one healer/shielder sustain unit in every team.',
         },
-        uniqueSixStarWeapons: {
-          type: 'boolean',
-          description: 'If true, enforce owned 6-star weapon copy limits across squad members.',
-        },
         useAccountInvestment: {
           type: 'boolean',
-          description: 'If true, evaluate using the user\'s actual Account Reality levels, skills, essences, and gear artifice.',
+          description: 'If true, evaluate strictly in Account Reality (owned ops, owned weapons, real synced levels, skills, essences & artifice — 0/3 and 0/0/0 fallbacks).',
         },
         lockedTeammates: {
           type: 'array',
@@ -457,7 +488,6 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
           description: 'Optional paired session ID (`ef_sess_...`).',
         },
       },
-      required: ['pilot'],
     },
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
@@ -616,6 +646,14 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
               operator: { type: 'string', description: 'Operator name or ID.' },
               level: { type: 'number', description: 'Operator level (1–90).' },
               promotion: { type: 'number', description: 'Promotion/break stage (0–4).' },
+              attributeNodeStage: { type: 'number', description: 'Attribute Increase talent node stage (0–4).' },
+              unlockedTalents: {
+                type: 'array',
+                items: { type: 'boolean' },
+                minItems: 2,
+                maxItems: 2,
+                description: 'Unlock flags for Combat Talents I & II (`[talent1, talent2]`).',
+              },
               potential: { type: 'number', description: 'Operator potential (0–5).' },
               skillLevels: {
                 type: 'object',
@@ -712,8 +750,9 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
         presetName: { type: 'string', description: 'Preset name (for save_preset/load_preset/delete_preset).' },
         tab: {
           type: 'string',
-          enum: ['optimizer', 'compare', 'roster', 'upgrades'],
-          description: 'Target tab (for switch_tab).',
+          enum: ['optimizer', 'squad', 'roster', 'meta', 'compare', 'upgrades'],
+          description:
+            'Target tab (for switch_tab): "optimizer" (01 Optimizer), "squad" (02 My Squad), "roster" (03 Manifest), "meta" (04 Meta). Legacy aliases "compare" and "upgrades" open 02 My Squad on Dossier or Upgrade Roadmap.',
         },
         uid: { type: 'string', description: '6–15 digit Endfield UID (for sync_enka).' },
         mergeMode: {
@@ -1438,6 +1477,166 @@ async function runLookupEnkaUid(args: Record<string, unknown>): Promise<ToolExec
   });
 }
 
+interface SnapshotTeamCompact {
+  controlledId: string;
+  memberIds: string[];
+  weaponIds: string[];
+  gearIds: string[][];
+  dps: number;
+}
+
+interface SnapshotPresetCompact {
+  evaluatedSquads: number;
+  evaluatedCount: number;
+  bestTeams: SnapshotTeamCompact[];
+  worstTeams: SnapshotTeamCompact[];
+  bestUniquePilots: SnapshotTeamCompact[];
+  worstUniquePilots: SnapshotTeamCompact[];
+  analytics?: {
+    bellCurve: {
+      min: number;
+      p01: number;
+      p05: number;
+      p10: number;
+      p25: number;
+      median: number;
+      mean: number;
+      p75: number;
+      p90: number;
+      p95: number;
+      p99: number;
+      max: number;
+    };
+    operatorStats: Array<{
+      id: string;
+      name: string;
+      rarity: number;
+      element: string;
+      avgDps: number;
+      bestDps: number;
+      worstDps: number;
+      pilotPct: number;
+      top100Count: number;
+      bottom100Count: number;
+    }>;
+    topDuos: Array<{
+      aName: string;
+      bName: string;
+      pairAvgDps: number;
+      synergyLift: number;
+      bestDps: number;
+    }>;
+    worstDuos: Array<{
+      aName: string;
+      bName: string;
+      pairAvgDps: number;
+      synergyLift: number;
+      bestDps: number;
+    }>;
+  };
+}
+
+function hydrateCompactMetaTeam(t: SnapshotTeamCompact) {
+  return {
+    totalDps: Math.round(t.dps),
+    pilot: OPERATORS_BY_ID.get(t.controlledId.toLowerCase())?.name ?? t.controlledId,
+    members: t.memberIds.map((opId, idx) => {
+      const op = OPERATORS_BY_ID.get(opId.toLowerCase());
+      const wpnId = t.weaponIds[idx] ?? '';
+      const wpn = WEAPONS_BY_ID.get(wpnId.toLowerCase());
+      const gearIds = t.gearIds[idx] ?? [];
+      return {
+        name: op?.name ?? opId,
+        role: opId === t.controlledId ? 'PILOT' : 'AI',
+        weapon: wpn?.name ?? wpnId,
+        gear: gearIds.map((gid) => PIECES_BY_ID.get(gid.toLowerCase())?.name ?? gid),
+      };
+    }),
+  };
+}
+
+function runGetGlobalMeta(args: Record<string, unknown>): ToolExecutionResult {
+  const presetArg = args.preset === 'p5' ? 'p5' : 'p0';
+  const presetKey = presetArg === 'p5' ? 'p5_lv90_boss' : 'p0_lv90_boss';
+  const section =
+    args.section === 'best' ||
+    args.section === 'worst' ||
+    args.section === 'tier_list' ||
+    args.section === 'duos'
+      ? args.section
+      : 'summary';
+  const uniquePilots = Boolean(args.uniquePilots);
+  const presets = (
+    rawGlobalMetaSnapshot as unknown as {
+      meta?: { compiledAt?: string; operatorCount?: number };
+      presets?: Record<string, SnapshotPresetCompact>;
+    }
+  ).presets;
+  const entry = presets?.[presetKey];
+  if (!entry) {
+    return toolErr(`Global meta snapshot preset "${presetKey}" is unavailable.`);
+  }
+
+  const header = {
+    preset: presetArg === 'p5' ? 'All P5 Max (Ops & Weapons P5)' : 'All P0 Base',
+    assumptions: 'Lv90 · Skill 12 · Max Essence 6/6/3 · Max Artifice 3/3 · Boss 100/20 · Unique 6★ Weapons',
+    evaluatedSquads: entry.evaluatedSquads,
+    evaluatedBuilds: entry.evaluatedCount,
+  };
+
+  if (section === 'best') {
+    const topN = clampInt(args.topN, 1, 15, 10);
+    const list = uniquePilots ? entry.bestUniquePilots : entry.bestTeams;
+    return toolOk({
+      ...header,
+      section: uniquePilots ? 'best_unique_pilots' : 'best',
+      teams: list.slice(0, topN).map(hydrateCompactMetaTeam),
+    });
+  }
+
+  if (section === 'worst') {
+    const topN = clampInt(args.topN, 1, 15, 10);
+    const list = uniquePilots ? entry.worstUniquePilots : entry.worstTeams;
+    return toolOk({
+      ...header,
+      section: uniquePilots ? 'worst_unique_pilots' : 'worst',
+      teams: list.slice(0, topN).map(hydrateCompactMetaTeam),
+    });
+  }
+
+  if (section === 'tier_list') {
+    const topN = clampInt(args.topN, 1, 36, 36);
+    const stats = entry.analytics?.operatorStats ?? [];
+    return toolOk({
+      ...header,
+      section: 'tier_list',
+      operators: stats.slice(0, topN),
+    });
+  }
+
+  if (section === 'duos') {
+    const topN = clampInt(args.topN, 1, 15, 10);
+    return toolOk({
+      ...header,
+      section: 'duos',
+      topDuos: (entry.analytics?.topDuos ?? []).slice(0, topN),
+      worstDuos: (entry.analytics?.worstDuos ?? []).slice(0, topN),
+    });
+  }
+
+  // Default: concise full summary
+  return toolOk({
+    ...header,
+    section: 'summary',
+    bellCurve: entry.analytics?.bellCurve ?? null,
+    topBestTeams: entry.bestTeams.slice(0, 5).map(hydrateCompactMetaTeam),
+    topWorstTeams: entry.worstTeams.slice(0, 5).map(hydrateCompactMetaTeam),
+    topOperatorsByAvgDps: (entry.analytics?.operatorStats ?? []).slice(0, 10),
+    topSynergyDuos: (entry.analytics?.topDuos ?? []).slice(0, 5),
+    worstAntiSynergyDuos: (entry.analytics?.worstDuos ?? []).slice(0, 5),
+  });
+}
+
 // ── Durable Object Claim & Live Command Forwarding ──
 
 async function claimPairingToken(
@@ -1646,11 +1845,14 @@ async function dispatchToolCall(
     case 'lookup_enka_uid':
       return runLookupEnkaUid(args);
 
+    case 'get_global_meta':
+      return runGetGlobalMeta(args);
+
     default:
       if (LIVE_TOOLS.has(name)) {
         return runLiveTool(name as CopilotLiveToolName, args, request, env);
       }
-      return toolErr(`Unknown MCP tool: "${name}". Call tools/list to see all 12 available tools.`);
+      return toolErr(`Unknown MCP tool: "${name}". Call tools/list to see all ${MCP_TOOL_DEFINITIONS.length} available tools.`);
   }
 }
 
@@ -1735,8 +1937,8 @@ async function handleSingleRpcMessage(
           version: MCP_SERVER_VERSION,
         },
         instructions:
-          'Arknights: Endfield Protocol Terminal MCP Server (12 tools). ' +
-          'Standalone tools (`search_catalog`, `inspect_operator`, `lookup_enka_uid`) work immediately without a browser tab. ' +
+          'Arknights: Endfield Protocol Terminal MCP Server (13 tools). ' +
+          'Standalone tools (`search_catalog`, `inspect_operator`, `lookup_enka_uid`, `get_global_meta`) work immediately without a browser tab. ' +
           'Live planner tools (`get_account_state`, `find_best_teams`, `get_upgrade_ladder`, `compare_squad`, `get_member_alternatives`, `update_roster`, `update_operator_investment`, `manage_squads_and_sync`) require pairing with the user\'s browser tab via `pair_session({ token })` using the one-time `ef_pair_...` token from the AI Co-Pilot drawer in endmin.dev.' +
           pairedNote,
       },

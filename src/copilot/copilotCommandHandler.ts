@@ -3,6 +3,7 @@ import {
   computeUpgradeLadder,
   evaluateBaselineSquad,
   findBestTeams,
+  findGlobalExtremeTeams,
   GAME_DATA,
   OPERATORS_BY_ID,
   PIECES_BY_ID,
@@ -13,6 +14,7 @@ import {
   computeUpgradeLadderAsync,
   evaluateBaselineSquadAsync,
   findBestTeamsAsync,
+  findGlobalExtremeTeamsAsync,
 } from '../engine/workerClient';
 import { fetchEnkaUid, mergeSyncIntoRoster } from '../sync/accountSync';
 import type {
@@ -263,6 +265,8 @@ export async function executeCopilotCommand(
               ? {
                   level: inv.level,
                   promotion: inv.promotion,
+                  attributeNodeStage: inv.attributeNodeStage ?? null,
+                  unlockedTalents: inv.unlockedTalents ?? null,
                   skills: inv.skillLevels,
                   weapon: inv.equippedWeaponId
                     ? WEAPONS_BY_ID.get(inv.equippedWeaponId)?.name ?? inv.equippedWeaponId
@@ -364,15 +368,108 @@ export async function executeCopilotCommand(
     // ── 2. COMPUTE: FIND BEST TEAMS ────────────────────────────────────────
     case 'find_best_teams': {
       const isReadOnly = snap.permissionMode === 'read_only';
-      const pilotInput = typeof args.pilot === 'string' ? args.pilot : '';
+      const pilotInput = typeof args.pilot === 'string' ? args.pilot.trim() : '';
+      const isAccountBest =
+        args.mode === 'account_best' ||
+        pilotInput.toLowerCase() === 'account_best' ||
+        !pilotInput;
+
+      const topN = clampInt(args.topN, 1, 15, 5);
+
+      if (isAccountBest) {
+        if (snap.ownedOperators.length < 4) {
+          throw new Error(
+            `My Account Best requires at least 4 owned operators in Manifest (currently ${snap.ownedOperators.length}).`
+          );
+        }
+        const useReality = Boolean(args.useAccountInvestment);
+        const enemyKey =
+          args.enemyPreset === 'standard' ||
+          args.enemyPreset === 'weak' ||
+          args.enemyPreset === 'high_res' ||
+          args.enemyPreset === 'high_def'
+            ? args.enemyPreset
+            : snap.enemyPreset;
+        const accountSettings: OptimizerSettings = {
+          ...snap.settings,
+          rosterMode: 'owned',
+          weaponMode: 'owned',
+          potentialMode: 'mine',
+          uniqueSixStarWeapons: true,
+          roleMode: 'auto_pilot',
+          targetMode:
+            args.targetMode === 'boss' || args.targetMode === 'aoe'
+              ? args.targetMode
+              : snap.settings.targetMode,
+          enemyDef: ENEMY_PRESET_VALUES[enemyKey].def,
+          enemyRes: ENEMY_PRESET_VALUES[enemyKey].res,
+          requireSustain:
+            typeof args.requireSustain === 'boolean'
+              ? args.requireSustain
+              : snap.settings.requireSustain,
+          levelPreset: 'lv90',
+          gearArtifice: useReality ? 'base' : 'max',
+          weaponHasEssence: !useReality,
+          weaponInvestment: useReality ? 'no_essence' : 'p0_essence',
+          useAccountInvestment: useReality,
+          lockedTeammates: Array.isArray(args.lockedTeammates)
+            ? args.lockedTeammates
+                .map((x) => (typeof x === 'string' ? resolveOperatorInput(x)?.id : null))
+                .filter((id): id is string => Boolean(id))
+                .slice(0, 3)
+            : [],
+          excludedOperators: Array.isArray(args.excludedOperators)
+            ? args.excludedOperators
+                .map((x) => (typeof x === 'string' ? resolveOperatorInput(x)?.id : null))
+                .filter((id): id is string => Boolean(id))
+            : [],
+        };
+
+        const workerRes = await findGlobalExtremeTeamsAsync(accountSettings, Math.max(12, topN));
+        const res = workerRes ?? findGlobalExtremeTeams(accountSettings, Math.max(12, topN));
+        const topTeam = res.bestTeams[0];
+
+        actions.emitFiona({
+          mood: 'optimizer',
+          headline: `ACCOUNT BEST · ${useReality ? 'AS-BUILT NOW' : 'FARMABLE MAX'}`,
+          message: topTeam
+            ? `Scanned ${res.evaluatedSquads.toLocaleString()} squads from your owned roster, Endmin — #1 hits ${formatDpsShort(topTeam.totalDps)} DPS.`
+            : 'No valid 4-operator squads matched the current constraints from your owned roster.',
+          diffs: topTeam
+            ? [
+                { label: `#1 ${formatDpsShort(topTeam.totalDps)} DPS`, tone: 'yellow' },
+                { label: useReality ? 'AS-BUILT NOW' : 'FARMABLE MAX', tone: 'cyan' },
+              ]
+            : undefined,
+          tool: 'find_best_teams',
+          logSummary: `Account Best (${res.evaluatedSquads.toLocaleString()} squads)`,
+        });
+
+        return {
+          mode: 'account_best',
+          evaluatedSquads: res.evaluatedSquads,
+          elapsedMs: Math.round(res.elapsedMs),
+          settingsUsed: {
+            rosterMode: 'owned',
+            weaponMode: 'owned',
+            potentialMode: 'mine',
+            targetMode: accountSettings.targetMode,
+            useAccountInvestment: useReality,
+          },
+          topTeams: res.bestTeams
+            .slice(0, topN)
+            .map((t) => summarizeTeam(t, snap.baselineEvalDps)),
+        };
+      }
+
       const pilotOp = resolveOperatorInput(pilotInput);
       if (!pilotOp) {
         throw new Error(
-          `Unknown pilot operator "${pilotInput}". Use search_catalog to find valid operator names.`
+          `Unknown pilot operator "${pilotInput}". Use search_catalog to find valid operator names, or pass mode: "account_best" to scan your whole owned roster.`
         );
       }
 
-      const nextSettings: OptimizerSettings = { ...snap.settings };
+      const nextSettings: OptimizerSettings = { ...snap.settings, uniqueSixStarWeapons: true };
       if (args.roleMode === 'pilot' || args.roleMode === 'auto_pilot') {
         nextSettings.roleMode = args.roleMode;
         if (!isReadOnly) actions.setRoleMode(args.roleMode);
@@ -419,12 +516,16 @@ export async function executeCopilotCommand(
         nextSettings.requireSustain = args.requireSustain;
         if (!isReadOnly) actions.setRequireSustain(args.requireSustain);
       }
-      if (typeof args.uniqueSixStarWeapons === 'boolean') {
-        nextSettings.uniqueSixStarWeapons = args.uniqueSixStarWeapons;
-        if (!isReadOnly) actions.setUniqueSixStarWeapons(args.uniqueSixStarWeapons);
-      }
       if (typeof args.useAccountInvestment === 'boolean') {
         nextSettings.useAccountInvestment = args.useAccountInvestment;
+        if (args.useAccountInvestment) {
+          nextSettings.rosterMode = 'owned';
+          nextSettings.weaponMode = 'owned';
+          nextSettings.potentialMode = 'mine';
+          nextSettings.gearArtifice = 'base';
+          nextSettings.weaponHasEssence = false;
+          nextSettings.weaponInvestment = 'no_essence';
+        }
         if (!isReadOnly) actions.setUseAccountInvestment(args.useAccountInvestment);
       }
       if (Array.isArray(args.lockedTeammates)) {
@@ -443,7 +544,6 @@ export async function executeCopilotCommand(
         if (!isReadOnly) actions.setExcludedOperators(resolved);
       }
 
-      const topN = clampInt(args.topN, 1, 15, 5);
       if (!isReadOnly) {
         actions.setControlledId(pilotOp.id);
         actions.setTab('optimizer');
@@ -986,6 +1086,10 @@ export async function executeCopilotCommand(
           gearArtificeBySlot: existing?.gearArtificeBySlot
             ? { ...existing.gearArtificeBySlot }
             : undefined,
+          attributeNodeStage: existing?.attributeNodeStage,
+          unlockedTalents: existing?.unlockedTalents
+            ? [existing.unlockedTalents[0], existing.unlockedTalents[1]]
+            : undefined,
           source: 'manual',
           updatedAt: nowIso,
         };
@@ -1001,6 +1105,16 @@ export async function executeCopilotCommand(
         if (rec.promotion !== undefined) {
           inv.promotion = clampInt(rec.promotion, 0, 4, inv.promotion ?? 4);
           fields.push(`E${inv.promotion}`);
+        }
+
+        if (rec.attributeNodeStage !== undefined) {
+          inv.attributeNodeStage = clampInt(rec.attributeNodeStage, 0, 4, 4);
+          fields.push(`Nodes ${inv.attributeNodeStage}/4`);
+        }
+
+        if (Array.isArray(rec.unlockedTalents) && rec.unlockedTalents.length >= 2) {
+          inv.unlockedTalents = [Boolean(rec.unlockedTalents[0]), Boolean(rec.unlockedTalents[1])];
+          fields.push(`Talents ${inv.unlockedTalents[0] ? '1' : '0'}/${inv.unlockedTalents[1] ? '1' : '0'}`);
         }
 
         if (rec.potential !== undefined) {
@@ -1197,11 +1311,15 @@ export async function executeCopilotCommand(
         const targetTab = args.tab;
         if (
           targetTab !== 'optimizer' &&
+          targetTab !== 'squad' &&
           targetTab !== 'compare' &&
           targetTab !== 'roster' &&
-          targetTab !== 'upgrades'
+          targetTab !== 'upgrades' &&
+          targetTab !== 'meta'
         ) {
-          throw new Error('Invalid tab. Must be optimizer, compare, roster, or upgrades.');
+          throw new Error(
+            'Invalid tab. Must be optimizer, squad, roster, meta (or legacy aliases compare, upgrades).'
+          );
         }
         actions.setTab(targetTab);
         actions.emitFiona({

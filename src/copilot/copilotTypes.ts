@@ -12,6 +12,7 @@ export type CopilotToolName =
   | 'search_catalog'
   | 'inspect_operator'
   | 'lookup_enka_uid'
+  | 'get_global_meta'
   | 'get_account_state'
   | 'find_best_teams'
   | 'get_upgrade_ladder'
@@ -23,7 +24,7 @@ export type CopilotToolName =
 
 export type CopilotLiveToolName = Exclude<
   CopilotToolName,
-  'pair_session' | 'search_catalog' | 'inspect_operator' | 'lookup_enka_uid'
+  'pair_session' | 'search_catalog' | 'inspect_operator' | 'lookup_enka_uid' | 'get_global_meta'
 >;
 
 export const COPILOT_WRITE_TOOLS: ReadonlySet<CopilotLiveToolName> = new Set([

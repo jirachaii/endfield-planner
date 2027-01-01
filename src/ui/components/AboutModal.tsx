@@ -203,13 +203,14 @@ export function AboutModal({
 
                 <div className="bg-ef-well/70 p-3.5">
                   <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-ef-yellow">
-                    03 · AUTO-PILOT &amp; BENCHMARKING
+                    03 · MY SQUAD, ACCOUNT BEST &amp; GLOBAL META
                   </div>
                   <p className="mt-1.5 text-xs leading-relaxed">
-                    Switch to <strong className="text-ef-ink">AUTO-PILOT</strong> to find the best
-                    squad for an operator even when they play off-field, or save your current
-                    in-game team in <strong className="text-ef-ink">02 BENCHMARK</strong> to check
-                    exact percentage DPS gains before spending sanity or pulls.
+                    Use <strong className="text-ef-ink">MY ACCOUNT BEST</strong> to find the
+                    strongest team your pulls can make, audit your current team &amp; upgrade
+                    roadmap in <strong className="text-ef-ink">02 MY SQUAD</strong>, or browse the
+                    isolated 58,905-squad leaderboard &amp; tier list in{' '}
+                    <strong className="text-ef-ink">04 META</strong>.
                   </p>
                 </div>
 

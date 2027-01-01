@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BarChart3,
   BookOpen,
@@ -6,11 +6,15 @@ import {
   ChevronUp,
   Skull,
   Trophy,
+  UserCheck,
+  X,
 } from 'lucide-react';
 import rawGlobalMetaSnapshot from '../data/global-meta-snapshot.json';
 import { findGlobalExtremeTeams, GAME_DATA, OPERATORS_BY_ID } from '../engine/optimizer';
-import type { OptimizerSettings, TeamResult } from '../types';
+import { findPilotExtremeTeamsAsync } from '../engine/workerClient';
+import type { GlobalExtremeTeamsResult, OptimizerSettings, TeamResult } from '../types';
 import { getOperatorIconUrl } from './assets';
+import { OperatorPlate } from './components/OperatorPlate';
 import { SectionHeader } from './components/SectionHeader';
 import { ELEMENT_STYLES, formatDps } from './constants';
 import { ElementIcon } from './icons/EndfieldIcons';
@@ -78,6 +82,7 @@ interface SnapshotFileShape {
 const SNAPSHOT_DATA = rawGlobalMetaSnapshot as unknown as SnapshotFileShape;
 const ALL_OP_IDS = GAME_DATA.operators.map((o) => o.id);
 const ALL_WPN_IDS = GAME_DATA.weapons.map((w) => w.id);
+const SORTED_OPERATORS = [...GAME_DATA.operators].sort((a, b) => a.name.localeCompare(b.name));
 
 function buildPureGlobalSettings(preset: 'p0' | 'p5'): OptimizerSettings {
   return {
@@ -126,36 +131,81 @@ export function GlobalMetaView({
 }: GlobalMetaViewProps) {
   const [preset, setPreset] = useState<'p0' | 'p5'>('p0');
   const [subMode, setSubMode] = useState<MetaSubMode>('best');
+  const [pilotFilterId, setPilotFilterId] = useState<string>('');
   const [uniquePilots, setUniquePilots] = useState<boolean>(false);
   const [selectedTeamId, setSelectedTeamId] = useState<string>('');
   const [showAllSquads, setShowAllSquads] = useState<boolean>(false);
   const [mobileSquadsOpen, setMobileSquadsOpen] = useState<boolean>(false);
   const [tierSort, setTierSort] = useState<TierSortKey>('avgDps');
+  const [pilotResult, setPilotResult] = useState<GlobalExtremeTeamsResult | null>(null);
+  const [isPilotComputing, setIsPilotComputing] = useState<boolean>(false);
+  const pilotCacheRef = useRef<Map<string, GlobalExtremeTeamsResult>>(new Map());
 
   const pureSettings = useMemo(() => buildPureGlobalSettings(preset), [preset]);
+  const selectedPilotOp = pilotFilterId ? OPERATORS_BY_ID.get(pilotFilterId) ?? null : null;
 
   // Instant (~2ms) hydration from 100% exhaustive 16-thread precomputed snapshot — zero player data!
-  const extremeResult = useMemo(
+  const globalExtremeResult = useMemo(
     () => findGlobalExtremeTeams(pureSettings, 15),
     [pureSettings]
   );
+
+  // Exhaustive 6,545-squad scan in Web Worker when a specific Preferred Pilot is chosen (cached per pilot+preset)
+  useEffect(() => {
+    if (!pilotFilterId || !OPERATORS_BY_ID.has(pilotFilterId)) {
+      setPilotResult(null);
+      setIsPilotComputing(false);
+      return;
+    }
+    const cacheKey = `${pilotFilterId}::${preset}`;
+    const cached = pilotCacheRef.current.get(cacheKey);
+    if (cached) {
+      setPilotResult(cached);
+      setIsPilotComputing(false);
+      return;
+    }
+    let cancelled = false;
+    setIsPilotComputing(true);
+    findPilotExtremeTeamsAsync(pilotFilterId, pureSettings, 15)
+      .then((res) => {
+        if (cancelled || !res) return;
+        pilotCacheRef.current.set(cacheKey, res);
+        setPilotResult(res);
+        setIsPilotComputing(false);
+      })
+      .catch(() => {
+        if (!cancelled) setIsPilotComputing(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [pilotFilterId, preset, pureSettings]);
+
+  const extremeResult = selectedPilotOp && pilotResult ? pilotResult : globalExtremeResult;
 
   const presetKey = preset === 'p5' ? 'p5_lv90_boss' : 'p0_lv90_boss';
   const analytics = SNAPSHOT_DATA.presets?.[presetKey]?.analytics ?? null;
 
   const displayedTeams = useMemo(() => {
-    if (subMode === 'worst') {
-      return uniquePilots ? extremeResult.worstUniquePilots : extremeResult.worstTeams;
+    if (selectedPilotOp) {
+      if (!pilotResult) return [];
+      return subMode === 'worst' ? pilotResult.worstTeams : pilotResult.bestTeams;
     }
-    return uniquePilots ? extremeResult.bestUniquePilots : extremeResult.bestTeams;
-  }, [subMode, uniquePilots, extremeResult]);
+    if (subMode === 'worst') {
+      return uniquePilots ? globalExtremeResult.worstUniquePilots : globalExtremeResult.worstTeams;
+    }
+    return uniquePilots ? globalExtremeResult.bestUniquePilots : globalExtremeResult.bestTeams;
+  }, [selectedPilotOp, pilotResult, subMode, uniquePilots, globalExtremeResult]);
 
   const selectedTeam = useMemo(() => {
     if (!displayedTeams.length) return null;
     return displayedTeams.find((t) => t.id === selectedTeamId) || displayedTeams[0];
   }, [displayedTeams, selectedTeamId]);
 
-  const ceilingDps = extremeResult.bestTeams[0]?.totalDps || 1;
+  const globalCeilingDps = globalExtremeResult.bestTeams[0]?.totalDps || 1;
+  const ceilingDps = selectedPilotOp
+    ? pilotResult?.bestTeams[0]?.totalDps || globalCeilingDps
+    : globalCeilingDps;
   const isWorstMode = subMode === 'worst';
 
   const sortedOperatorStats = useMemo(() => {
@@ -174,23 +224,27 @@ export function GlobalMetaView({
       <section className="ef-frame border border-ef-border bg-ef-panel">
         <div className="flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-2.5 xl:flex-nowrap">
           <div className="flex min-w-0 items-center gap-3">
-            <div
-              className={`ef-chamfer-sm flex h-11 w-11 shrink-0 items-center justify-center border ${
-                subMode === 'worst'
-                  ? 'border-ef-danger/70 bg-ef-danger/15 text-ef-danger'
-                  : subMode === 'analytics'
-                    ? 'border-ef-cyan/70 bg-ef-cyan/15 text-ef-cyan'
-                    : 'border-ef-yellow/70 bg-ef-yellow/15 text-ef-yellow'
-              }`}
-            >
-              {subMode === 'worst' ? (
-                <Skull className="h-5 w-5" />
-              ) : subMode === 'analytics' ? (
-                <BarChart3 className="h-5 w-5" />
-              ) : (
-                <Trophy className="h-5 w-5" />
-              )}
-            </div>
+            {selectedPilotOp && subMode !== 'analytics' ? (
+              <OperatorPlate operator={selectedPilotOp} size="md" isPilot />
+            ) : (
+              <div
+                className={`ef-chamfer-sm flex h-11 w-11 shrink-0 items-center justify-center border ${
+                  subMode === 'worst'
+                    ? 'border-ef-danger/70 bg-ef-danger/15 text-ef-danger'
+                    : subMode === 'analytics'
+                      ? 'border-ef-cyan/70 bg-ef-cyan/15 text-ef-cyan'
+                      : 'border-ef-yellow/70 bg-ef-yellow/15 text-ef-yellow'
+                }`}
+              >
+                {subMode === 'worst' ? (
+                  <Skull className="h-5 w-5" />
+                ) : subMode === 'analytics' ? (
+                  <BarChart3 className="h-5 w-5" />
+                ) : (
+                  <Trophy className="h-5 w-5" />
+                )}
+              </div>
+            )}
 
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-1.5">
@@ -203,20 +257,30 @@ export function GlobalMetaView({
                         : 'text-ef-yellow'
                   }`}
                 >
-                  [ // 04 · GLOBAL META · ALL {GAME_DATA.meta.operatorCount} OPS · ISOLATED ]
+                  [ // 04 · GLOBAL META ·{' '}
+                  {selectedPilotOp && subMode !== 'analytics'
+                    ? `PILOT: ${selectedPilotOp.name.toUpperCase()}`
+                    : `ALL ${GAME_DATA.meta.operatorCount} OPS`}{' '}
+                  · ISOLATED ]
                 </span>
                 <span className="border border-ef-ok/50 bg-ef-ok/12 px-1.5 py-0.2 font-mono text-[9px] font-bold uppercase text-ef-ok">
-                  EXACT 58,905-SQUAD PROOF
+                  {selectedPilotOp && subMode !== 'analytics'
+                    ? 'ALL 6,545 TRIOS'
+                    : 'EXACT 58,905-SQUAD PROOF'}
                 </span>
               </div>
 
               <div className="mt-1 flex flex-wrap items-center gap-2">
                 <h2 className="font-display text-base font-bold uppercase leading-none tracking-wide text-ef-ink">
-                  {subMode === 'worst'
-                    ? 'WORST POSSIBLE TEAMS EVER'
-                    : subMode === 'analytics'
-                      ? '58,905-SQUAD META ANALYTICS'
-                      : 'BEST POSSIBLE TEAMS EVER'}
+                  {subMode === 'analytics'
+                    ? '58,905-SQUAD META ANALYTICS'
+                    : selectedPilotOp
+                      ? subMode === 'worst'
+                        ? `WORST ${selectedPilotOp.name.toUpperCase()} PILOT TEAMS`
+                        : `BEST ${selectedPilotOp.name.toUpperCase()} PILOT TEAMS`
+                      : subMode === 'worst'
+                        ? 'WORST POSSIBLE TEAMS EVER'
+                        : 'BEST POSSIBLE TEAMS EVER'}
                 </h2>
                 <span className="hidden font-mono text-[10px] text-ef-dim sm:inline">
                   LV90 · SKILL 12 · MAX ESSENCE &amp; ARTIFICE · BOSS 100/20 · UNAFFECTED BY YOUR ROSTER
@@ -296,20 +360,56 @@ export function GlobalMetaView({
             </div>
 
             {subMode !== 'analytics' && (
-              <button
-                onClick={() => {
-                  setUniquePilots((v) => !v);
-                  setSelectedTeamId('');
-                }}
-                title="Show at most 1 squad per Pilot instead of the pure absolute Top/Bottom 15"
-                className={`whitespace-nowrap border px-2 py-1 font-mono text-[10px] font-bold uppercase transition ${
-                  uniquePilots
-                    ? 'border-ef-cyan/70 bg-ef-cyan/15 text-ef-cyan'
-                    : 'border-ef-border bg-ef-well/90 text-ef-dim hover:text-ef-ink'
-                }`}
-              >
-                {uniquePilots ? '✓ 1 PER PILOT' : '1 PER PILOT'}
-              </button>
+              <div className="inline-flex items-center gap-1">
+                <div className="inline-flex items-center border border-ef-border-hi bg-ef-well/90 pl-2 font-mono text-[10px]">
+                  <UserCheck className="h-3 w-3 shrink-0 text-ef-yellow" />
+                  <select
+                    aria-label="Filter by preferred Pilot"
+                    value={pilotFilterId}
+                    onChange={(e) => {
+                      setPilotFilterId(e.target.value);
+                      setSelectedTeamId('');
+                    }}
+                    className="max-w-[165px] cursor-pointer bg-ef-well/90 py-1 pl-1.5 pr-2 font-mono text-[10px] font-bold uppercase text-ef-ink focus:outline-none"
+                  >
+                    <option value="">PILOT: ALL 36 OPS</option>
+                    {SORTED_OPERATORS.map((o) => (
+                      <option key={o.id} value={o.id}>
+                        {o.name} ({o.rarity}★ {o.element})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {selectedPilotOp ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPilotFilterId('');
+                      setSelectedTeamId('');
+                    }}
+                    title="Clear preferred Pilot filter"
+                    className="inline-flex items-center gap-1 border border-ef-yellow/60 bg-ef-yellow/15 px-2 py-1 font-mono text-[10px] font-bold uppercase text-ef-yellow transition hover:bg-ef-yellow hover:text-ef-void"
+                  >
+                    <X className="h-3 w-3" /> ALL
+                  </button>
+                ) : (
+                  <button
+                    onClick={() => {
+                      setUniquePilots((v) => !v);
+                      setSelectedTeamId('');
+                    }}
+                    title="Show at most 1 squad per Pilot instead of the pure absolute Top/Bottom 15"
+                    className={`whitespace-nowrap border px-2 py-1 font-mono text-[10px] font-bold uppercase transition ${
+                      uniquePilots
+                        ? 'border-ef-cyan/70 bg-ef-cyan/15 text-ef-cyan'
+                        : 'border-ef-border bg-ef-well/90 text-ef-dim hover:text-ef-ink'
+                    }`}
+                  >
+                    {uniquePilots ? '✓ 1 PER PILOT' : '1 PER PILOT'}
+                  </button>
+                )}
+              </div>
             )}
           </div>
         </div>
@@ -322,12 +422,21 @@ export function GlobalMetaView({
           <div className="space-y-2.5 lg:col-span-4">
             <SectionHeader
               index="01"
-              title={isWorstMode ? 'WORST POSSIBLE TEAMS' : 'BEST POSSIBLE TEAMS'}
+              title={
+                selectedPilotOp
+                  ? isWorstMode
+                    ? `WORST ${selectedPilotOp.name.toUpperCase()} TEAMS`
+                    : `BEST ${selectedPilotOp.name.toUpperCase()} TEAMS`
+                  : isWorstMode
+                    ? 'WORST POSSIBLE TEAMS'
+                    : 'BEST POSSIBLE TEAMS'
+              }
               right={
                 <div className="flex items-center gap-2">
                   <span className="whitespace-nowrap tabular-nums">
-                    {extremeResult.evaluatedCount.toLocaleString()} builds ·{' '}
-                    {Math.max(1, Math.round(extremeResult.elapsedMs))}ms
+                    {isPilotComputing
+                      ? 'scanning 6,545 trios...'
+                      : `${extremeResult.evaluatedCount.toLocaleString()} builds · ${Math.max(1, Math.round(extremeResult.elapsedMs))}ms`}
                   </span>
                   <button
                     onClick={() => setMobileSquadsOpen((v) => !v)}
@@ -344,9 +453,17 @@ export function GlobalMetaView({
               }
             />
 
+            {isPilotComputing && displayedTeams.length === 0 ? (
+              <div className="ef-scanline ef-frame border border-ef-border bg-ef-panel p-6 text-center font-mono text-xs uppercase tracking-wider text-ef-yellow">
+                SCANNING ALL 6,545 {selectedPilotOp?.name.toUpperCase()} PILOT TEAMS...
+              </div>
+            ) : null}
+
             {isWorstMode && (
               <div className="border border-ef-danger/40 bg-ef-danger/10 px-3 py-1.5 font-mono text-[10px] text-ef-danger">
-                LOWEST DPS EVEN WITH OPTIMAL PILOT, BiS 6★ WEAPONS &amp; MAX 3+1 T4 GEAR · PURE ANTI-SYNERGY
+                {selectedPilotOp
+                  ? `LOWEST DPS WITH ${selectedPilotOp.name.toUpperCase()} AS PILOT, BiS 6★ WEAPONS & MAX 3+1 T4 GEAR · PURE ANTI-SYNERGY`
+                  : 'LOWEST DPS EVEN WITH OPTIMAL PILOT, BiS 6★ WEAPONS & MAX 3+1 T4 GEAR · PURE ANTI-SYNERGY'}
               </div>
             )}
 
@@ -427,7 +544,11 @@ export function GlobalMetaView({
                               : 'bg-ef-well text-ef-muted'
                         }`}
                       >
-                        {idx === 0 && !isWorstMode ? 'CEILING' : `${metaPct}% OF #1`}
+                        {idx === 0 && !isWorstMode
+                          ? selectedPilotOp
+                            ? `${Math.round((team.totalDps / globalCeilingDps) * 100)}% OF META #1`
+                            : 'CEILING'
+                          : `${metaPct}% OF #1`}
                       </span>
                     </div>
 
@@ -792,6 +913,16 @@ export function GlobalMetaView({
                         </td>
                         <td className="py-2 text-right">
                           <div className="inline-flex items-center gap-1">
+                            <button
+                              onClick={() => {
+                                setPilotFilterId(o.id);
+                                setSubMode('best');
+                                setSelectedTeamId('');
+                              }}
+                              className="border border-ef-cyan/50 bg-ef-cyan/10 px-1.5 py-0.5 text-[10px] font-bold text-ef-cyan hover:bg-ef-cyan hover:text-ef-void"
+                            >
+                              META TEAMS
+                            </button>
                             <button
                               onClick={() => onInspectKit(o.id)}
                               className="inline-flex items-center gap-1 border border-ef-border bg-ef-well px-1.5 py-0.5 text-[10px] text-ef-muted hover:border-ef-yellow hover:text-ef-yellow"

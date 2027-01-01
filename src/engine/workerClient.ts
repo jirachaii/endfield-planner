@@ -4,6 +4,7 @@ import {
   evaluateBaselineSquad,
   findBestTeams,
   findGlobalExtremeTeams,
+  findPilotExtremeTeams,
   generateRotationGuide,
 } from './optimizer';
 import type {
@@ -42,12 +43,14 @@ let workerFailed = false;
 const channels: {
   findBestTeams: ActionChannel<FindBestTeamsResult>;
   findGlobalExtremeTeams: ActionChannel<GlobalExtremeTeamsResult>;
+  findPilotExtremeTeams: ActionChannel<GlobalExtremeTeamsResult>;
   evaluateBaselineSquad: ActionChannel<BaselineEvalResult | null>;
   computeMemberAlternatives: ActionChannel<MemberAlternatives>;
   computeUpgradeLadder: ActionChannel<UpgradeLadderResult>;
 } = {
   findBestTeams: { latestSeqId: 0, inFlight: null, pending: null },
   findGlobalExtremeTeams: { latestSeqId: 0, inFlight: null, pending: null },
+  findPilotExtremeTeams: { latestSeqId: 0, inFlight: null, pending: null },
   evaluateBaselineSquad: { latestSeqId: 0, inFlight: null, pending: null },
   computeMemberAlternatives: { latestSeqId: 0, inFlight: null, pending: null },
   computeUpgradeLadder: { latestSeqId: 0, inFlight: null, pending: null },
@@ -194,6 +197,18 @@ export function findGlobalExtremeTeamsAsync(
   );
 }
 
+export function findPilotExtremeTeamsAsync(
+  pilotId: string,
+  settings: OptimizerSettings,
+  topN = 15
+): Promise<GlobalExtremeTeamsResult | null> {
+  return enqueueCoalesced(
+    'findPilotExtremeTeams',
+    (seqId) => ({ type: 'findPilotExtremeTeams', seqId, pilotId, settings, topN }),
+    () => findPilotExtremeTeams(pilotId, settings, topN)
+  );
+}
+
 /**
  * Runs `evaluateBaselineSquad` asynchronously inside the Optimizer Web Worker with automatic
  * monotonic `seqId` request coalescing. Resolves to `null` if superseded or squad is incomplete.
@@ -252,6 +267,7 @@ export { generateRotationGuide };
 export const optimizerWorkerClient = {
   findBestTeams: findBestTeamsAsync,
   findGlobalExtremeTeams: findGlobalExtremeTeamsAsync,
+  findPilotExtremeTeams: findPilotExtremeTeamsAsync,
   evaluateBaselineSquad: evaluateBaselineSquadAsync,
   computeMemberAlternatives: computeMemberAlternativesAsync,
   computeUpgradeLadder: computeUpgradeLadderAsync,

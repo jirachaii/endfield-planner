@@ -4,6 +4,7 @@ import {
   evaluateBaselineSquad,
   findBestTeams,
   findGlobalExtremeTeams,
+  findPilotExtremeTeams,
 } from './optimizer';
 import type {
   BaselineEvalResult,
@@ -19,6 +20,7 @@ import type {
 export type WorkerActionType =
   | 'findBestTeams'
   | 'findGlobalExtremeTeams'
+  | 'findPilotExtremeTeams'
   | 'evaluateBaselineSquad'
   | 'computeMemberAlternatives'
   | 'computeUpgradeLadder';
@@ -34,6 +36,13 @@ export type OptimizerWorkerRequest =
   | {
       type: 'findGlobalExtremeTeams';
       seqId: number;
+      settings: OptimizerSettings;
+      topN?: number;
+    }
+  | {
+      type: 'findPilotExtremeTeams';
+      seqId: number;
+      pilotId: string;
       settings: OptimizerSettings;
       topN?: number;
     }
@@ -65,6 +74,11 @@ export type OptimizerWorkerResponse =
     }
   | {
       type: 'findGlobalExtremeTeams';
+      seqId: number;
+      result: GlobalExtremeTeamsResult;
+    }
+  | {
+      type: 'findPilotExtremeTeams';
       seqId: number;
       result: GlobalExtremeTeamsResult;
     }
@@ -111,6 +125,11 @@ ctx.onmessage = (ev: MessageEvent<OptimizerWorkerRequest>) => {
       case 'findGlobalExtremeTeams': {
         const result = findGlobalExtremeTeams(msg.settings, msg.topN ?? 15);
         ctx.postMessage({ type: 'findGlobalExtremeTeams', seqId: msg.seqId, result });
+        break;
+      }
+      case 'findPilotExtremeTeams': {
+        const result = findPilotExtremeTeams(msg.pilotId, msg.settings, msg.topN ?? 15);
+        ctx.postMessage({ type: 'findPilotExtremeTeams', seqId: msg.seqId, result });
         break;
       }
       case 'evaluateBaselineSquad': {

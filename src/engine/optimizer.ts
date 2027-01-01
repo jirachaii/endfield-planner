@@ -5259,6 +5259,225 @@ export function findGlobalExtremeTeams(
   };
 }
 
+/**
+ * Exhaustively scans all C(35,3) = 6,545 teammate trios for a single locked Pilot under pure global
+ * settings, returning both the Top-N Best and Bottom-N Worst Stage-2 optimized teams for that Pilot.
+ */
+export function findPilotExtremeTeams(
+  pilotId: string,
+  settings: OptimizerSettings,
+  topN = 15
+): GlobalExtremeTeamsResult {
+  const t0 = performance.now();
+  const pilotIdx = OP_INDEX_BY_ID.get(pilotId);
+  if (pilotIdx === undefined) {
+    return {
+      bestTeams: [],
+      worstTeams: [],
+      bestUniquePilots: [],
+      worstUniquePilots: [],
+      evaluatedSquads: 0,
+      evaluatedCount: 0,
+      elapsedMs: 0,
+    };
+  }
+
+  ensureEngineTypeFeedbackWarmed(settings);
+
+  const numOps = GAME_DATA.operators.length;
+  const mateIndices: number[] = [];
+  for (let i = 0; i < numOps; i++) {
+    if (i !== pilotIdx) mateIndices.push(i);
+  }
+
+  const precomputedKits = precomputeAdjustedKits(settings);
+  const defWeaponByIdx: WeaponRaw[] = new Array(numOps);
+  const defWPotByIdx: number[] = new Array(numOps);
+  const defGearPilotByIdx: GearLoadout[] = new Array(numOps);
+  const defVecPilotByIdx: GearStatVector[] = new Array(numOps);
+  const defGearAiByIdx: GearLoadout[] = new Array(numOps);
+  const defVecAiByIdx: GearStatVector[] = new Array(numOps);
+
+  for (let idx = 0; idx < numOps; idx++) {
+    const op = GAME_DATA.operators[idx];
+    const dPilot = getDefaultLoadout(op, settings, true);
+    const dAi = getDefaultLoadout(op, settings, false);
+    defWeaponByIdx[idx] = dPilot.weapon;
+    defWPotByIdx[idx] = resolveWeaponPotential(dPilot.weapon.id, settings);
+    defGearPilotByIdx[idx] = dPilot.gear;
+    defVecPilotByIdx[idx] = dPilot.gearStats;
+    defGearAiByIdx[idx] = dAi.gear;
+    defVecAiByIdx[idx] = dAi.gearStats;
+  }
+
+  const cap = Math.max(40, topN * 3);
+  const bestScores = new Float64Array(cap);
+  const bestI1 = new Int32Array(cap);
+  const bestI2 = new Int32Array(cap);
+  const bestI3 = new Int32Array(cap);
+  let bestCount = 0;
+  let minOfBest = -1;
+  let minOfBestPos = 0;
+
+  const worstScores = new Float64Array(cap);
+  const worstI1 = new Int32Array(cap);
+  const worstI2 = new Int32Array(cap);
+  const worstI3 = new Int32Array(cap);
+  let worstCount = 0;
+  let maxOfWorst = Infinity;
+  let maxOfWorstPos = 0;
+
+  const wBuf: WeaponRaw[] = [defWeaponByIdx[pilotIdx], defWeaponByIdx[0], defWeaponByIdx[0], defWeaponByIdx[0]];
+  const wpBuf: number[] = [defWPotByIdx[pilotIdx], 0, 0, 0];
+  const gBuf: GearLoadout[] = [defGearPilotByIdx[pilotIdx], defGearAiByIdx[0], defGearAiByIdx[0], defGearAiByIdx[0]];
+  const vBuf: GearStatVector[] = [defVecPilotByIdx[pilotIdx], defVecAiByIdx[0], defVecAiByIdx[0], defVecAiByIdx[0]];
+
+  let evaluatedSquads = 0;
+  const mLen = mateIndices.length;
+
+  for (let a = 0; a < mLen - 2; a++) {
+    const i1 = mateIndices[a];
+    wBuf[1] = defWeaponByIdx[i1];
+    wpBuf[1] = defWPotByIdx[i1];
+    gBuf[1] = defGearAiByIdx[i1];
+    vBuf[1] = defVecAiByIdx[i1];
+    for (let b = a + 1; b < mLen - 1; b++) {
+      const i2 = mateIndices[b];
+      wBuf[2] = defWeaponByIdx[i2];
+      wpBuf[2] = defWPotByIdx[i2];
+      gBuf[2] = defGearAiByIdx[i2];
+      vBuf[2] = defVecAiByIdx[i2];
+      for (let c = b + 1; c < mLen; c++) {
+        const i3 = mateIndices[c];
+        wBuf[3] = defWeaponByIdx[i3];
+        wpBuf[3] = defWPotByIdx[i3];
+        gBuf[3] = defGearAiByIdx[i3];
+        vBuf[3] = defVecAiByIdx[i3];
+
+        evaluatedSquads++;
+        const sc = evaluateTeamByIndices(
+          0,
+          pilotIdx,
+          i1,
+          i2,
+          i3,
+          wBuf,
+          wpBuf,
+          gBuf,
+          vBuf,
+          settings,
+          precomputedKits,
+          false
+        );
+
+        if (bestCount < cap) {
+          const pos = bestCount++;
+          bestScores[pos] = sc;
+          bestI1[pos] = i1;
+          bestI2[pos] = i2;
+          bestI3[pos] = i3;
+          if (bestCount === cap) {
+            minOfBest = bestScores[0];
+            minOfBestPos = 0;
+            for (let t = 1; t < cap; t++) {
+              if (bestScores[t] < minOfBest) {
+                minOfBest = bestScores[t];
+                minOfBestPos = t;
+              }
+            }
+          }
+        } else if (sc > minOfBest) {
+          bestScores[minOfBestPos] = sc;
+          bestI1[minOfBestPos] = i1;
+          bestI2[minOfBestPos] = i2;
+          bestI3[minOfBestPos] = i3;
+          minOfBest = bestScores[0];
+          minOfBestPos = 0;
+          for (let t = 1; t < cap; t++) {
+            if (bestScores[t] < minOfBest) {
+              minOfBest = bestScores[t];
+              minOfBestPos = t;
+            }
+          }
+        }
+
+        if (worstCount < cap) {
+          const pos = worstCount++;
+          worstScores[pos] = sc;
+          worstI1[pos] = i1;
+          worstI2[pos] = i2;
+          worstI3[pos] = i3;
+          if (worstCount === cap) {
+            maxOfWorst = worstScores[0];
+            maxOfWorstPos = 0;
+            for (let t = 1; t < cap; t++) {
+              if (worstScores[t] > maxOfWorst) {
+                maxOfWorst = worstScores[t];
+                maxOfWorstPos = t;
+              }
+            }
+          }
+        } else if (sc < maxOfWorst) {
+          worstScores[maxOfWorstPos] = sc;
+          worstI1[maxOfWorstPos] = i1;
+          worstI2[maxOfWorstPos] = i2;
+          worstI3[maxOfWorstPos] = i3;
+          maxOfWorst = worstScores[0];
+          maxOfWorstPos = 0;
+          for (let t = 1; t < cap; t++) {
+            if (worstScores[t] > maxOfWorst) {
+              maxOfWorst = worstScores[t];
+              maxOfWorstPos = t;
+            }
+          }
+        }
+      }
+    }
+  }
+
+  const refineTrio = (i1: number, i2: number, i3: number): TeamResult => {
+    const memberIds = [
+      pilotId,
+      GAME_DATA.operators[i1].id,
+      GAME_DATA.operators[i2].id,
+      GAME_DATA.operators[i3].id,
+    ];
+    return optimizeTeamLoadouts(pilotId, memberIds, settings);
+  };
+
+  const bestPass1: Array<{ i1: number; i2: number; i3: number; sc: number }> = [];
+  for (let k = 0; k < bestCount; k++) {
+    bestPass1.push({ i1: bestI1[k], i2: bestI2[k], i3: bestI3[k], sc: bestScores[k] });
+  }
+  bestPass1.sort((a, b) => b.sc - a.sc);
+  const bestTeams = bestPass1
+    .slice(0, Math.min(bestPass1.length, topN + 12))
+    .map((c) => refineTrio(c.i1, c.i2, c.i3))
+    .sort((a, b) => b.totalDps - a.totalDps)
+    .slice(0, topN);
+
+  const worstPass1: Array<{ i1: number; i2: number; i3: number; sc: number }> = [];
+  for (let k = 0; k < worstCount; k++) {
+    worstPass1.push({ i1: worstI1[k], i2: worstI2[k], i3: worstI3[k], sc: worstScores[k] });
+  }
+  worstPass1.sort((a, b) => a.sc - b.sc);
+  const worstTeams = worstPass1
+    .slice(0, Math.min(worstPass1.length, topN + 12))
+    .map((c) => refineTrio(c.i1, c.i2, c.i3))
+    .sort((a, b) => a.totalDps - b.totalDps)
+    .slice(0, topN);
+
+  return {
+    bestTeams,
+    worstTeams,
+    bestUniquePilots: bestTeams.slice(0, 1),
+    worstUniquePilots: worstTeams.slice(0, 1),
+    evaluatedSquads,
+    evaluatedCount: evaluatedSquads,
+    elapsedMs: Math.round((performance.now() - t0) * 10) / 10,
+  };
+}
+
 export function evaluateBaselineSquad(
   baseline: BaselineSquad,
   settings: OptimizerSettings

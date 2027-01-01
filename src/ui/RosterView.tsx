@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
-import { BookOpen, Check, Download, RefreshCw, RotateCcw, Search, Trash2, Upload } from 'lucide-react';
-import { GAME_DATA } from '../engine/optimizer';
+import { BookOpen, Check, Download, RefreshCw, RotateCcw, Search, Trash2, Upload, Wrench } from 'lucide-react';
+import { GAME_DATA, WEAPONS_BY_ID } from '../engine/optimizer';
 import type { Element, OperatorInvestment, WeaponType } from '../types';
 import { ELEMENT_STYLES, RARITY_BAR_COLORS, RARITY_COLORS } from './constants';
 import { EssenceIcon, WeaponIcon } from './components/ItemIcon';
@@ -23,6 +23,7 @@ interface RosterViewProps {
   onChangeWeaponCopies: (weaponId: string, copies: number) => void;
   onChangeWeaponCopyPotential: (weaponId: string, copyIndex: number, pot: number) => void;
   onInspectKit?: (opId: string) => void;
+  onEditOperatorBuild?: (opId: string) => void;
   onInspectWeapon?: (weaponId: string) => void;
   onOpenSyncModal?: () => void;
   onResetLocalData?: () => void;
@@ -69,6 +70,7 @@ export function RosterView({
   onChangeWeaponCopies,
   onChangeWeaponCopyPotential,
   onInspectKit,
+  onEditOperatorBuild,
   onInspectWeapon,
   onOpenSyncModal,
   onResetLocalData,
@@ -555,18 +557,42 @@ export function RosterView({
                             <span className="truncate">{op.profession}</span>
                           </span>
                         </div>
-                        {operatorInvestments[op.id] && (
-                          <div className="mt-1 inline-flex items-center gap-1 border border-ef-cyan/35 bg-ef-cyan/10 px-1.5 py-0.2 font-mono text-[9px] tabular-nums text-ef-cyan">
-                            <span>LV{operatorInvestments[op.id].level}</span>
-                            <span>·</span>
-                            <span>
-                              {operatorInvestments[op.id].skillLevels.basic}/
-                              {operatorInvestments[op.id].skillLevels.battle}/
-                              {operatorInvestments[op.id].skillLevels.combo}/
-                              {operatorInvestments[op.id].skillLevels.ultimate}
-                            </span>
-                          </div>
-                        )}
+                        {operatorInvestments[op.id] && (() => {
+                          const inv = operatorInvestments[op.id];
+                          const slots = inv.gearArtificeBySlot;
+                          const totalArt =
+                            (slots?.body ?? 0) +
+                            (slots?.gloves ?? 0) +
+                            (slots?.kit1 ?? 0) +
+                            (slots?.kit2 ?? 0);
+                          const artTag =
+                            totalArt >= 12 ? '3/3' : totalArt === 0 ? '0/3' : `${totalArt}/12`;
+                          const eqWpn = inv.equippedWeaponId
+                            ? WEAPONS_BY_ID.get(inv.equippedWeaponId)?.name
+                            : null;
+                          return (
+                            <div className="mt-1 flex flex-wrap items-center gap-1 font-mono text-[9px] tabular-nums">
+                              <span className="inline-flex items-center gap-1 border border-ef-cyan/35 bg-ef-cyan/10 px-1.5 py-0.2 text-ef-cyan">
+                                <span>LV{inv.level}</span>
+                                <span>·</span>
+                                <span>
+                                  {inv.skillLevels.basic}/{inv.skillLevels.battle}/
+                                  {inv.skillLevels.combo}/{inv.skillLevels.ultimate}
+                                </span>
+                                <span>·</span>
+                                <span>{artTag} ART</span>
+                              </span>
+                              {eqWpn && (
+                                <span
+                                  className="max-w-[110px] truncate text-ef-dim"
+                                  title={eqWpn}
+                                >
+                                  {eqWpn}
+                                </span>
+                              )}
+                            </div>
+                          );
+                        })()}
                       </div>
                     </button>
 
@@ -582,15 +608,27 @@ export function RosterView({
                       >
                         <Check className="h-3.5 w-3.5 stroke-[3]" />
                       </button>
-                      {onInspectKit && (
-                        <button
-                          onClick={() => onInspectKit(op.id)}
-                          title={`Inspect ${op.name} Kit`}
-                          className="border border-ef-border bg-ef-well p-0.5 text-ef-dim transition hover:border-ef-yellow hover:text-ef-yellow"
-                        >
-                          <BookOpen className="h-3 w-3" />
-                        </button>
-                      )}
+                      <div className="flex items-center gap-1">
+                        {onEditOperatorBuild && (
+                          <button
+                            onClick={() => onEditOperatorBuild(op.id)}
+                            title={`Edit ${op.name}'s gear, artifice, weapon, skills & talents`}
+                            className="inline-flex items-center gap-0.5 border border-ef-cyan/50 bg-ef-cyan/10 px-1 py-0.5 font-mono text-[8.5px] font-bold uppercase text-ef-cyan transition hover:bg-ef-cyan hover:text-ef-void"
+                          >
+                            <Wrench className="h-2.5 w-2.5" />
+                            BUILD
+                          </button>
+                        )}
+                        {onInspectKit && (
+                          <button
+                            onClick={() => onInspectKit(op.id)}
+                            title={`Inspect ${op.name} Kit`}
+                            className="border border-ef-border bg-ef-well p-0.5 text-ef-dim transition hover:border-ef-yellow hover:text-ef-yellow"
+                          >
+                            <BookOpen className="h-3 w-3" />
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
 

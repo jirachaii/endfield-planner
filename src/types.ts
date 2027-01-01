@@ -346,6 +346,10 @@ export interface OperatorInvestment {
   equippedGear?: CustomGearOverride;
   /** Per-slot average artifice rank (0..3) */
   gearArtificeBySlot?: Partial<Record<GearSlotKey, number>>;
+  /** Attribute Increase talent node stage (0..4); overrides inferred promo stage when explicitly set */
+  attributeNodeStage?: number;
+  /** Optional unlock flags for Combat Talents I & II */
+  unlockedTalents?: [boolean, boolean];
   /** Where this snapshot came from */
   source?: 'enka' | 'skport' | 'manual';
   /** ISO timestamp of last sync */

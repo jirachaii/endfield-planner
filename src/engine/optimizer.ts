@@ -687,12 +687,13 @@ function interpolateOperatorStatsInto(
   op: OperatorRaw,
   rawLevel: number,
   promotion?: number,
-  maxSkillLv?: number
+  maxSkillLv?: number,
+  explicitAttrNodeStage?: number
 ): void {
   const lv = Math.max(1, Math.min(90, rawLevel));
   const s80 = op.statsLv80;
   const s90 = op.statsLv90;
-  if (lv >= 90) {
+  if (lv >= 90 && explicitAttrNodeStage === undefined) {
     out.hp = s90.hp;
     out.atk = s90.atk;
     out.str = s90.str;
@@ -710,7 +711,9 @@ function interpolateOperatorStatsInto(
     const s90b = op.statsLv90Base;
     const t = (lv - 1) / 89;
     let promoStage = 0;
-    if (lv >= 85) {
+    if (explicitAttrNodeStage !== undefined) {
+      promoStage = Math.max(0, Math.min(4, Math.round(explicitAttrNodeStage)));
+    } else if (lv >= 85) {
       promoStage = 4;
     } else if (lv >= 80) {
       promoStage = 3;
@@ -1473,7 +1476,14 @@ function evaluateTeamByIndices(
         const lv = Math.max(1, Math.min(90, inv.level || 1));
         const sk = inv.skillLevels;
         const maxSk = sk ? Math.max(sk.basic ?? 1, sk.battle ?? 1, sk.combo ?? 1, sk.ultimate ?? 1) : undefined;
-        interpolateOperatorStatsInto(S_BASE_STATS[i], op, lv, inv.promotion, maxSk);
+        interpolateOperatorStatsInto(
+          S_BASE_STATS[i],
+          op,
+          lv,
+          inv.promotion,
+          maxSk,
+          inv.attributeNodeStage
+        );
         const isSameWpn = !inv.equippedWeaponId || inv.equippedWeaponId === w.id;
         const wLv =
           inv.equippedWeaponLevel !== undefined && isSameWpn
@@ -5267,19 +5277,17 @@ export function evaluateBaselineSquad(
     for (const opId of uniqueIds) {
       const inv = settings.operatorInvestments[opId];
       if (!inv) continue;
-      if (!mergedWeapons[opId] && inv.equippedWeaponId && WEAPONS_BY_ID.has(inv.equippedWeaponId)) {
+      if (inv.equippedWeaponId && WEAPONS_BY_ID.has(inv.equippedWeaponId)) {
         mergedWeapons[opId] = inv.equippedWeaponId;
       }
-      const cg = mergedGear[opId];
       if (
-        (!cg || (!cg.bodyId && !cg.glovesId && !cg.kit1Id && !cg.kit2Id)) &&
         inv.equippedGear &&
         (inv.equippedGear.bodyId ||
           inv.equippedGear.glovesId ||
           inv.equippedGear.kit1Id ||
           inv.equippedGear.kit2Id)
       ) {
-        mergedGear[opId] = inv.equippedGear;
+        mergedGear[opId] = { ...inv.equippedGear };
       }
     }
   }
@@ -5302,6 +5310,48 @@ export function evaluateBaselineSquad(
       : sameTeamOptimized;
 
   return { currentAsIs, sameTeamOptimized };
+}
+
+/**
+ * Evaluates a specific 4-operator squad completely maxed out (Lv90, Skill 12, Max Essence 6/6/3,
+ * Max Artifice 3/3, BiS Weapons & 3+1 T4 Gear) at either the player's potentials, All P0, or All P5 Max.
+ * Also checks whether switching Pilot within the exact same 4 operators yields a higher ceiling.
+ */
+export function evaluateSquadMaxed(
+  controlledId: string,
+  teammateIds: string[],
+  baseSettings: OptimizerSettings,
+  potMode: 'mine' | 'all_p0' | 'all_p5'
+): { team: TeamResult; bestAltPilotTeam: TeamResult | null; maxedSettings: OptimizerSettings } | null {
+  const uniqueIds = [controlledId, ...teammateIds].filter(
+    (id, idx, arr) => id && OPERATORS_BY_ID.has(id) && arr.indexOf(id) === idx
+  );
+  if (uniqueIds.length !== 4) return null;
+
+  const maxedSettings: OptimizerSettings = {
+    ...baseSettings,
+    rosterMode: 'all',
+    weaponMode: potMode === 'mine' ? baseSettings.weaponMode : 'all',
+    potentialMode: potMode,
+    weaponInvestment: potMode === 'all_p5' ? 'p5_essence' : 'p0_essence',
+    weaponHasEssence: true,
+    gearArtifice: 'max',
+    levelPreset: 'lv90',
+    useAccountInvestment: false,
+    uniqueSixStarWeapons: true,
+  };
+
+  const team = optimizeTeamLoadouts(controlledId, uniqueIds, maxedSettings);
+  let bestAltPilotTeam: TeamResult | null = null;
+  for (const candPilotId of uniqueIds) {
+    if (candPilotId === controlledId) continue;
+    const alt = optimizeTeamLoadouts(candPilotId, uniqueIds, maxedSettings);
+    if (alt.totalDps > (bestAltPilotTeam ? bestAltPilotTeam.totalDps : team.totalDps) + 1) {
+      bestAltPilotTeam = alt;
+    }
+  }
+
+  return { team, bestAltPilotTeam, maxedSettings };
 }
 
 export function computeMemberAlternatives(
@@ -6533,13 +6583,20 @@ export function computeUpgradeLadder(
       basePrecomputedKits
     );
 
+    const levelSkillDetail =
+      inv && inv.level >= 90
+        ? `Crown ${op.name}'s Basic/Battle/Combo/Ult skills to Rank 12`
+        : inv
+          ? `Raise ${op.name} from Lv${inv.level} to Lv90 Break 4 & Crown Basic/Battle/Combo/Ult to Rank 12`
+          : `Raise ${op.name} to Lv90 Break 4 & Crown Basic/Battle/Combo/Ult to Rank 12`;
+
     const rec = makeRec(
       'low',
       'level_skills',
       `level_skills__${op.id}`,
       sc,
       `Upgrade ${op.name} (${curStateLabel})`,
-      `Raise ${op.name} to Lv90 Break 4 & Crown Basic/Battle/Combo/Ult to Rank 12`,
+      levelSkillDetail,
       effortLbl,
       { operatorId: op.id }
     );

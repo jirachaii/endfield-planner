@@ -203,7 +203,7 @@ export function GlobalMetaView({
                         : 'text-ef-yellow'
                   }`}
                 >
-                  [ // 05 · GLOBAL META · ALL {GAME_DATA.meta.operatorCount} OPS · ISOLATED ]
+                  [ // 04 · GLOBAL META · ALL {GAME_DATA.meta.operatorCount} OPS · ISOLATED ]
                 </span>
                 <span className="border border-ef-ok/50 bg-ef-ok/12 px-1.5 py-0.2 font-mono text-[9px] font-bold uppercase text-ef-ok">
                   EXACT 58,905-SQUAD PROOF

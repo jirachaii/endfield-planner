@@ -42,6 +42,8 @@ export interface UpgradeLadderViewProps {
   onInspectKit?: (opId: string) => void;
   onApplySwapOperator?: (oldOpId: string | undefined, newOpId: string) => void;
   operatorInvestments?: Record<string, OperatorInvestment>;
+  /** When true, omits the standalone top squad header strip (used inside merged 02 MY SQUAD) */
+  embedded?: boolean;
 }
 
 type TierFilter = 'all' | UpgradeEffortTier;
@@ -808,6 +810,7 @@ export function UpgradeLadderView({
   onInspectKit,
   onApplySwapOperator,
   operatorInvestments,
+  embedded = false,
 }: UpgradeLadderViewProps) {
   const [tierFilter, setTierFilter] = useState<TierFilter>('all');
 
@@ -909,8 +912,9 @@ export function UpgradeLadderView({
   return (
     <div className="space-y-4">
       {/* =====================================================================
-          TOP TELEMETRY HEADER & ACTIVE 4-OPERATOR SQUAD STRIP
+          TOP TELEMETRY HEADER & ACTIVE 4-OPERATOR SQUAD STRIP (standalone only)
          ===================================================================== */}
+      {!embedded && (
       <section className="ef-frame relative overflow-hidden border border-ef-border bg-ef-panel p-4">
         {isComputing && (
           <div
@@ -1146,6 +1150,7 @@ export function UpgradeLadderView({
           })}
         </div>
       </section>
+      )}
 
       {/* =====================================================================
           2 SPOTLIGHT COMPARISON CALLOUT CARDS

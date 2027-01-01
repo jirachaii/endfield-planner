@@ -46,7 +46,7 @@ import {
   type RawCustomGearSlotInput,
 } from './nameResolver';
 
-export type PlannerTab = 'optimizer' | 'compare' | 'roster' | 'upgrades' | 'meta';
+export type PlannerTab = 'optimizer' | 'squad' | 'compare' | 'roster' | 'upgrades' | 'meta';
 export type EnemyPreset = 'standard' | 'weak' | 'high_res' | 'high_def';
 
 export interface UndoStatePayload {

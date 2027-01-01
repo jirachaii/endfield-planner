@@ -51,7 +51,6 @@ import type {
   WeaponPoolMode,
 } from './types';
 import { getOperatorIconUrl } from './ui/assets';
-import { BaselineCompareView } from './ui/BaselineCompareView';
 import {
   AccountSyncModal,
   type AccountSyncApplyOptions,
@@ -61,10 +60,10 @@ import { AboutModal, type AboutModalTab } from './ui/components/AboutModal';
 import { CopilotPopover } from './ui/components/CopilotPopover';
 import { FionaCommsToast } from './ui/components/FionaCommsToast';
 import { KitInspectorModal } from './ui/components/KitInspectorModal';
+import { OperatorBuildModal } from './ui/components/OperatorBuildModal';
 import { WeaponInspectorModal } from './ui/components/WeaponInspectorModal';
 import { OperatorPlate } from './ui/components/OperatorPlate';
 import { PilotSelectorModal } from './ui/components/PilotSelectorModal';
-import { SavedPresetsBar } from './ui/components/SavedPresetsBar';
 import { SectionHeader } from './ui/components/SectionHeader';
 import { ELEMENT_STYLES, formatDeltaPct, formatDps } from './ui/constants';
 import {
@@ -73,9 +72,9 @@ import {
   ProfessionIcon,
 } from './ui/icons/EndfieldIcons';
 import { GlobalMetaView } from './ui/GlobalMetaView';
+import { MySquadView, type SquadSubView } from './ui/MySquadView';
 import { RosterView } from './ui/RosterView';
 import { TeamDetail } from './ui/TeamDetail';
-import { UpgradeLadderView } from './ui/UpgradeLadderView';
 
 const STORAGE_KEY_V2 = 'endfield-planner-state-v2';
 const STORAGE_KEY_V1 = 'endfield-planner-state-v1';
@@ -286,7 +285,8 @@ function loadSavedState(): SavedState {
 
 export default function App() {
   const initial = useMemo(() => loadSavedState(), []);
-  const [tab, setTab] = useState<'optimizer' | 'compare' | 'roster' | 'upgrades' | 'meta'>('optimizer');
+  const [tab, setTab] = useState<'optimizer' | 'squad' | 'roster' | 'meta'>('optimizer');
+  const [squadSubView, setSquadSubView] = useState<SquadSubView>('upgrades');
 
   // Persisted user manifest & baseline
   const [ownedOperators, setOwnedOperators] = useState<string[]>(initial.ownedOperators);
@@ -344,6 +344,7 @@ export default function App() {
   const [mobileSquadsOpen, setMobileSquadsOpen] = useState<boolean>(false);
   const [showAllSquads, setShowAllSquads] = useState<boolean>(false);
   const [inspectKitOpId, setInspectKitOpId] = useState<string | null>(null);
+  const [editBuildOpId, setEditBuildOpId] = useState<string | null>(null);
   const [inspectWeaponId, setInspectWeaponId] = useState<string | null>(null);
   const [selectedTeamId, setSelectedTeamId] = useState<string>('');
   const [shareCopied, setShareCopied] = useState<boolean>(false);
@@ -407,7 +408,8 @@ export default function App() {
         if (shared.roleMode) setRoleMode(shared.roleMode);
         if (shared.targetMode) setTargetMode(shared.targetMode);
         if (shared.levelPreset) setLevelPreset(shared.levelPreset);
-        setTab('compare');
+        setTab('squad');
+        setSquadSubView('dossier');
         const names = [shared.controlledId, ...validMates]
           .map((id) => OPERATORS_BY_ID.get(id)?.name || id)
           .join(' + ');
@@ -572,9 +574,9 @@ export default function App() {
     };
   }, [tab, baseline, settings]);
 
-  // Web Worker: DPS-per-Effort Upgrade Ladder (computed when on Upgrades tab)
+  // Web Worker: DPS-per-Effort Upgrade Ladder (computed when on My Squad tab)
   useEffect(() => {
-    if (tab !== 'upgrades') return;
+    if (tab !== 'squad') return;
     let cancelled = false;
     setIsUpgradesComputing(true);
     computeUpgradeLadderAsync(baseline, settings)
@@ -906,7 +908,7 @@ export default function App() {
   const topTeamDps = searchResult.teams[0]?.totalDps || 1;
   const isComputing =
     (tab === 'optimizer' && isSearching) ||
-    (tab === 'upgrades' && isUpgradesComputing) ||
+    (tab === 'squad' && isUpgradesComputing) ||
     (tab !== 'roster' && isBaselineComputing);
   const hasSyncedInvestment = Object.keys(operatorInvestments).length > 0;
   const activePresetName =
@@ -1089,8 +1091,18 @@ export default function App() {
 
   const copilotActionsRef = useRef<CopilotDispatchActions>({
     setTab: (next) => {
-      copilotSnapshotRef.current.tab = next;
-      setTab(next);
+      if (next === 'compare') {
+        copilotSnapshotRef.current.tab = 'squad';
+        setTab('squad');
+        setSquadSubView('dossier');
+      } else if (next === 'upgrades') {
+        copilotSnapshotRef.current.tab = 'squad';
+        setTab('squad');
+        setSquadSubView('upgrades');
+      } else {
+        copilotSnapshotRef.current.tab = next;
+        setTab(next);
+      }
     },
     setControlledId: (next) => {
       copilotSnapshotRef.current.controlledId = next;
@@ -1355,7 +1367,63 @@ export default function App() {
   }, [pushFiona]);
 
   const inspectKitOp = inspectKitOpId ? OPERATORS_BY_ID.get(inspectKitOpId) || null : null;
+  const editBuildOp = editBuildOpId ? OPERATORS_BY_ID.get(editBuildOpId) || null : null;
   const inspectWeapon = inspectWeaponId ? WEAPONS_BY_ID.get(inspectWeaponId) || null : null;
+
+  const handleSaveOperatorBuild = useCallback(
+    ({
+      opId,
+      potential,
+      investment,
+      weaponPotential,
+    }: {
+      opId: string;
+      potential: number;
+      investment: OperatorInvestment;
+      weaponPotential?: { weaponId: string; pot: number };
+    }) => {
+      setOperatorInvestments((prev) => ({ ...prev, [opId]: investment }));
+      setOperatorPotentials((prev) => ({ ...prev, [opId]: potential }));
+      setOwnedOperators((prev) => (prev.includes(opId) ? prev : [...prev, opId]));
+      if (weaponPotential) {
+        setOwnedWeapons((prev) =>
+          prev.includes(weaponPotential.weaponId) ? prev : [...prev, weaponPotential.weaponId]
+        );
+        setWeaponPotentials((prev) => ({
+          ...prev,
+          [weaponPotential.weaponId]: weaponPotential.pot,
+        }));
+      }
+      setUseAccountInvestment(true);
+      // Clear any legacy per-baseline overrides for this operator so Manifest stays single source of truth
+      setBaseline((prev) => {
+        if (!(opId in prev.customWeapons) && !(opId in prev.customGear)) return prev;
+        const nextW = { ...prev.customWeapons };
+        const nextG = { ...prev.customGear };
+        delete nextW[opId];
+        delete nextG[opId];
+        return { ...prev, customWeapons: nextW, customGear: nextG };
+      });
+    },
+    []
+  );
+
+  const handleClearOperatorInvestment = useCallback((opId: string) => {
+    setOperatorInvestments((prev) => {
+      if (!(opId in prev)) return prev;
+      const next = { ...prev };
+      delete next[opId];
+      return next;
+    });
+    setBaseline((prev) => {
+      if (!(opId in prev.customWeapons) && !(opId in prev.customGear)) return prev;
+      const nextW = { ...prev.customWeapons };
+      const nextG = { ...prev.customGear };
+      delete nextW[opId];
+      delete nextG[opId];
+      return { ...prev, customWeapons: nextW, customGear: nextG };
+    });
+  }, []);
   const inspectWeaponCopyPots = useMemo(() => {
     if (!inspectWeapon) return [0];
     const copies = Math.max(1, Math.min(4, weaponCopies[inspectWeapon.id] ?? 1));
@@ -1480,14 +1548,14 @@ export default function App() {
               01 OPTIMIZER
             </button>
             <button
-              onClick={() => setTab('compare')}
+              onClick={() => setTab('squad')}
               className={`shrink-0 whitespace-nowrap px-2.5 py-1.5 font-mono text-[10.5px] font-bold uppercase tracking-wider transition 2xl:px-3 2xl:text-[11px] ${
-                tab === 'compare'
+                tab === 'squad'
                   ? 'ef-chamfer-tr bg-ef-yellow text-ef-void'
                   : 'text-ef-muted hover:bg-ef-elevated hover:text-ef-ink'
               }`}
             >
-              02 BENCHMARK
+              02 MY SQUAD
             </button>
             <button
               onClick={() => setTab('roster')}
@@ -1500,16 +1568,6 @@ export default function App() {
               03 MANIFEST [{ownedOperators.length}/{GAME_DATA.meta.operatorCount}]
             </button>
             <button
-              onClick={() => setTab('upgrades')}
-              className={`shrink-0 whitespace-nowrap px-2.5 py-1.5 font-mono text-[10.5px] font-bold uppercase tracking-wider transition 2xl:px-3 2xl:text-[11px] ${
-                tab === 'upgrades'
-                  ? 'ef-chamfer-tr bg-ef-yellow text-ef-void'
-                  : 'text-ef-muted hover:bg-ef-elevated hover:text-ef-ink'
-              }`}
-            >
-              04 UPGRADES
-            </button>
-            <button
               onClick={() => setTab('meta')}
               className={`shrink-0 whitespace-nowrap px-2.5 py-1.5 font-mono text-[10.5px] font-bold uppercase tracking-wider transition 2xl:px-3 2xl:text-[11px] ${
                 tab === 'meta'
@@ -1517,7 +1575,7 @@ export default function App() {
                   : 'text-ef-muted hover:bg-ef-elevated hover:text-ef-ink'
               }`}
             >
-              05 META
+              04 META
             </button>
           </nav>
 
@@ -1551,11 +1609,11 @@ export default function App() {
             </button>
 
             <button
-              onClick={() => setTab('compare')}
+              onClick={() => setTab('squad')}
               title={
                 isComputing
-                  ? 'Web Worker computing... Click to open Benchmark'
-                  : 'Open Benchmark Progression Terminal'
+                  ? 'Web Worker computing... Click to open My Squad'
+                  : 'Open My Squad Progression & Upgrade Roadmap'
               }
               className="ef-chamfer-sm hidden items-center gap-1.5 border border-ef-border-hi bg-ef-panel px-2.5 py-1.5 font-mono text-[10.5px] transition hover:border-ef-yellow sm:inline-flex 2xl:text-[11px]"
             >
@@ -1619,6 +1677,7 @@ export default function App() {
             onChangeWeaponCopies={handleChangeWeaponCopies}
             onChangeWeaponCopyPotential={handleChangeWeaponCopyPotential}
             onInspectKit={(opId) => setInspectKitOpId(opId)}
+            onEditOperatorBuild={(opId) => setEditBuildOpId(opId)}
             onInspectWeapon={(wId) => setInspectWeaponId(wId)}
             onOpenSyncModal={() => setSyncModalOpen(true)}
             onImportAll={(d) => handleImportTransferOrFile(d)}
@@ -1626,16 +1685,26 @@ export default function App() {
           />
         )}
 
-        {tab === 'compare' && (
-          <BaselineCompareView
+        {tab === 'squad' && (
+          <MySquadView
+            squadName={activePresetName}
             baseline={baseline}
             baselineEval={baselineEval}
             isBaselineComputing={isBaselineComputing}
+            upgradeResult={upgradeResult}
+            isUpgradesComputing={isUpgradesComputing}
             settings={settings}
+            useAccountInvestment={useAccountInvestment}
+            hasSyncedInvestment={hasSyncedInvestment}
+            operatorInvestments={operatorInvestments}
+            subView={squadSubView}
+            onChangeSubView={setSquadSubView}
+            onToggleAccountInvestment={setUseAccountInvestment}
             onChangeBaseline={(next) => {
               setBaseline(next);
               setActivePresetId(null);
             }}
+            onEditOperatorBuild={(opId) => setEditBuildOpId(opId)}
             onInspectKit={(opId) => setInspectKitOpId(opId)}
             onSelectPilot={(opId) => {
               setControlledId(opId);
@@ -1643,6 +1712,21 @@ export default function App() {
               setTab('optimizer');
             }}
             onOpenSyncModal={() => setSyncModalOpen(true)}
+            onApplySwapOperator={(oldOpId, newOpId) => {
+              if (!OPERATORS_BY_ID.has(newOpId)) return;
+              const mates = [...baseline.teammateIds];
+              const idx = oldOpId ? mates.indexOf(oldOpId) : -1;
+              if (idx >= 0) {
+                mates[idx] = newOpId;
+              } else if (oldOpId === baseline.controlledId) {
+                setBaseline({ ...baseline, controlledId: newOpId });
+                return;
+              } else {
+                mates[mates.length - 1] = newOpId;
+              }
+              setBaseline({ ...baseline, teammateIds: mates });
+              setActivePresetId(null);
+            }}
             savedPresets={savedPresets}
             activePresetId={activePresetId}
             onLoadPreset={handleLoadPreset}
@@ -1652,47 +1736,6 @@ export default function App() {
             shareCopied={shareCopied}
             onShareTeam={handleShareTeam}
           />
-        )}
-
-        {tab === 'upgrades' && (
-          <div className="space-y-4">
-            <SavedPresetsBar
-              presets={savedPresets}
-              activePresetId={activePresetId}
-              onLoadPreset={handleLoadPreset}
-              onSaveCurrent={handleSavePreset}
-              onDeletePreset={handleDeletePreset}
-              onCopyShareLink={handleShareBaseline}
-              shareCopied={shareCopied}
-            />
-            <UpgradeLadderView
-              squadName={activePresetName}
-              baseline={baseline}
-              result={upgradeResult}
-              isComputing={isUpgradesComputing}
-              useAccountInvestment={useAccountInvestment}
-              hasSyncedInvestment={hasSyncedInvestment}
-              operatorInvestments={operatorInvestments}
-              onToggleAccountInvestment={setUseAccountInvestment}
-              onOpenSyncModal={() => setSyncModalOpen(true)}
-              onInspectKit={(opId) => setInspectKitOpId(opId)}
-              onApplySwapOperator={(oldOpId, newOpId) => {
-                if (!OPERATORS_BY_ID.has(newOpId)) return;
-                const mates = [...baseline.teammateIds];
-                const idx = oldOpId ? mates.indexOf(oldOpId) : -1;
-                if (idx >= 0) {
-                  mates[idx] = newOpId;
-                } else if (oldOpId === baseline.controlledId) {
-                  setBaseline({ ...baseline, controlledId: newOpId });
-                  return;
-                } else {
-                  mates[mates.length - 1] = newOpId;
-                }
-                setBaseline({ ...baseline, teammateIds: mates });
-                setActivePresetId(null);
-              }}
-            />
-          </div>
         )}
 
         {tab === 'meta' && (
@@ -2442,6 +2485,18 @@ export default function App() {
         levelPreset={levelPreset}
         ownedWeaponIds={ownedWpnSet}
         onClose={() => setInspectKitOpId(null)}
+      />
+
+      <OperatorBuildModal
+        operator={editBuildOp}
+        owned={editBuildOp ? ownedOpSet.has(editBuildOp.id) : false}
+        potential={editBuildOp ? (operatorPotentials[editBuildOp.id] ?? 0) : 0}
+        investment={editBuildOp ? operatorInvestments[editBuildOp.id] : undefined}
+        weaponPotentials={weaponPotentials}
+        onSave={handleSaveOperatorBuild}
+        onClearInvestment={handleClearOperatorInvestment}
+        onInspectKit={(opId) => setInspectKitOpId(opId)}
+        onClose={() => setEditBuildOpId(null)}
       />
 
       <WeaponInspectorModal

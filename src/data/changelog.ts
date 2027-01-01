@@ -9,12 +9,12 @@ export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
     version: 'v2.4',
     date: 'Jan 1, 2027',
-    title: '05 Meta Tab — Exhaustive 58,905-Squad Best/Worst Leaderboards & Analytics',
+    title: 'Merged 02 My Squad, Manifest Build Editor & Isolated 04 Meta Tab',
     highlights: [
-      'Added a dedicated 05 META top-level tab completely isolated from your personal roster, potentials, and synced levels so player data can never skew global numbers.',
-      'Precomputed 100% of all 58,905 4-operator squads across all 4 pilots (235,620 full Stage-2 builds each) for both ALL P0 and ALL P5 MAX — instant (~2ms) switching between BEST EVER, WORST EVER, and 1 PER PILOT.',
-      'Added META DATA analytics inside 05 META: full 58,905-squad DPS Bell Curve & percentiles, Top 10 Duo Synergies & Worst 10 Anti-Synergy pairs (out of 630 duos), and a sortable 36-Operator Mathematical Tier List.',
-      'Added an Account Reality (Synced Levels) toggle inside 01 Optimizer → Parameters so you can compare your real synced bench levels against uniform Lv80/Lv90.',
+      'Merged Benchmark & Upgrades into a single 02 MY SQUAD tab — edit your 4-op lineup, track the 4-stage progression ceiling (Current → Optimal Gear → Fully Maxed → Best New Squad), and switch seamlessly between Upgrade Roadmap and Build Dossier.',
+      'Added 03 // FULLY MAXED ceiling card inside 02 MY SQUAD showing your exact 4 operators at Lv90, Skill 12, 3/3 Artifice, 6/6/3 Essence & BiS gear (toggle My Potentials / All P0 / All P5) with a live Top X% of 58,905 squads rank badge.',
+      'Moved per-operator gear, per-slot Artifice (0/3–3/3), equipped weapon + Essence ranks, Skill ranks (1–12), and Attribute/Combat Talent Nodes into a unified Manifest Build Editor (click BUILD on any operator in 03 Manifest or EDIT in 02 My Squad).',
+      'Added a dedicated, isolated 04 META tab powered by 100% exhaustive 58,905-squad precomputed proofs (235,620 builds each for All P0 & All P5 Max) with Best Ever, Worst Ever, DPS Bell Curve, Duo Synergies, and a sortable 36-Operator Mathematical Tier List.',
     ],
   },
   {

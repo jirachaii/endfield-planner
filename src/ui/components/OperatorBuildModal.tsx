@@ -1,0 +1,909 @@
+import { useEffect, useMemo, useState } from 'react';
+import { BookOpen, Check, RotateCcw, Save, Shield, Sparkles, Swords, X } from 'lucide-react';
+import { GAME_DATA, WEAPONS_BY_ID } from '../../engine/optimizer';
+import type {
+  AttributeKey,
+  CustomGearOverride,
+  GearSlotKey,
+  OperatorInvestment,
+  OperatorRaw,
+} from '../../types';
+import { ELEMENT_STYLES, RARITY_COLORS } from '../constants';
+import { ElementIcon, GearPartIcon, ProfessionIcon, WeaponTypeIcon } from '../icons/EndfieldIcons';
+import { EssenceIcon, GearIcon, WeaponIcon } from './ItemIcon';
+import { OperatorPlate } from './OperatorPlate';
+
+interface OperatorBuildModalProps {
+  operator: OperatorRaw | null;
+  owned: boolean;
+  potential: number;
+  investment?: OperatorInvestment;
+  weaponPotentials: Record<string, number>;
+  onSave: (payload: {
+    opId: string;
+    potential: number;
+    investment: OperatorInvestment;
+    weaponPotential?: { weaponId: string; pot: number };
+  }) => void;
+  onClearInvestment: (opId: string) => void;
+  onInspectKit?: (opId: string) => void;
+  onClose: () => void;
+}
+
+const BODIES = GAME_DATA.gearPieces
+  .filter((p) => p.part === 'body')
+  .sort((a, b) => (a.suitName || 'zzz').localeCompare(b.suitName || 'zzz') || a.name.localeCompare(b.name));
+const GLOVES = GAME_DATA.gearPieces
+  .filter((p) => p.part === 'gloves')
+  .sort((a, b) => (a.suitName || 'zzz').localeCompare(b.suitName || 'zzz') || a.name.localeCompare(b.name));
+const KITS = GAME_DATA.gearPieces
+  .filter((p) => p.part === 'kit')
+  .sort((a, b) => (a.suitName || 'zzz').localeCompare(b.suitName || 'zzz') || a.name.localeCompare(b.name));
+
+const PIECES_BY_ID = new Map(GAME_DATA.gearPieces.map((p) => [p.id, p]));
+const SUITS_BY_ID = new Map(GAME_DATA.gearSuits.map((s) => [s.id, s]));
+
+const ATTR_LABELS: Record<AttributeKey, string> = {
+  str: 'STR',
+  agi: 'AGI',
+  int: 'INT',
+  wil: 'WIL',
+};
+
+function inferAttrNodeStage(inv: OperatorInvestment | undefined): number {
+  if (!inv) return 4;
+  if (inv.attributeNodeStage !== undefined) {
+    return Math.max(0, Math.min(4, Math.round(inv.attributeNodeStage)));
+  }
+  const lv = inv.level ?? 90;
+  if (lv >= 85) return 4;
+  if (lv >= 80) return 3;
+  if (inv.promotion !== undefined) return Math.max(0, Math.min(4, inv.promotion));
+  if (lv >= 60) return 2;
+  if (lv >= 40) return 1;
+  return 0;
+}
+
+function formatPromoBonus(stageBonus: Record<AttributeKey, number> | undefined): string {
+  if (!stageBonus) return 'Base (0)';
+  const parts = (['str', 'agi', 'int', 'wil'] as AttributeKey[])
+    .filter((k) => (stageBonus[k] ?? 0) > 0)
+    .map((k) => `+${stageBonus[k]} ${ATTR_LABELS[k]}`);
+  return parts.length > 0 ? parts.join(' · ') : 'Base (0)';
+}
+
+export function OperatorBuildModal({
+  operator,
+  owned,
+  potential,
+  investment,
+  weaponPotentials,
+  onSave,
+  onClearInvestment,
+  onInspectKit,
+  onClose,
+}: OperatorBuildModalProps) {
+  const [pot, setPot] = useState<number>(potential);
+  const [level, setLevel] = useState<number>(investment?.level ?? 90);
+  const [attrStage, setAttrStage] = useState<number>(inferAttrNodeStage(investment));
+  const [unlockedTalents, setUnlockedTalents] = useState<[boolean, boolean]>(
+    investment?.unlockedTalents ?? [
+      (investment?.level ?? 90) >= 20,
+      (investment?.level ?? 90) >= 60,
+    ]
+  );
+  const [skills, setSkills] = useState({
+    basic: investment?.skillLevels.basic ?? 9,
+    battle: investment?.skillLevels.battle ?? 9,
+    combo: investment?.skillLevels.combo ?? 9,
+    ultimate: investment?.skillLevels.ultimate ?? 9,
+  });
+
+  const [weaponId, setWeaponId] = useState<string>(investment?.equippedWeaponId ?? '');
+  const [weaponLevel, setWeaponLevel] = useState<number>(investment?.equippedWeaponLevel ?? 90);
+  const [weaponRefine, setWeaponRefine] = useState<number>(
+    investment?.equippedWeaponRefine ??
+      (investment?.equippedWeaponId ? (weaponPotentials[investment.equippedWeaponId] ?? 0) : 0)
+  );
+  const [essence, setEssence] = useState<[number, number, number]>(
+    investment?.essenceRanks ? [...investment.essenceRanks] : [0, 0, 0]
+  );
+
+  const [gear, setGear] = useState<CustomGearOverride>({
+    bodyId: investment?.equippedGear?.bodyId ?? '',
+    glovesId: investment?.equippedGear?.glovesId ?? '',
+    kit1Id: investment?.equippedGear?.kit1Id ?? '',
+    kit2Id: investment?.equippedGear?.kit2Id ?? '',
+  });
+  const [artifice, setArtifice] = useState<Record<GearSlotKey, number>>({
+    body: investment?.gearArtificeBySlot?.body ?? 0,
+    gloves: investment?.gearArtificeBySlot?.gloves ?? 0,
+    kit1: investment?.gearArtificeBySlot?.kit1 ?? 0,
+    kit2: investment?.gearArtificeBySlot?.kit2 ?? 0,
+  });
+
+  // Reset form when switching operator
+  useEffect(() => {
+    if (!operator) return;
+    setPot(potential);
+    const lv = investment?.level ?? 90;
+    setLevel(lv);
+    setAttrStage(inferAttrNodeStage(investment));
+    setUnlockedTalents(investment?.unlockedTalents ?? [lv >= 20, lv >= 60]);
+    setSkills({
+      basic: investment?.skillLevels.basic ?? 9,
+      battle: investment?.skillLevels.battle ?? 9,
+      combo: investment?.skillLevels.combo ?? 9,
+      ultimate: investment?.skillLevels.ultimate ?? 9,
+    });
+    const wId = investment?.equippedWeaponId ?? '';
+    setWeaponId(wId);
+    setWeaponLevel(investment?.equippedWeaponLevel ?? lv);
+    setWeaponRefine(
+      investment?.equippedWeaponRefine ?? (wId ? (weaponPotentials[wId] ?? 0) : 0)
+    );
+    setEssence(investment?.essenceRanks ? [...investment.essenceRanks] : [0, 0, 0]);
+    setGear({
+      bodyId: investment?.equippedGear?.bodyId ?? '',
+      glovesId: investment?.equippedGear?.glovesId ?? '',
+      kit1Id: investment?.equippedGear?.kit1Id ?? '',
+      kit2Id: investment?.equippedGear?.kit2Id ?? '',
+    });
+    setArtifice({
+      body: investment?.gearArtificeBySlot?.body ?? 0,
+      gloves: investment?.gearArtificeBySlot?.gloves ?? 0,
+      kit1: investment?.gearArtificeBySlot?.kit1 ?? 0,
+      kit2: investment?.gearArtificeBySlot?.kit2 ?? 0,
+    });
+  }, [operator?.id, investment, potential, weaponPotentials]);
+
+  // Close on Escape
+  useEffect(() => {
+    if (!operator) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [operator, onClose]);
+
+  const compatibleWeapons = useMemo(() => {
+    if (!operator) return [];
+    return GAME_DATA.weapons
+      .filter((w) => w.weaponType === operator.weaponType)
+      .sort((a, b) => b.rarity - a.rarity || a.name.localeCompare(b.name));
+  }, [operator]);
+
+  const activeSuit = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const id of [gear.bodyId, gear.glovesId, gear.kit1Id, gear.kit2Id]) {
+      if (!id) continue;
+      const p = PIECES_BY_ID.get(id);
+      if (p?.suitId) counts.set(p.suitId, (counts.get(p.suitId) ?? 0) + 1);
+    }
+    for (const [suitId, cnt] of counts.entries()) {
+      if (cnt >= 3) return SUITS_BY_ID.get(suitId) ?? null;
+    }
+    return null;
+  }, [gear]);
+
+  if (!operator) return null;
+
+  const el = ELEMENT_STYLES[operator.element];
+  const selectedWeapon = weaponId ? WEAPONS_BY_ID.get(weaponId) ?? null : null;
+
+  const handleSave = () => {
+    const cleanGear: CustomGearOverride = {};
+    if (gear.bodyId) cleanGear.bodyId = gear.bodyId;
+    if (gear.glovesId) cleanGear.glovesId = gear.glovesId;
+    if (gear.kit1Id) cleanGear.kit1Id = gear.kit1Id;
+    if (gear.kit2Id) cleanGear.kit2Id = gear.kit2Id;
+
+    const clampedLv = Math.max(1, Math.min(90, Math.round(level) || 1));
+    const clampedWpnLv = Math.max(1, Math.min(90, Math.round(weaponLevel) || 1));
+    const clampSk = (v: number) => Math.max(1, Math.min(12, Math.round(v) || 1));
+    const promo = clampedLv >= 85 ? 4 : clampedLv >= 80 ? 3 : clampedLv >= 60 ? 2 : clampedLv >= 40 ? 1 : 0;
+
+    const nextInv: OperatorInvestment = {
+      level: clampedLv,
+      promotion: Math.max(promo, attrStage),
+      attributeNodeStage: attrStage,
+      unlockedTalents,
+      skillLevels: {
+        basic: clampSk(skills.basic),
+        battle: clampSk(skills.battle),
+        combo: clampSk(skills.combo),
+        ultimate: clampSk(skills.ultimate),
+      },
+      equippedWeaponId: weaponId || undefined,
+      equippedWeaponLevel: weaponId ? clampedWpnLv : undefined,
+      equippedWeaponRefine: weaponId ? weaponRefine : undefined,
+      essenceRanks: weaponId ? [essence[0], essence[1], essence[2]] : undefined,
+      equippedGear: Object.keys(cleanGear).length > 0 ? cleanGear : undefined,
+      gearArtificeBySlot: { ...artifice },
+      source: 'manual',
+      updatedAt: new Date().toISOString(),
+    };
+
+    onSave({
+      opId: operator.id,
+      potential: pot,
+      investment: nextInv,
+      weaponPotential: weaponId ? { weaponId, pot: weaponRefine } : undefined,
+    });
+    onClose();
+  };
+
+  const gearSlots: Array<{
+    key: GearSlotKey;
+    field: keyof CustomGearOverride;
+    label: string;
+    part: 'body' | 'gloves' | 'kit1' | 'kit2';
+    options: typeof BODIES;
+  }> = [
+    { key: 'body', field: 'bodyId', label: '01 // BODY', part: 'body', options: BODIES },
+    { key: 'gloves', field: 'glovesId', label: '02 // GLOVES', part: 'gloves', options: GLOVES },
+    { key: 'kit1', field: 'kit1Id', label: '03 // KIT I', part: 'kit1', options: KITS },
+    { key: 'kit2', field: 'kit2Id', label: '04 // KIT II', part: 'kit2', options: KITS },
+  ];
+
+  const skillRows: Array<{
+    key: keyof typeof skills;
+    tag: string;
+    name: string;
+  }> = [
+    { key: 'basic', tag: 'BASIC', name: operator.skills.basic?.name || 'Basic Attack' },
+    { key: 'battle', tag: 'BATTLE', name: operator.skills.battle?.name || 'Battle Skill' },
+    { key: 'combo', tag: 'COMBO', name: operator.skills.combo?.name || 'Combo Skill' },
+    { key: 'ultimate', tag: 'ULTIMATE', name: operator.skills.ultimate?.name || 'Ultimate' },
+  ];
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 backdrop-blur-sm sm:p-5"
+      onClick={onClose}
+    >
+      <div
+        className="ef-frame flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden border border-ef-yellow/55 bg-ef-panel shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Top Accent Bar */}
+        <div className="flex h-[3px] w-full shrink-0">
+          <div className="ef-hazard-bar w-20 shrink-0" />
+          <div className="flex-1 bg-ef-yellow/35" />
+        </div>
+
+        {/* Header */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ef-border bg-ef-void/90 px-4 py-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <OperatorPlate operator={operator} size="md" unowned={!owned} />
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px]">
+                <span className="font-bold uppercase tracking-wider text-ef-yellow">
+                  [ // MANIFEST BUILD EDITOR ]
+                </span>
+                <span className={`font-bold ${RARITY_COLORS[operator.rarity]}`}>
+                  {operator.rarity}★
+                </span>
+                <span className={`inline-flex items-center gap-1 border px-1.5 py-0.2 ${el.badge}`}>
+                  <ElementIcon element={operator.element} size={10} />
+                  {operator.element}
+                </span>
+                <span className="inline-flex items-center gap-1 border border-ef-border bg-ef-well px-1.5 py-0.2 text-ef-muted">
+                  <ProfessionIcon profession={operator.profession} size={10} />
+                  {operator.profession}
+                </span>
+              </div>
+              <div className="mt-1 flex items-center gap-2">
+                <h2 className="truncate font-display text-lg font-bold uppercase tracking-wide text-ef-ink">
+                  {operator.name}
+                </h2>
+                {onInspectKit && (
+                  <button
+                    type="button"
+                    onClick={() => onInspectKit(operator.id)}
+                    className="inline-flex items-center gap-1 border border-ef-border bg-ef-well px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-ef-muted transition hover:border-ef-yellow hover:text-ef-yellow"
+                  >
+                    <BookOpen className="h-3 w-3" /> KIT
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close build editor"
+            className="flex h-8 w-8 items-center justify-center border border-ef-border-hi bg-ef-well text-ef-muted transition hover:border-ef-yellow hover:text-ef-yellow"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        {/* Scrollable Body */}
+        <div className="flex-1 space-y-4 overflow-y-auto p-4">
+          {/* SECTION 1: LEVEL, POTENTIAL & SKILLS */}
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+            {/* Level + Potential + Talent Nodes (5/12) */}
+            <div className="space-y-3 border border-ef-border bg-ef-well/70 p-3.5 lg:col-span-5">
+              <div className="flex items-center justify-between border-b border-ef-border pb-2 font-mono text-[10px] font-bold uppercase tracking-wider text-ef-yellow">
+                <span className="inline-flex items-center gap-1.5">
+                  <Sparkles className="h-3.5 w-3.5" /> 01 // LEVEL &amp; POTENTIAL
+                </span>
+                <span className="text-ef-dim">LV {level} · P{pot}</span>
+              </div>
+
+              {/* Level input + quick presets */}
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <label className="font-mono text-[10px] uppercase text-ef-muted">
+                    OPERATOR LEVEL (1–90)
+                  </label>
+                  <div className="inline-flex gap-1 font-mono text-[10px]">
+                    {[1, 60, 80, 90].map((lv) => (
+                      <button
+                        key={lv}
+                        type="button"
+                        onClick={() => {
+                          setLevel(lv);
+                          setAttrStage(lv >= 85 ? 4 : lv >= 80 ? 3 : lv >= 60 ? 2 : lv >= 40 ? 1 : 0);
+                          setUnlockedTalents([lv >= 20, lv >= 60]);
+                        }}
+                        className={`border px-1.5 py-0.5 font-bold transition ${
+                          level === lv
+                            ? 'border-ef-yellow bg-ef-yellow text-ef-void'
+                            : 'border-ef-border bg-ef-panel text-ef-muted hover:text-ef-ink'
+                        }`}
+                      >
+                        {lv}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="mt-1.5 flex items-center gap-2">
+                  <input
+                    type="range"
+                    min={1}
+                    max={90}
+                    value={level}
+                    onChange={(e) => setLevel(Number(e.target.value))}
+                    className="flex-1 accent-ef-yellow"
+                  />
+                  <input
+                    type="number"
+                    min={1}
+                    max={90}
+                    value={level}
+                    onChange={(e) =>
+                      setLevel(Math.max(1, Math.min(90, Number(e.target.value) || 1)))
+                    }
+                    className="w-16 border border-ef-border-hi bg-ef-panel px-2 py-1 text-center font-mono text-xs font-bold tabular-nums text-ef-ink focus:border-ef-yellow focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              {/* Potential P0..P5 */}
+              <div>
+                <div className="font-mono text-[10px] uppercase text-ef-muted">POTENTIAL</div>
+                <div className="mt-1.5 grid grid-cols-6 gap-1">
+                  {[0, 1, 2, 3, 4, 5].map((lv) => (
+                    <button
+                      key={lv}
+                      type="button"
+                      onClick={() => setPot(lv)}
+                      className={`py-1 font-mono text-xs font-bold transition ${
+                        pot === lv
+                          ? 'bg-ef-yellow text-ef-void'
+                          : 'border border-ef-border bg-ef-panel text-ef-muted hover:text-ef-ink'
+                      }`}
+                    >
+                      P{lv}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Attribute Increase Talent Nodes (0..4) */}
+              <div className="border-t border-ef-border/70 pt-2.5">
+                <div className="flex items-center justify-between gap-2 font-mono text-[10px]">
+                  <span className="uppercase text-ef-muted">ATTRIBUTE TALENT NODES</span>
+                  <span className="font-bold text-ef-cyan">
+                    {formatPromoBonus(operator.promoAttrByStage?.[attrStage])}
+                  </span>
+                </div>
+                <div className="mt-1.5 grid grid-cols-5 gap-1">
+                  {[0, 1, 2, 3, 4].map((st) => (
+                    <button
+                      key={st}
+                      type="button"
+                      title={formatPromoBonus(operator.promoAttrByStage?.[st])}
+                      onClick={() => setAttrStage(st)}
+                      className={`py-1 font-mono text-[10px] font-bold transition ${
+                        attrStage === st
+                          ? 'bg-ef-cyan text-ef-void'
+                          : 'border border-ef-border bg-ef-panel text-ef-muted hover:text-ef-ink'
+                      }`}
+                    >
+                      {st}/4
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Combat Talents */}
+              {operator.talents.length > 0 && (
+                <div className="space-y-1.5 border-t border-ef-border/70 pt-2.5">
+                  <div className="font-mono text-[10px] uppercase text-ef-muted">
+                    COMBAT TALENT NODES
+                  </div>
+                  {operator.talents.slice(0, 2).map((tal, idx) => {
+                    const active = unlockedTalents[idx] ?? true;
+                    return (
+                      <button
+                        key={tal.id}
+                        type="button"
+                        onClick={() =>
+                          setUnlockedTalents((prev) =>
+                            idx === 0 ? [!prev[0], prev[1]] : [prev[0], !prev[1]]
+                          )
+                        }
+                        title={tal.desc}
+                        className={`flex w-full items-center justify-between gap-2 border px-2.5 py-1.5 text-left font-mono text-[10.5px] transition ${
+                          active
+                            ? 'border-ef-ok/50 bg-ef-ok/10 text-ef-ink'
+                            : 'border-ef-border bg-ef-panel/70 text-ef-dim'
+                        }`}
+                      >
+                        <span className="truncate font-semibold">{tal.name}</span>
+                        <span
+                          className={`inline-flex shrink-0 items-center gap-1 text-[9px] font-bold uppercase ${
+                            active ? 'text-ef-ok' : 'text-ef-dim'
+                          }`}
+                        >
+                          {active ? (
+                            <>
+                              <Check className="h-3 w-3" /> UNLOCKED
+                            </>
+                          ) : (
+                            'LOCKED'
+                          )}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Skill Levels 1..12 (7/12) */}
+            <div className="space-y-3 border border-ef-border bg-ef-well/70 p-3.5 lg:col-span-7">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ef-border pb-2 font-mono text-[10px]">
+                <span className="inline-flex items-center gap-1.5 font-bold uppercase tracking-wider text-ef-yellow">
+                  <Swords className="h-3.5 w-3.5" /> 02 // SKILL RANKS (1–12)
+                </span>
+                <div className="inline-flex gap-1">
+                  {[
+                    { label: 'ALL 1', val: 1 },
+                    { label: 'ALL 9', val: 9 },
+                    { label: 'ALL 12', val: 12 },
+                  ].map((p) => (
+                    <button
+                      key={p.val}
+                      type="button"
+                      onClick={() =>
+                        setSkills({
+                          basic: p.val,
+                          battle: p.val,
+                          combo: p.val,
+                          ultimate: p.val,
+                        })
+                      }
+                      className="border border-ef-border-hi bg-ef-panel px-2 py-0.5 text-[9.5px] font-bold uppercase text-ef-muted transition hover:border-ef-yellow hover:text-ef-yellow"
+                    >
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                {skillRows.map((row) => {
+                  const val = skills[row.key];
+                  return (
+                    <div
+                      key={row.key}
+                      className="border border-ef-border bg-ef-panel/90 p-2.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-[9.5px] font-bold uppercase tracking-wider text-ef-cyan">
+                          {row.tag}
+                        </span>
+                        <span
+                          className={`font-mono text-xs font-bold tabular-nums ${
+                            val >= 12
+                              ? 'text-ef-yellow'
+                              : val >= 9
+                                ? 'text-ef-ok'
+                                : 'text-ef-ink'
+                          }`}
+                        >
+                          RANK {val}
+                        </span>
+                      </div>
+                      <div
+                        className="mt-0.5 truncate font-display text-xs font-bold text-ef-ink"
+                        title={row.name}
+                      >
+                        {row.name}
+                      </div>
+                      <div className="mt-2 flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setSkills((s) => ({
+                              ...s,
+                              [row.key]: Math.max(1, s[row.key] - 1),
+                            }))
+                          }
+                          className="h-6 w-6 shrink-0 border border-ef-border-hi bg-ef-well font-mono text-xs font-bold text-ef-ink hover:border-ef-yellow"
+                        >
+                          −
+                        </button>
+                        <input
+                          type="range"
+                          min={1}
+                          max={12}
+                          value={val}
+                          onChange={(e) =>
+                            setSkills((s) => ({
+                              ...s,
+                              [row.key]: Number(e.target.value),
+                            }))
+                          }
+                          className="flex-1 accent-ef-yellow"
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setSkills((s) => ({
+                              ...s,
+                              [row.key]: Math.min(12, s[row.key] + 1),
+                            }))
+                          }
+                          className="h-6 w-6 shrink-0 border border-ef-border-hi bg-ef-well font-mono text-xs font-bold text-ef-ink hover:border-ef-yellow"
+                        >
+                          +
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Equipped Weapon & Essence */}
+              <div className="border-t border-ef-border pt-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10px]">
+                  <span className="inline-flex items-center gap-1.5 font-bold uppercase tracking-wider text-ef-yellow">
+                    <WeaponTypeIcon weaponType={operator.weaponType} size={12} />
+                    03 // EQUIPPED WEAPON &amp; ESSENCE
+                  </span>
+                  {selectedWeapon && (
+                    <div className="inline-flex gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setEssence([0, 0, 0])}
+                        className="border border-ef-border-hi bg-ef-panel px-1.5 py-0.5 text-[9px] font-bold uppercase text-ef-muted hover:text-ef-ink"
+                      >
+                        ESS 0/0/0
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEssence([6, 6, 3])}
+                        className="border border-ef-yellow/60 bg-ef-yellow/12 px-1.5 py-0.5 text-[9px] font-bold uppercase text-ef-yellow hover:bg-ef-yellow hover:text-ef-void"
+                      >
+                        MAX 6/6/3
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                <div className="mt-2 flex items-center gap-2.5">
+                  {selectedWeapon && <WeaponIcon weapon={selectedWeapon} size="sm" />}
+                  <select
+                    value={weaponId}
+                    onChange={(e) => {
+                      const nextId = e.target.value;
+                      setWeaponId(nextId);
+                      if (nextId) {
+                        setWeaponRefine(weaponPotentials[nextId] ?? 0);
+                      }
+                    }}
+                    className="h-9 min-w-0 flex-1 border border-ef-border-hi bg-ef-panel px-2.5 font-mono text-xs text-ef-ink focus:border-ef-yellow focus:outline-none"
+                  >
+                    <option value="">Auto Optimal ({operator.weaponType})</option>
+                    {compatibleWeapons.map((w) => (
+                      <option key={w.id} value={w.id}>
+                        {w.rarity}★ {w.name} (ATK {w.baseAtkLv90})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {selectedWeapon && (
+                  <div className="mt-2.5 space-y-2.5 border border-ef-border/80 bg-ef-panel/80 p-2.5">
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      {/* Weapon Level */}
+                      <div>
+                        <div className="flex items-center justify-between font-mono text-[9.5px] text-ef-muted">
+                          <span>WEAPON LV (1–90)</span>
+                          <span className="inline-flex gap-1">
+                            {[1, 80, 90].map((lv) => (
+                              <button
+                                key={lv}
+                                type="button"
+                                onClick={() => setWeaponLevel(lv)}
+                                className={`px-1 font-bold ${
+                                  weaponLevel === lv
+                                    ? 'bg-ef-yellow text-ef-void'
+                                    : 'bg-ef-well text-ef-dim hover:text-ef-ink'
+                                }`}
+                              >
+                                {lv}
+                              </button>
+                            ))}
+                          </span>
+                        </div>
+                        <input
+                          type="number"
+                          min={1}
+                          max={90}
+                          value={weaponLevel}
+                          onChange={(e) =>
+                            setWeaponLevel(Math.max(1, Math.min(90, Number(e.target.value) || 1)))
+                          }
+                          className="mt-1 w-full border border-ef-border bg-ef-well px-2 py-1 font-mono text-xs font-bold tabular-nums text-ef-ink focus:border-ef-yellow focus:outline-none"
+                        />
+                      </div>
+
+                      {/* Weapon Potential P0..P5 */}
+                      <div>
+                        <div className="font-mono text-[9.5px] uppercase text-ef-muted">
+                          WEAPON POTENTIAL
+                        </div>
+                        <div className="mt-1 grid grid-cols-6 gap-1">
+                          {[0, 1, 2, 3, 4, 5].map((lv) => (
+                            <button
+                              key={lv}
+                              type="button"
+                              onClick={() => setWeaponRefine(lv)}
+                              className={`py-1 font-mono text-[10px] font-bold transition ${
+                                weaponRefine === lv
+                                  ? 'bg-ef-cyan text-ef-void'
+                                  : 'border border-ef-border bg-ef-well text-ef-dim hover:text-ef-ink'
+                              }`}
+                            >
+                              P{lv}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Essence Ranks [0..6, 0..6, 0..3] */}
+                    <div className="grid grid-cols-3 gap-2 border-t border-ef-border/60 pt-2">
+                      {(
+                        [
+                          {
+                            idx: 0 as const,
+                            max: 6,
+                            label: selectedWeapon.essenceTerms.attr || 'Attr Slot 1',
+                          },
+                          {
+                            idx: 1 as const,
+                            max: 6,
+                            label: selectedWeapon.essenceTerms.secondary || 'Stat Slot 2',
+                          },
+                          {
+                            idx: 2 as const,
+                            max: 3,
+                            label: selectedWeapon.essenceTerms.skill || 'Skill Slot 3',
+                          },
+                        ] as const
+                      ).map((slot) => (
+                        <div key={slot.idx} className="bg-ef-well/80 p-1.5">
+                          <div
+                            className="flex items-center gap-1 truncate font-mono text-[9px] uppercase text-ef-muted"
+                            title={slot.label}
+                          >
+                            <EssenceIcon rarity={5} size={11} />
+                            <span className="truncate">{slot.label}</span>
+                          </div>
+                          <div className="mt-1 flex items-center justify-between gap-1 font-mono text-xs">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setEssence((prev) => {
+                                  const next: [number, number, number] = [...prev];
+                                  next[slot.idx] = Math.max(0, next[slot.idx] - 1);
+                                  return next;
+                                })
+                              }
+                              className="h-5 w-5 border border-ef-border bg-ef-panel text-ef-ink hover:border-ef-yellow"
+                            >
+                              −
+                            </button>
+                            <span className="font-bold tabular-nums text-ef-yellow">
+                              +{essence[slot.idx]}/{slot.max}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setEssence((prev) => {
+                                  const next: [number, number, number] = [...prev];
+                                  next[slot.idx] = Math.min(slot.max, next[slot.idx] + 1);
+                                  return next;
+                                })
+                              }
+                              className="h-5 w-5 border border-ef-border bg-ef-panel text-ef-ink hover:border-ef-yellow"
+                            >
+                              +
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* SECTION 2: EQUIPPED GEAR + PER-SLOT ARTIFICE (0/3 .. 3/3) */}
+          <div className="border border-ef-border bg-ef-well/70 p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ef-border pb-2.5 font-mono text-[10px]">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 font-bold uppercase tracking-wider text-ef-yellow">
+                  <Shield className="h-3.5 w-3.5" /> 04 // EQUIPPED T4 GEAR &amp; ARTIFICE (0/3–3/3)
+                </span>
+                {activeSuit ? (
+                  <span className="border border-ef-ok/50 bg-ef-ok/12 px-2 py-0.5 text-[9.5px] font-bold uppercase text-ef-ok">
+                    3PC ACTIVE: {activeSuit.name}
+                  </span>
+                ) : (
+                  <span className="border border-ef-border bg-ef-panel px-2 py-0.5 text-[9.5px] uppercase text-ef-dim">
+                    NO 3PC SUIT ACTIVE
+                  </span>
+                )}
+              </div>
+
+              <div className="inline-flex flex-wrap items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => setArtifice({ body: 0, gloves: 0, kit1: 0, kit2: 0 })}
+                  className="border border-ef-border-hi bg-ef-panel px-2 py-0.5 text-[9.5px] font-bold uppercase text-ef-muted hover:text-ef-ink"
+                >
+                  ALL 0/3 ART
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setArtifice({ body: 3, gloves: 3, kit1: 3, kit2: 3 })}
+                  className="border border-ef-yellow/60 bg-ef-yellow/12 px-2 py-0.5 text-[9.5px] font-bold uppercase text-ef-yellow hover:bg-ef-yellow hover:text-ef-void"
+                >
+                  ALL 3/3 ART
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setGear({ bodyId: '', glovesId: '', kit1Id: '', kit2Id: '' })
+                  }
+                  className="border border-ef-danger/40 bg-ef-danger/10 px-2 py-0.5 text-[9.5px] font-bold uppercase text-ef-danger hover:bg-ef-danger hover:text-ef-void"
+                >
+                  AUTO GEAR
+                </button>
+              </div>
+            </div>
+
+            <div className="mt-3 grid grid-cols-1 gap-2.5 md:grid-cols-2">
+              {gearSlots.map((slot) => {
+                const pieceId = gear[slot.field] || '';
+                const piece = pieceId ? PIECES_BY_ID.get(pieceId) ?? null : null;
+                const artVal = artifice[slot.key] ?? 0;
+
+                return (
+                  <div
+                    key={slot.key}
+                    className="border border-ef-border bg-ef-panel/90 p-2.5"
+                  >
+                    <div className="flex items-center justify-between gap-2 font-mono text-[10px]">
+                      <span className="inline-flex items-center gap-1.5 font-bold uppercase text-ef-cyan">
+                        <GearPartIcon part={slot.part} size={11} />
+                        {slot.label}
+                      </span>
+                      <div className="inline-flex items-center gap-1">
+                        <span className="mr-0.5 text-[9px] uppercase text-ef-dim">ART</span>
+                        {[0, 1, 2, 3].map((rank) => (
+                          <button
+                            key={rank}
+                            type="button"
+                            onClick={() =>
+                              setArtifice((prev) => ({ ...prev, [slot.key]: rank }))
+                            }
+                            className={`h-5 w-5 font-mono text-[10px] font-bold transition ${
+                              artVal === rank
+                                ? rank === 3
+                                  ? 'bg-ef-yellow text-ef-void'
+                                  : 'bg-ef-cyan text-ef-void'
+                                : 'border border-ef-border bg-ef-well text-ef-dim hover:text-ef-ink'
+                            }`}
+                          >
+                            {rank}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="mt-2 flex items-center gap-2">
+                      {piece && <GearIcon piece={piece} size="sm" />}
+                      <select
+                        value={pieceId}
+                        onChange={(e) =>
+                          setGear((prev) => ({ ...prev, [slot.field]: e.target.value }))
+                        }
+                        className="h-9 min-w-0 flex-1 border border-ef-border-hi bg-ef-well px-2 font-mono text-xs text-ef-ink focus:border-ef-yellow focus:outline-none"
+                      >
+                        <option value="">Auto Optimal {slot.label.slice(6)}</option>
+                        {slot.options.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.name} ({p.suitName || 'Flex'})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* Footer */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-ef-border bg-ef-void/90 px-4 py-3 font-mono text-xs">
+          {investment ? (
+            <button
+              type="button"
+              onClick={() => {
+                onClearInvestment(operator.id);
+                onClose();
+              }}
+              className="inline-flex items-center gap-1.5 border border-ef-danger/45 bg-ef-danger/10 px-3 py-1.5 text-[11px] font-bold uppercase text-ef-danger transition hover:bg-ef-danger hover:text-ef-void"
+            >
+              <RotateCcw className="h-3.5 w-3.5" /> CLEAR CUSTOM BUILD
+            </button>
+          ) : (
+            <span className="text-[10.5px] text-ef-dim">
+              SAVING UPDATES ACCOUNT REALITY ACROSS MY SQUAD &amp; OPTIMIZER
+            </span>
+          )}
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="border border-ef-border-hi bg-ef-well px-3.5 py-1.5 text-[11px] font-bold uppercase text-ef-muted hover:text-ef-ink"
+            >
+              CANCEL
+            </button>
+            <button
+              type="button"
+              onClick={handleSave}
+              className="ef-chamfer-sm inline-flex items-center gap-1.5 bg-ef-yellow px-4 py-1.5 text-[11px] font-bold uppercase text-ef-void transition hover:bg-ef-yellow-hot"
+            >
+              <Save className="h-3.5 w-3.5" /> SAVE BUILD
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -556,9 +556,14 @@ export default function App() {
   const isAccountBestMode = optimizerMode === 'account_best';
   const isOptimizerRealityActive = optimizerAccountReality && hasSyncedInvestment;
 
+  const effectiveUnique6Star =
+    isOptimizerRealityActive || isAccountBestMode || weaponMode === 'owned'
+      ? true
+      : uniqueSixStarWeapons;
+
   // Effective settings for 01 OPTIMIZER:
-  // - Account Reality strictly locks to Owned Ops + Owned Weapons + My Potentials + Synced levels/skills/essence/artifice.
-  // - My Account Best strictly uses Owned Ops + Owned Weapons + My Potentials (at Farmable Max Lv90/Sk12/3+1 Gear unless Account Reality is ON).
+  // - Account Reality strictly locks to Owned Ops + Owned Weapons + My Potentials + Manifest copy counts + Synced stats.
+  // - My Account Best strictly uses Owned Ops + Owned Weapons + My Potentials + Manifest copy counts (at Farmable Max Lv90/Sk12/3+1 Gear unless Account Reality is ON).
   const optimizerSettings: OptimizerSettings = useMemo(() => {
     if (isOptimizerRealityActive) {
       return {
@@ -566,6 +571,7 @@ export default function App() {
         rosterMode: 'owned',
         weaponMode: 'owned',
         potentialMode: 'mine',
+        uniqueSixStarWeapons: true,
         useAccountInvestment: true,
         roleMode: isAccountBestMode ? 'auto_pilot' : settings.roleMode,
         lockedTeammates: isAccountBestMode
@@ -582,6 +588,7 @@ export default function App() {
         rosterMode: 'owned',
         weaponMode: 'owned',
         potentialMode: 'mine',
+        uniqueSixStarWeapons: true,
         levelPreset: 'lv90',
         gearArtifice: 'max',
         weaponHasEssence: true,
@@ -594,12 +601,14 @@ export default function App() {
     }
     return {
       ...settings,
+      uniqueSixStarWeapons: effectiveUnique6Star,
       useAccountInvestment: false,
     };
   }, [
     settings,
     isOptimizerRealityActive,
     isAccountBestMode,
+    effectiveUnique6Star,
     lockedTeammates,
     excludedOperators,
     controlledId,
@@ -1604,7 +1613,7 @@ export default function App() {
       accent: targetMode === 'aoe' ? 'cyan' : undefined,
     });
     chips.push({ label: ENEMY_PRESET_MAP[enemyPreset].shortLabel });
-    if (uniqueSixStarWeapons) chips.push({ label: 'UNIQUE 6★' });
+    if (effectiveUnique6Star) chips.push({ label: 'UNIQUE 6★' });
     if (requireSustain) chips.push({ label: 'SUSTAIN', accent: 'ok' });
     if (lockedTeammates.length > 0) {
       chips.push({ label: `LOCK ${lockedTeammates.length}`, accent: 'yellow' });
@@ -1619,7 +1628,7 @@ export default function App() {
     levelPreset,
     targetMode,
     enemyPreset,
-    uniqueSixStarWeapons,
+    effectiveUnique6Star,
     requireSustain,
     lockedTeammates.length,
     excludedOperators.length,
@@ -2364,15 +2373,37 @@ export default function App() {
                               : 'Max Weapon Essence'}
                           </label>
 
-                          <label className="inline-flex cursor-pointer items-center gap-2 border border-ef-border bg-ef-panel px-2.5 py-1.5 text-ef-ink hover:border-ef-border-hi">
-                            <input
-                              type="checkbox"
-                              checked={uniqueSixStarWeapons}
-                              onChange={(e) => setUniqueSixStarWeapons(e.target.checked)}
-                              className="accent-ef-yellow"
-                            />
-                            Unique 6★ Weapons
-                          </label>
+                          {(() => {
+                            const uniqueLocked =
+                              isOptimizerRealityActive ||
+                              isAccountBestMode ||
+                              weaponMode === 'owned';
+                            return (
+                              <label
+                                title={
+                                  uniqueLocked
+                                    ? 'Enforced automatically in Owned Weapons mode using your Manifest 1×–4× copy counts'
+                                    : 'Prevent assigning the same 6★ weapon to multiple teammates unless you own multiple copies'
+                                }
+                                className={`inline-flex items-center gap-2 border border-ef-border bg-ef-panel px-2.5 py-1.5 text-ef-ink ${
+                                  uniqueLocked
+                                    ? 'cursor-not-allowed opacity-55'
+                                    : 'cursor-pointer hover:border-ef-border-hi'
+                                }`}
+                              >
+                                <input
+                                  type="checkbox"
+                                  disabled={uniqueLocked}
+                                  checked={effectiveUnique6Star}
+                                  onChange={(e) => setUniqueSixStarWeapons(e.target.checked)}
+                                  className="accent-ef-yellow"
+                                />
+                                {uniqueLocked
+                                  ? 'Unique 6★ (Manifest Qty)'
+                                  : 'Unique 6★ Weapons'}
+                              </label>
+                            );
+                          })()}
 
                           <label className="inline-flex cursor-pointer items-center gap-2 border border-ef-border bg-ef-panel px-2.5 py-1.5 text-ef-ink hover:border-ef-border-hi">
                             <input

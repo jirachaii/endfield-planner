@@ -685,6 +685,7 @@ export function MySquadView({
                     onClick={() => {
                       setMaxedPotMode(m.id);
                       setInspectStage('same_maxed');
+                      onChangeSubView('dossier');
                     }}
                     className={`px-1.5 py-0.5 font-bold uppercase transition ${
                       maxedPotMode === m.id
@@ -748,21 +749,9 @@ export function MySquadView({
         </div>
       </section>
 
-      {/* SUB-VIEW SWITCHER: UPGRADE ROADMAP vs BUILD DOSSIER */}
+      {/* SUB-VIEW SWITCHER: BUILD DOSSIER vs UPGRADE ROADMAP */}
       <div className="flex flex-wrap items-center justify-between gap-2 border border-ef-border bg-ef-panel px-3 py-2">
         <div className="inline-flex items-center gap-1 bg-ef-void p-0.5 font-mono text-[11px]">
-          <button
-            type="button"
-            onClick={() => onChangeSubView('upgrades')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 font-bold uppercase tracking-wider transition ${
-              subView === 'upgrades'
-                ? 'ef-chamfer-sm bg-ef-yellow text-ef-void'
-                : 'text-ef-muted hover:text-ef-ink'
-            }`}
-          >
-            <Layers className="h-3.5 w-3.5" />
-            UPGRADE ROADMAP [{upgradeCount}]
-          </button>
           <button
             type="button"
             onClick={() => onChangeSubView('dossier')}
@@ -774,6 +763,18 @@ export function MySquadView({
           >
             <ClipboardList className="h-3.5 w-3.5" />
             BUILD DOSSIER · {activeStageTitle}
+          </button>
+          <button
+            type="button"
+            onClick={() => onChangeSubView('upgrades')}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 font-bold uppercase tracking-wider transition ${
+              subView === 'upgrades'
+                ? 'ef-chamfer-sm bg-ef-yellow text-ef-void'
+                : 'text-ef-muted hover:text-ef-ink'
+            }`}
+          >
+            <Layers className="h-3.5 w-3.5" />
+            UPGRADE ROADMAP [{upgradeCount}]
           </button>
         </div>
 

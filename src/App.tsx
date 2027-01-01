@@ -286,7 +286,7 @@ function loadSavedState(): SavedState {
 export default function App() {
   const initial = useMemo(() => loadSavedState(), []);
   const [tab, setTab] = useState<'optimizer' | 'squad' | 'roster' | 'meta'>('optimizer');
-  const [squadSubView, setSquadSubView] = useState<SquadSubView>('upgrades');
+  const [squadSubView, setSquadSubView] = useState<SquadSubView>('dossier');
 
   // Persisted user manifest & baseline
   const [ownedOperators, setOwnedOperators] = useState<string[]>(initial.ownedOperators);

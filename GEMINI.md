@@ -2,6 +2,15 @@
 
 Local-first Arknights: Endfield zero-swap squad, weapon, and 3+1 Gold T4 gear optimizer deployed to **`https://endmin.dev`** (Cloudflare Workers + SQLite Durable Object `CopilotRoom` + KV `TRANSFER_KV`, GitHub: `https://github.com/jirachaii/endfield-planner.git`).
 
+## Canonical Project Control Hub (Read Before Building or Auditing)
+- **Single Source of Truth:** Read `docs/PROJECT_HUB.json` before adding features, changing optimizer math, adding MCP tools, or auditing live health (covers feature coverage matrix, integration playbooks, hard invariants, live health/MCP audit commands, and test suites).
+- **Roadmap:** See `ROADMAP.md` (auto-parsed into the Workspace Control Hub).
+- **Rebuild Root Hub After Changes:** Whenever features, telemetry, invariants, playbooks, or roadmap items change, update `docs/PROJECT_HUB.json` and run:
+  ```powershell
+  py -3.13 "c:\Users\jcook\Documents\AI Projects\hub\build_hub.py"
+  ```
+  to validate all file paths and regenerate `c:\Users\jcook\Documents\AI Projects\PROJECT_HUB.html`.
+
 ## Architecture Highlights
 - **Client + Web Worker:** React 19 + Vite + Tailwind v4 (`src/engine/optimizer.ts`, `weaponGearEffects.ts`, `operatorKits.ts`, `operatorPotentials.ts`). All optimization runs 100% locally in a Web Worker.
 - **Live AI Co-Pilot MCP:** `https://endmin.dev/mcp` (`worker/mcpServer.ts`, `worker/copilotRoom.ts`, `src/copilot/`). Configured globally in Antigravity as `endmin-dev`. Never mutate an already-initialized `Mcp-Session-Id` header on `tools/call`.

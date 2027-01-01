@@ -1,0 +1,544 @@
+{
+  "meta": {
+    "project": "Arknights: Endfield Planner (endmin.dev)",
+    "subtitle": "Local-first zero-swap squad, weapon & 3+1 Gold T4 gear optimizer, 58k meta analytics engine, and live 13-tool MCP Co-Pilot",
+    "status": "live",
+    "stub": false,
+    "last_audited": "2027-01-01",
+    "runtime": "React 19 + TypeScript 5.7 + Vite 7 + Tailwind v4 + Web Worker + Cloudflare Workers (SQLite DO CopilotRoom + KV TRANSFER_KV)",
+    "live_url": "https://endmin.dev",
+    "github_repo": "https://github.com/jirachaii/endfield-planner",
+    "nas_host": "Cloudflare Workers (custom domain endmin.dev, deployed via npx cf deploy)",
+    "source_docs": [
+      "GEMINI.md",
+      "ROADMAP.md",
+      "README.md",
+      "package.json",
+      ".github/workflows/sync-game-data.yml",
+      "cloudflare.config.example.ts"
+    ]
+  },
+  "telemetry": [
+    { "label": "Operators", "value": "36" },
+    { "label": "Weapons", "value": "87" },
+    { "label": "T4 Gear Suits", "value": "15 (179 pcs)" },
+    { "label": "58k Meta Builds", "value": "235,620 × 2" },
+    { "label": "P0 / P5 #1 DPS", "value": "116.7k / 304.8k" },
+    { "label": "Enka Mappings", "value": "291g · 88w · 38a" },
+    { "label": "MCP Tools", "value": "13 (v2.1.0)" },
+    { "label": "Ground-Truth Checks", "value": "60 / 60" }
+  ],
+  "coverage_columns": [
+    { "id": "engine", "label": "Solver Engine", "desc": "Modeled accurately in src/engine/optimizer.ts, weaponGearEffects.ts, operatorKits.ts, and operatorPotentials.ts." },
+    { "id": "ui", "label": "Web UI", "desc": "Exposed cleanly across the 4 isolated tabs (01 OPTIMIZER, 02 MY SQUAD, 03 MANIFEST, 04 META) and modals." },
+    { "id": "mcp", "label": "Live MCP", "desc": "Accessible via https://endmin.dev/mcp (worker/mcpServer.ts + src/copilot/copilotCommandHandler.ts)." },
+    { "id": "sync", "label": "Account Sync", "desc": "Preserved across Enka UID sync, SKPORT sync, localStorage, Share links, and KV transfer." },
+    { "id": "tests", "label": "Auto-Tested", "desc": "Covered by npm run verify:all (test:data-integrity, test:ground-truth, test:benchmarks, tsc + vite build)." },
+    { "id": "docs", "label": "Documented", "desc": "Covered in GEMINI.md, ROADMAP.md, or automated patch-day workflows." }
+  ],
+  "features": [
+    {
+      "id": "combat_solver_engine",
+      "name": "Zero-Swap 30s Combat Math & Order-Invariant Loadout Solver",
+      "milestone": "v1 · v2.1",
+      "summary": "Closed-form 30s steady-state combat solver covering all 36 operators (Lv1–Lv90 curves, attribute talent nodes, combat talents, P0–P5 potentials, skill ranks 1–12), 87 weapons (Lv1–Lv90 ATK, BT bounds, Essence 0–6/0–6/0–3), 15 T4 gear suits / 179 pieces (per-slot 0/3–3/3 Artifice), SP economy, Stagger uptime, Link priority, and hyperbolic calcEE(AI) transformative reactions. 100% slot-order invariant with exact {Frontiers, Eternal Xiranite} handoff polish and full 2-member weapon fallback swaps.",
+      "modules": [
+        "src/engine/optimizer.ts",
+        "src/engine/weaponGearEffects.ts",
+        "src/engine/operatorKits.ts",
+        "src/engine/operatorPotentials.ts",
+        "src/engine/optimizer.worker.ts",
+        "src/engine/workerClient.ts",
+        "src/types.ts"
+      ],
+      "coverage": {
+        "engine": "wired",
+        "ui": "wired",
+        "mcp": "wired",
+        "sync": "wired",
+        "tests": "wired",
+        "docs": "wired"
+      },
+      "notes": "0.000000 DPS permutation spread across all 24 slot orders; 0/12 gaps against 846,000+ exhaustive 4D weapon/suit tuples; ~119ms avg for 6,545 teams. Stage-2 discrete-event timeline simulator planned in ROADMAP.md."
+    },
+    {
+      "id": "optimizer_tab",
+      "name": "01 OPTIMIZER — Pilot, Auto-Pilot & My Account Best",
+      "milestone": "v1 · v2.1",
+      "summary": "Three focused search modes: PILOT THIS OP (6,545 squads), AUTO-PILOT (26,180 team-pilots with 1-click pilot lock banner), and MY ACCOUNT BEST (FARMABLE MAX vs AS-BUILT NOW across all owned 4-op combos with owned weapons & real potentials). Includes strict Account Reality (0/3 Artifice & 0/0/0 Essence fallbacks for bench/swapped gear), live plain-English SOLVING bar, lock/exclude controls, and zero cross-tab state bleed.",
+      "modules": [
+        "src/App.tsx",
+        "src/ui/TeamDetail.tsx",
+        "src/ui/components/PilotSelectorModal.tsx",
+        "src/ui/components/KitInspectorModal.tsx",
+        "src/ui/components/WeaponInspectorModal.tsx"
+      ],
+      "coverage": {
+        "engine": "wired",
+        "ui": "wired",
+        "mcp": "wired",
+        "sync": "wired",
+        "tests": "partial",
+        "docs": "wired"
+      },
+      "notes": "Engine paths fully covered by verify-benchmarks.ts; headless Playwright browser E2E suite for all UI toggle combinations is Priority 1 in ROADMAP.md."
+    },
+    {
+      "id": "my_squad_view",
+      "name": "02 MY SQUAD — Progression Ceiling, Build Dossier & Upgrade Roadmap",
+      "milestone": "v2.1",
+      "summary": "Unified replacement for legacy Benchmark + Upgrades tabs with fully isolated mySquadSettings (decoupled from 01 OPTIMIZER). Features 4 Operator Matrix slot pickers, 4-stage Progression Ceiling (01 CURRENT SETUP -> 02 OPTIMAL GEAR -> 03 FULLY MAXED with MY POT | ALL P0 | ALL P5 + live 58k bell-curve TOP X% badge -> 04 BEST NEW SQUAD with inline ALL OPS | OWNED), default BUILD DOSSIER view, 4-tier Sanity ROI Upgrade Roadmap, P0–P5 Breakpoint Matrix, and Saved Squad Presets.",
+      "modules": [
+        "src/ui/MySquadView.tsx",
+        "src/ui/UpgradeLadderView.tsx",
+        "src/ui/components/SavedPresetsBar.tsx",
+        "src/ui/components/PilotSelectorModal.tsx",
+        "src/App.tsx"
+      ],
+      "coverage": {
+        "engine": "wired",
+        "ui": "wired",
+        "mcp": "wired",
+        "sync": "wired",
+        "tests": "partial",
+        "docs": "wired"
+      },
+      "notes": "Unused legacy src/ui/BaselineCompareView.tsx still exists in repo (tree-shaken by Vite, slated for cleanup in ROADMAP.md Priority 4)."
+    },
+    {
+      "id": "manifest_build_editor",
+      "name": "03 MANIFEST — Roster Inventory & Full Per-Operator Build Editor",
+      "milestone": "v1 · v2.1",
+      "summary": "Tracks owned operators (P0–P5), owned weapons with multi-copy counts (1×–4×) & per-copy potentials (strictly enforced across squads), and opens OperatorBuildModal on every card to edit Level (1–90), Potential, Attribute Talent Nodes (0/4–4/4), Combat Talents, Skill Ranks (1–12), Equipped Weapon + Level + Potential + Essence (0–6/0–6/0–3), and 4-Slot Gold T4 Gear + Per-Slot Artifice (0/3–3/3) with live 3pc suit preview.",
+      "modules": [
+        "src/ui/RosterView.tsx",
+        "src/ui/components/OperatorBuildModal.tsx",
+        "src/ui/components/ItemIcon.tsx",
+        "src/ui/components/OperatorPlate.tsx"
+      ],
+      "coverage": {
+        "engine": "wired",
+        "ui": "wired",
+        "mcp": "wired",
+        "sync": "wired",
+        "tests": "partial",
+        "docs": "wired"
+      },
+      "notes": "Manifest edits immediately propagate into Account Reality, 02 MY SQUAD, and MCP get_account_state / update_operator_investment."
+    },
+    {
+      "id": "global_meta_58k",
+      "name": "04 META — 58,905-Squad Precomputed Global Analytics (All P0 & All P5 Max)",
+      "milestone": "v2.1",
+      "summary": "Completely isolated from personal player state. Loads precomputed 16-thread exhaustive 58,905-squad × 4-pilot (235,620 full builds each) snapshots for All P0 (max 116,717 DPS) and All P5 Max (max 304,815 DPS), displaying BEST EVER, WORST EVER, 1 PER PILOT, Bell Curve histogram + percentiles, Top/Worst 630-Pair Duo Synergy lifts, sortable 36-Operator Mathematical Tier List, and live Operator Matrix filter (ANY ROLE | AS PILOT) running 6,545-squad scans in the Web Worker.",
+      "modules": [
+        "src/ui/GlobalMetaView.tsx",
+        "src/data/global-meta-snapshot.json",
+        "scripts/generate-global-meta-snapshot.ts",
+        "src/engine/optimizer.ts",
+        "src/engine/optimizer.worker.ts"
+      ],
+      "coverage": {
+        "engine": "wired",
+        "ui": "wired",
+        "mcp": "wired",
+        "sync": "na",
+        "tests": "wired",
+        "docs": "wired"
+      },
+      "notes": "Exposed via standalone MCP tool get_global_meta. Remember to re-bake both p0_lv90_boss & p5_lv90_boss after major patch data updates."
+    },
+    {
+      "id": "account_sync_and_transfer",
+      "name": "Enka UID Sync, Stateless SKPORT Sync, Share Links & KV Transfer",
+      "milestone": "v1 · v2",
+      "summary": "Zero-login Enka.Network showcase import (/api/enka, 291 gear + 88 weapon + 38 avatar + 31 gem ID maps with Merge Mode), stateless 2-click SKPORT companion sync (/api/skport with pure-JS RFC 1321 MD5 V2 signing — zero token logging/storage) plus offline scripts/sync-skport.mjs, URL hash share links, and 15-min Cloudflare KV cross-device transfer codes (/api/transfer, 128 KB cap).",
+      "modules": [
+        "src/sync/accountSync.ts",
+        "src/sync/shareState.ts",
+        "src/ui/components/AccountSyncModal.tsx",
+        "worker/index.ts",
+        "scripts/sync-skport.mjs",
+        "src/data/enka-id-map.json"
+      ],
+      "coverage": {
+        "engine": "wired",
+        "ui": "wired",
+        "mcp": "wired",
+        "sync": "wired",
+        "tests": "wired",
+        "docs": "wired"
+      },
+      "notes": "100% of Enka gear/weapon/avatar/gem mappings verified against EquipTable & WeaponBasicTable on every patch via verify-data-integrity.mjs."
+    },
+    {
+      "id": "live_mcp_copilot_fiona",
+      "name": "Live AI Co-Pilot — 13-Tool MCP Server (v2.1.0), CopilotRoom DO & Fiona Call HUD",
+      "milestone": "v2 · v2.1",
+      "summary": "Standard MCP Streamable HTTP endpoint at https://endmin.dev/mcp backed by SQLite Durable Object CopilotRoom (WebSocket Hibernation, 128-bit single-use ef_pair_* burn-on-claim, exclusive Mcp-Session-Id hijack rejection 403, 2h idle TTL). 5 standalone tools (pair_session, search_catalog, inspect_operator, lookup_enka_uid, get_global_meta) + 8 live browser-delegated tools with VIEW+EDIT / READ-ONLY firewall, 15-snapshot Auto-Undo stack, and Endfield-styled Fiona Comms Call HUD.",
+      "modules": [
+        "worker/mcpServer.ts",
+        "worker/copilotRoom.ts",
+        "worker/index.ts",
+        "src/copilot/copilotClient.ts",
+        "src/copilot/copilotCommandHandler.ts",
+        "src/copilot/copilotTypes.ts",
+        "src/copilot/nameResolver.ts",
+        "src/ui/components/CopilotPopover.tsx",
+        "src/ui/components/FionaCommsToast.tsx",
+        "src/ui/components/AboutModal.tsx"
+      ],
+      "coverage": {
+        "engine": "wired",
+        "ui": "wired",
+        "mcp": "wired",
+        "sync": "wired",
+        "tests": "partial",
+        "docs": "wired"
+      },
+      "notes": "Live-verified against https://endmin.dev/mcp (v2.1.0, 13 tools). Add automated MCP contract + hijack-rejection tests alongside Playwright E2E."
+    },
+    {
+      "id": "patch_data_pipeline",
+      "name": "Automated Patch-Day Data Pipeline, Assets & GitHub Actions Sync",
+      "milestone": "v2",
+      "summary": "Pulls 33 upstream TableCfg tables from rmxlinux/EndfieldData + 4 Enka API-docs maps, compiles src/data/game-data.json & enka-id-map.json using ItemTable.iconId canonical mapping, fetches WebP icons (public/assets + asset-manifest.json), runs check-patch-coverage.mjs, and gates weekly PRs in .github/workflows/sync-game-data.yml on test:data-integrity, test:ground-truth, test:benchmarks, and production build.",
+      "modules": [
+        "scripts/fetch-raw-data.mjs",
+        "scripts/compile-game-data.mjs",
+        "scripts/fetch-assets.mjs",
+        "scripts/check-patch-coverage.mjs",
+        ".github/workflows/sync-game-data.yml",
+        "src/data/game-data.json",
+        "src/data/asset-manifest.json",
+        "src/data/changelog.ts"
+      ],
+      "coverage": {
+        "engine": "wired",
+        "ui": "wired",
+        "mcp": "wired",
+        "sync": "wired",
+        "tests": "wired",
+        "docs": "wired"
+      },
+      "notes": "New operators work Day-1 via buildProvisionalKit; new weapons work Day-1 via generic blackboard fallback until bespoke kits/passives are authored."
+    }
+  ],
+  "playbooks": [
+    {
+      "id": "patch_day_update",
+      "title": "Endfield Patch-Day Game Data Update (MANDATORY Protocol)",
+      "icon": "📦",
+      "why": "Prevents rotated Enka gear/weapon icon bugs (like Frontiers T1/T2/T3 or Detonation Unit <-> Chivalric Virtues), broken Lv1–Lv90 curves, stale 58k meta snapshots, and unverified live deploys.",
+      "steps": [
+        "Fetch & Compile Tables: Run npm run fetch:data:force; npm run build:data; npm run fetch:assets; npm run check:coverage inside endfield-planner/.",
+        "Author Bespoke Kits & Passives: Inspect check-patch-coverage.mjs output and add confirmed kits/potentials/passives in src/engine/operatorKits.ts, src/engine/operatorPotentials.ts, and src/engine/weaponGearEffects.ts (provisional fallbacks work Day-1 until confirmed).",
+        "Spot-Check Icon Mapping: Confirm ItemTable[id].iconId was honored for any new gear/weapon where iconId !== id (both compile-game-data.mjs and fetch-assets.mjs check this automatically).",
+        "Run Mandatory Verification Gate: Execute npm run verify:all (test:data-integrity + 60/60 test:ground-truth + test:benchmarks + tsc -b && vite build). MUST exit 0 before merging or deploying.",
+        "Re-Bake 58k Global Meta Snapshots: Bundle scripts/generate-global-meta-snapshot.ts with esbuild to node_modules/.cache/gen-meta.mjs and run BOTH --preset=p0_lv90_boss and --preset=p5_lv90_boss (~3–4 min on 16 threads), then re-run npm run verify:all.",
+        "Update Changelog & Hub: Add patch entry in src/data/changelog.ts, update telemetry in docs/PROJECT_HUB.json, rebuild root PROJECT_HUB.html, deploy via npx cf deploy, and push to origin/main."
+      ]
+    },
+    {
+      "id": "optimizer_rule_change",
+      "title": "Changing Combat Math, Buff Stacking, or Solver Logic",
+      "icon": "🧮",
+      "why": "Prevents silent regressions in verified in-game numbers, slot-order local-optimum drift (like 103% OF META #1), or speed regressions in the browser Web Worker.",
+      "steps": [
+        "Verify Against Live Client First: Cross-check any formula change against scripts/verify-ground-truth.ts (60 real screenshot & Perlica combat clip assertions) — never guess scaling constants.",
+        "Preserve 100% Slot-Order Invariance: Never iterate or tie-break by raw memberIds array index inside evaluateTeamByIndices() or optimizeTeamLoadoutsInternal() — always sort canonically (pilot -> profession -> op.id) and guard ties with +1e-7 epsilon.",
+        "Protect Non-Stacking Couplings: Any new non-stacking team-buff gear suit or weapon must integrate cleanly with S_NS_POOL, runNonStackingSuitPolish(), and 2-member weapon fallback swaps.",
+        "Enforce Strict Account Reality: In getBakedGearStatsForOp() and optimizerSettings, unequipped/swapped gear & weapons MUST fall back to 0/3 Artifice and 0/0/0 Essence when useAccountInvestment is active — never leak Max presets from greyed-out controls.",
+        "Verify Speed & Optimality: Run npm run verify:all (confirm 6,545-team avg <220ms and 0.00 DPS permutation spread) and re-bake src/data/global-meta-snapshot.json if optimal DPS rankings shifted."
+      ]
+    },
+    {
+      "id": "new_mcp_tool",
+      "title": "Adding or Updating an MCP Tool (https://endmin.dev/mcp)",
+      "icon": "🤖",
+      "why": "Prevents schema drift between Cloudflare Worker and browser command handler, broken Antigravity/Claude sessions, or bypassing the READ-ONLY / Auto-Undo safety firewall.",
+      "steps": [
+        "Register Tool Schema & Handler: Add tool JSON schema + dispatch in worker/mcpServer.ts (bump MCP_SERVER_VERSION), classifying it as Standalone (runs directly on Worker) or Live Browser (routed through CopilotRoom DO).",
+        "Wire Browser Bridge: Update src/copilot/copilotTypes.ts and src/copilot/copilotCommandHandler.ts using src/copilot/nameResolver.ts so friendly operator/weapon/gear names validate strictly against GAME_DATA.",
+        "Enforce Write Safety: Any state-mutating tool MUST check READ-ONLY permission mode, push a snapshot to the 15-entry undoStack before mutating, and trigger a FionaCommsToast with concise diff chips + 1-click [UNDO].",
+        "Preserve Session Header Invariant: NEVER mutate an already-initialized Mcp-Session-Id header on tools/call, and keep single-client burn-on-claim pairing + 403 hijack rejection intact in worker/copilotRoom.ts.",
+        "Update Docs & Smoke-Test Live: Update tool list in src/ui/components/AboutModal.tsx and docs/PROJECT_HUB.json, deploy via npx cf deploy, and smoke-test POST https://endmin.dev/mcp (initialize -> tools/list -> tool call)."
+      ]
+    },
+    {
+      "id": "ui_tab_or_setting_change",
+      "title": "Adding a UI Control, Filter, or Tab View",
+      "icon": "🎛️",
+      "why": "Prevents cross-tab settings bleed (where 01 OPTIMIZER filters silently mutate 02 MY SQUAD or 04 META) and confusing overlapping controls.",
+      "steps": [
+        "Maintain Strict Tab State Isolation: 01 OPTIMIZER owns optimizerSettings, 02 MY SQUAD owns isolated mySquadSettings, and 04 META is 100% pure (zero personal roster/potential/investment dependencies).",
+        "Use Operator Matrix Modals: Prefer PilotSelectorModal over native <select> dropdowns for operator selection across tabs.",
+        "Follow Endfield Visual Discipline: Surface elevation (#0E1014 recessed wells on #121418 panels) over nested 1px box noise; reserve signal yellow (#FFE600) strictly for active states and primary CTAs; keep plain-English SOLVING banners clear.",
+        "Validate Both Viewports & Build: Run npm run verify:all and spot-check desktop + 390x844 mobile layouts (zero horizontal overflow or clipped labels)."
+      ]
+    },
+    {
+      "id": "deploy_and_git_release",
+      "title": "Safe Production Deploy (Cloudflare) & GitHub Push",
+      "icon": "🚀",
+      "why": "Prevents deploying unverified builds, creating forbidden Wrangler configs, leaking cloudflare.config.ts, or triggering Git Credential Manager account popups.",
+      "steps": [
+        "Run Mandatory Pre-Deploy Gate: Set-Location 'c:\\Users\\jcook\\Documents\\AI Projects\\endfield-planner'; npm run verify:all (MUST exit 0).",
+        "Deploy via cf CLI ONLY: Run npx cf deploy (reads gitignored cloudflare.config.ts; NEVER create wrangler.toml/wrangler.jsonc). Confirm assets upload and Version ID on endmin.dev.",
+        "Verify Live Endpoints: Check https://endmin.dev HTTP 200 and POST https://endmin.dev/mcp initialize + tools/list returning expected MCP_SERVER_VERSION and tool count.",
+        "Commit & Push via Pinned Git Account: Always use C:\\Program Files\\Git\\cmd\\git.exe (local remote & credential.https://github.com.username pinned to jirachaii — NOT jirachaiii). Confirm cloudflare.config.ts and skport-manifest.json remain untracked/clean.",
+        "Refresh Workspace Hub: If features/telemetry/docs changed, update docs/PROJECT_HUB.json and run py -3.13 'c:\\Users\\jcook\\Documents\\AI Projects\\hub\\build_hub.py'."
+      ]
+    }
+  ],
+  "invariants": [
+    {
+      "category": "Optimizer Math & Solver Optimality",
+      "rules": [
+        {
+          "title": "100% Slot-Order Permutation Invariance & Exact Non-Stacking Gear Handoff",
+          "severity": "critical",
+          "detail": "optimizeTeamLoadouts() MUST return identical DPS (0.00 spread) for all 24 permutations of any 4-operator squad. initOrder, optOrder, sort4IndicesDesc, and S_NS_POOL tie-break canonically by op.id; runNonStackingSuitPolish() exhaustively solves {Frontiers (suit_atb01), Eternal Xiranite (suit_usp02)} assignments; 2-member weapon swaps test all available fallback weapons (never just holderList[0]).",
+          "guard": "scripts/verify-benchmarks.ts (Arcane+Ardelia+Kay+Liino permA vs permB >304k DPS)"
+        },
+        {
+          "title": "Strict Account Reality (Zero Free Artifice / Essence / Unowned 6★ Leaks)",
+          "severity": "critical",
+          "detail": "When useAccountInvestment (Account Reality) is active, unequipped/bench slots and swapped weapons MUST fall back to 0/3 Artifice and 0/0/0 Essence (never inherit Max Artificed / Max Essence from greyed-out controls). When weaponMode === 'owned', empty weapon-type pools fall back to <=5★ weapons only — never unowned 6★ weapons.",
+          "guard": "src/engine/optimizer.ts (getBakedGearStatsForOp, getEligibleWeapons) + src/App.tsx"
+        },
+        {
+          "title": "60/60 Live-Client Ground-Truth Parity",
+          "severity": "critical",
+          "detail": "Operator Lv1–Lv90 stat curves, attribute talent nodes, weapon Lv1–Lv90 ATK & BT bounds, per-slot gear Artifice, partial Essence ranks (2/2/2, 3/3/1), and solo Perlica combat hit numbers (including hyperbolic calcEE(AI) and Crit) must remain locked within tolerance of real in-game captures.",
+          "guard": "npm run test:ground-truth (scripts/verify-ground-truth.ts)"
+        },
+        {
+          "title": "Manifest Weapon Copy Counts & Per-Copy Potentials Always Enforced",
+          "severity": "high",
+          "detail": "uniqueSixStarWeapons is permanently enforced using Manifest 1×–4× copy counts and per-copy potentials (weaponCopyPotentials); the confusing UI toggle was removed so teams can never clone an unowned 6★ weapon.",
+          "guard": "scripts/verify-benchmarks.ts (4x Arts Unit Contested Test) + src/engine/optimizer.ts"
+        },
+        {
+          "title": "Zero Cross-Tab Settings Bleed",
+          "severity": "high",
+          "detail": "01 OPTIMIZER (optimizerSettings), 02 MY SQUAD (mySquadSettings), and 04 META (precomputed pure presets) are strictly decoupled. Changing roster/weapon filters on 01 OPTIMIZER must never alter 02 MY SQUAD Card 03/04 or 04 META leaderboards.",
+          "guard": "src/App.tsx isolated state + src/ui/GlobalMetaView.tsx"
+        }
+      ]
+    },
+    {
+      "category": "Patch-Day Data & Sync Integrity",
+      "rules": [
+        {
+          "title": "Mandatory Patch-Day Testing Protocol (npm run verify:all)",
+          "severity": "critical",
+          "detail": "Every Endfield game data sync (manual or automated PR via .github/workflows/sync-game-data.yml) MUST pass 100% of test:data-integrity, test:ground-truth, test:benchmarks, and production build before merge or deploy.",
+          "guard": "package.json verify:all + .github/workflows/sync-game-data.yml"
+        },
+        {
+          "title": "100% Enka ID <-> TableCfg Cross-Verification & ItemTable.iconId Resolution",
+          "severity": "critical",
+          "detail": "Enka numeric template IDs can rotate icon filenames across patches (past bugs: Frontiers Armor T1/T2/T3 rotation, Detonation Unit <-> Chivalric Virtues swap). compile-game-data.mjs and fetch-assets.mjs must resolve icons via ItemTable[id].iconId, and verify-data-integrity.mjs validates all 291 Enka equips, 88 weapons, 38 avatars, 31 gem terms, and 179 unique T4 gear names.",
+          "guard": "npm run test:data-integrity (scripts/verify-data-integrity.mjs)"
+        },
+        {
+          "title": "Meta Snapshot Parity With Live Solver",
+          "severity": "high",
+          "detail": "src/data/global-meta-snapshot.json (p0_lv90_boss & p5_lv90_boss) is compiled directly from optimizeTeamLoadouts() via esbuild-bundled scripts/generate-global-meta-snapshot.ts. Whenever combat formulas or solver logic change, re-bake both presets so 04 META #1 and live META TEAMS never disagree.",
+          "guard": "scripts/generate-global-meta-snapshot.ts + verify-benchmarks.ts"
+        }
+      ]
+    },
+    {
+      "category": "Security, Privacy, MCP & Deploy Hygiene",
+      "rules": [
+        {
+          "title": "Zero Token Storage on /api/skport & Ephemeral Zero-DB CopilotRoom",
+          "severity": "critical",
+          "detail": "worker/index.ts uses pure Web-standard APIs (no nodejs_compat); /api/skport exchanges SKPORT tokens strictly in memory and NEVER logs, caches, stores, or echoes tokens, OAuth codes, cred, or signing salts. CopilotRoom holds session state strictly in ephemeral RAM (2h idle TTL, zero user DB).",
+          "guard": "worker/index.ts + worker/copilotRoom.ts"
+        },
+        {
+          "title": "Single-Client Burn-on-Claim MCP Pairing & Stable Mcp-Session-Id",
+          "severity": "critical",
+          "detail": "128-bit ef_pair_* tokens burn immediately on first claim and bind exclusively to one Mcp-Session-Id (second client gets 403 Forbidden). NEVER mutate an already-initialized Mcp-Session-Id header on tools/call. All write tools respect READ-ONLY mode and push Auto-Undo snapshots.",
+          "guard": "worker/copilotRoom.ts + worker/mcpServer.ts + src/copilot/copilotClient.ts"
+        },
+        {
+          "title": "Cloudflare cf CLI Only & Pinned jirachaii Git Identity",
+          "severity": "high",
+          "detail": "Deploy strictly via npx cf deploy using gitignored cloudflare.config.ts — NEVER create wrangler.toml/wrangler.jsonc. Use C:\\Program Files\\Git\\cmd\\git.exe pinned to jirachaii (NOT jirachaiii). Keep skport-manifest.json and cloudflare.config.ts out of git.",
+          "guard": ".gitignore + GEMINI.md"
+        }
+      ]
+    }
+  ],
+  "audit_title": "Patch-Day, Live MCP & Solver Health Audit",
+  "health_audit": [
+    {
+      "id": "full_verify_all",
+      "title": "Full Patch-Day Verification Gate (verify:all)",
+      "severity": "critical",
+      "target": "All 4 suites exit 0: Data Integrity (291g/88w/38a/31gems/179 T4 unique), Ground-Truth (60/60), Benchmarks (<220ms avg + 0.00 permutation spread), and tsc -b && vite build.",
+      "watch_for": "Rotated Enka equip/weapon IDs, unresolved {placeholder} tokens, ground-truth stat drift, or slot-order invariance failure.",
+      "command": "Set-Location 'c:\\Users\\jcook\\Documents\\AI Projects\\endfield-planner'; npm run verify:all"
+    },
+    {
+      "id": "live_site_health",
+      "title": "Live Production Site Reachability (https://endmin.dev)",
+      "severity": "critical",
+      "target": "HTTP 200 OK with clean HTML shell and hashed client/worker assets.",
+      "watch_for": "Cloudflare Worker deployment failure, 5xx errors, or broken asset bundle.",
+      "command": "Invoke-WebRequest -Uri 'https://endmin.dev' -UseBasicParsing | Select-Object StatusCode, @{N='Bytes';E={$_.Content.Length}}"
+    },
+    {
+      "id": "live_mcp_handshake",
+      "title": "Live MCP Server Handshake, Version & 13-Tool Inventory",
+      "severity": "high",
+      "target": "POST https://endmin.dev/mcp initialize returns serverInfo endfield-protocol-terminal v2.1.0, and tools/list returns all 13 tools including get_global_meta.",
+      "watch_for": "Stale Worker version, missing tool schemas, CORS header regressions, or mutated Mcp-Session-Id.",
+      "command": "$init = Invoke-RestMethod -Method Post -Uri 'https://endmin.dev/mcp' -ContentType 'application/json' -Headers @{Accept='application/json, text/event-stream'} -Body '{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-03-26\",\"capabilities\":{},\"clientInfo\":{\"name\":\"audit\",\"version\":\"1.0\"}}}'; $list = Invoke-RestMethod -Method Post -Uri 'https://endmin.dev/mcp' -ContentType 'application/json' -Headers @{Accept='application/json, text/event-stream'} -Body '{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\",\"params\":{}}'; Write-Output (\"Server: \" + $init.result.serverInfo.name + \" v\" + $init.result.serverInfo.version + \" | Tools: \" + $list.result.tools.Count)"
+    },
+    {
+      "id": "live_mcp_global_meta",
+      "title": "Live MCP get_global_meta Snapshot Parity Check",
+      "severity": "high",
+      "target": "Standalone get_global_meta returns All P0 #1 = 116,717 DPS and All P5 Max #1 = 304,815 DPS (Arcane + Ardelia + Kay + Liino).",
+      "watch_for": "Stale global-meta-snapshot.json bundled in Worker after a solver or patch-data update.",
+      "command": "$r = Invoke-RestMethod -Method Post -Uri 'https://endmin.dev/mcp' -ContentType 'application/json' -Headers @{Accept='application/json, text/event-stream'} -Body '{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"get_global_meta\",\"arguments\":{\"preset\":\"p5_lv90_boss\",\"view\":\"best\",\"limit\":3}}}'; $r.result.content[0].text"
+    },
+    {
+      "id": "patch_coverage_check",
+      "title": "Upstream Operator & Weapon Bespoke Coverage Audit",
+      "severity": "medium",
+      "target": "0 unmapped provisional operators or missing bespoke 6★ weapon / T4 suit entries after a patch.",
+      "watch_for": "Newly released operators still running on generic buildProvisionalKit or new 6★ weapons falling back to generic blackboard scaling.",
+      "command": "Set-Location 'c:\\Users\\jcook\\Documents\\AI Projects\\endfield-planner'; npm run check:coverage"
+    },
+    {
+      "id": "git_and_secret_hygiene",
+      "title": "Git Cleanliness, Account Pin & Secret Hygiene",
+      "severity": "high",
+      "target": "Clean working tree, remote pinned to jirachaii/endfield-planner, cloudflare.config.ts & skport-manifest.json untracked/ignored, zero wrangler config files.",
+      "watch_for": "Accidental staging of cloudflare.config.ts or skport-manifest.json, or wrong GitHub username (jirachaiii vs jirachaii).",
+      "command": "Set-Location 'c:\\Users\\jcook\\Documents\\AI Projects\\endfield-planner'; & 'C:\\Program Files\\Git\\cmd\\git.exe' status --short; & 'C:\\Program Files\\Git\\cmd\\git.exe' config --get remote.origin.url; & 'C:\\Program Files\\Git\\cmd\\git.exe' config --get credential.https://github.com.username"
+    }
+  ],
+  "test_suites": [
+    {
+      "name": "Unified Patch-Day & Pre-Deploy Gate (verify:all)",
+      "file": "package.json",
+      "tier": "Tier 1 (Always)",
+      "runtime": "~18–25s (0 network calls)",
+      "command": "Set-Location 'c:\\Users\\jcook\\Documents\\AI Projects\\endfield-planner'; npm run verify:all",
+      "covers": "Runs all 4 mandatory gates in sequence: test:data-integrity, test:ground-truth, test:benchmarks, and tsc -b && vite build."
+    },
+    {
+      "name": "Exhaustive Data & Enka/SKPORT Integrity Audit",
+      "file": "scripts/verify-data-integrity.mjs",
+      "tier": "Tier 1 (Always) · Patch-Day",
+      "runtime": "<1s",
+      "command": "Set-Location 'c:\\Users\\jcook\\Documents\\AI Projects\\endfield-planner'; npm run test:data-integrity",
+      "covers": "Verifies 36/36 operator Lv1–Lv90 curves & promo nodes, 87/87 weapon curves/BT/bbByLevel, 179/179 unique T4 gear names, 87/87 unique weapon names, 0 unresolved {placeholder} tokens, 291/291 Enka gear stat matches, 88/88 Enka weapon matches, 38/38 avatars, and 31/31 gem terms."
+    },
+    {
+      "name": "60-Check Live-Client Ground-Truth Suite",
+      "file": "scripts/verify-ground-truth.ts",
+      "tier": "Tier 1 (Always) · Patch-Day",
+      "runtime": "~2s",
+      "command": "Set-Location 'c:\\Users\\jcook\\Documents\\AI Projects\\endfield-planner'; npm run test:ground-truth",
+      "covers": "Verifies 60 real in-game measurements: rotated Enka gear/weapon IDs, Lv90/Lv80/Lv60/Lv40/Lv30/Lv20 stat sheets (Perlica, Avywenna, Arclight, Gilberta, Pogranichnik, Ember, Chen, Endmin, Last Rite), 0/3 & 3/3 Artifice, partial 2/2/2 & 3/3/1 Essence, and 7 solo Perlica live combat hit values (unbuffed, buffed, calcEE(AI), Crit)."
+    },
+    {
+      "name": "Meta Consensus, Permutation Invariance & Speed Benchmarks",
+      "file": "scripts/verify-benchmarks.ts",
+      "tier": "Tier 1 (Always)",
+      "runtime": "~10s",
+      "command": "Set-Location 'c:\\Users\\jcook\\Documents\\AI Projects\\endfield-planner'; npm run test:benchmarks",
+      "covers": "Verifies BiS weapon/suit consensus across 9 pilots, contested 4× Arts Unit 6★ weapon sharing, Arcane+Ardelia+Kay+Liino slot-order permutation invariance (>304k DPS, 0.00 spread), Lv80 vs Lv90 & Boss vs AoE scaling, partial customGear overrides, WorkerClient seqId coalescing, and <220ms avg 6,545-team search speed (~119ms current)."
+    },
+    {
+      "name": "Standalone Math Sanity Verification",
+      "file": "scripts/verify-math.ts",
+      "tier": "Diagnostic",
+      "runtime": "~2s",
+      "command": "Set-Location 'c:\\Users\\jcook\\Documents\\AI Projects\\endfield-planner'; npm run test:math",
+      "covers": "Targeted formula & combat multiplier checks for quick local math debugging."
+    },
+    {
+      "name": "Patch Engine Coverage Checker",
+      "file": "scripts/check-patch-coverage.mjs",
+      "tier": "Patch-Day",
+      "runtime": "<1s",
+      "command": "Set-Location 'c:\\Users\\jcook\\Documents\\AI Projects\\endfield-planner'; npm run check:coverage",
+      "covers": "Reports any operators still using buildProvisionalKit or weapons/suits lacking bespoke passive handlers; writes PR summary markdown in CI."
+    },
+    {
+      "name": "16-Thread Exhaustive 58,905-Squad Meta Snapshot Generator",
+      "file": "scripts/generate-global-meta-snapshot.ts",
+      "tier": "Patch-Day · Meta Re-Bake",
+      "runtime": "~3.5–4.5 min (both P0 & P5 on 16 threads)",
+      "command": "Set-Location 'c:\\Users\\jcook\\Documents\\AI Projects\\endfield-planner'; node -e \"require('esbuild').buildSync({entryPoints:['scripts/generate-global-meta-snapshot.ts'],bundle:true,platform:'node',format:'esm',outfile:'node_modules/.cache/gen-meta.mjs'})\"; if ($LASTEXITCODE -eq 0) { node node_modules/.cache/gen-meta.mjs --preset=p0_lv90_boss }; if ($LASTEXITCODE -eq 0) { node node_modules/.cache/gen-meta.mjs --preset=p5_lv90_boss }",
+      "covers": "Exhaustively solves all 58,905 unique 4-op squads × 4 pilots (235,620 full weapon + 3+1 T4 gear builds) per preset, generating Best/Worst 15, 1-per-Pilot, Bell Curve histogram & percentiles, 630-pair Duo Synergy lift matrix, and 36-Operator Mathematical Tier List."
+    }
+  ],
+  "guidelines_title": "UI & Engine Engineering Guidelines",
+  "guidelines": {
+    "subtitle": "Endfield Protocol Terminal design standards and zero-swap combat engine conventions.",
+    "rules": [
+      {
+        "title": "Action-First, Math-on-Demand UI Hierarchy",
+        "detail": "Show directly actionable equipment (Weapon + Essence + 3+1 Gold T4 Gear Matrix) immediately above the fold; tuck deep stat/DPS math into collapsible breakdowns and compress telemetry into single-line ribbons."
+      },
+      {
+        "title": "Surface Elevation Over Nested Borders",
+        "detail": "Use obsidian #0B0C0E / #121418 panels with recessed #0E1014 wells and hairline dividers instead of boxing every inner chip. Reserve signal yellow (#FFE600) strictly for active selections and primary CTAs, and cyan (#38D6FF) for telemetry/sync states."
+      },
+      {
+        "title": "Zero-Allocation Hot Loop in evaluateTeamByIndices()",
+        "detail": "All 4-slot scratch arrays (S_OPS, S_BAGS, S_EXTRA, S_ATTRS, S_NS_POOL, S_LINK_*) are module-hoisted and reused in place so V8 executes ~60k squad evaluations/sec without GC pauses."
+      },
+      {
+        "title": "Single Source of Truth in TypeScript",
+        "detail": "All combat math lives exclusively in src/engine/ (shared by Web Worker, Node benchmark/snapshot scripts, and Cloudflare Worker MCP standalone tools) so live site, 04 META, and MCP never drift."
+      },
+      {
+        "title": "PowerShell 5.1 & Windows Tooling Hygiene",
+        "detail": "Use ';' + $LASTEXITCODE (never &&/||) in PowerShell commands; use C:\\Program Files\\Git\\cmd\\git.exe pinned to jirachaii; never create Wrangler configs in this cf-managed project."
+      }
+    ]
+  },
+  "ops_and_security": {
+    "topology": [
+      { "label": "Production URL", "value": "https://endmin.dev (Cloudflare Workers custom domain + static SPA assets + Web Worker local compute)" },
+      { "label": "Live MCP Endpoint", "value": "https://endmin.dev/mcp (Streamable HTTP JSON-RPC 2.0, v2.1.0, 13 tools; configured globally in Antigravity as endmin-dev)" },
+      { "label": "Cloudflare Bindings", "value": "env.COPILOT_ROOM (SQLite Durable Object CopilotRoom, WebSocket Hibernation) + env.TRANSFER_KV (15-min TTL cross-device transfer codes)" },
+      { "label": "Worker Routes", "value": "/mcp, /api/copilot/create, /api/copilot/ws, /api/enka, /api/skport (stateless MD5 V2 proxy), /api/transfer" },
+      { "label": "Privacy & Auth", "value": "Zero user database; 100% localStorage compute/storage; /api/skport never logs/caches tokens; 128-bit single-use burn-on-claim ef_pair_* tokens; 403 hijack rejection; READ-ONLY firewall + 15-entry Auto-Undo stack" },
+      { "label": "GitHub & CI", "value": "https://github.com/jirachaii/endfield-planner (branch: main, pinned jirachaii) · Weekly Monday 09:00 UTC auto-sync PR (.github/workflows/sync-game-data.yml)" }
+    ],
+    "commands": [
+      {
+        "title": "1. Mandatory Pre-Deploy Verification Gate",
+        "cmd": "Set-Location 'c:\\Users\\jcook\\Documents\\AI Projects\\endfield-planner'; npm run verify:all"
+      },
+      {
+        "title": "2. Deploy Live to Cloudflare (endmin.dev)",
+        "cmd": "Set-Location 'c:\\Users\\jcook\\Documents\\AI Projects\\endfield-planner'; npx cf deploy"
+      },
+      {
+        "title": "3. Full Patch-Day Data + Asset Refresh",
+        "cmd": "Set-Location 'c:\\Users\\jcook\\Documents\\AI Projects\\endfield-planner'; npm run fetch:data:force; if ($LASTEXITCODE -eq 0) { npm run build:data }; if ($LASTEXITCODE -eq 0) { npm run fetch:assets }; if ($LASTEXITCODE -eq 0) { npm run check:coverage }; if ($LASTEXITCODE -eq 0) { npm run verify:all }"
+      },
+      {
+        "title": "4. Re-Bake 58k P0 & P5 Global Meta Snapshots (16 Threads)",
+        "cmd": "Set-Location 'c:\\Users\\jcook\\Documents\\AI Projects\\endfield-planner'; node -e \"require('esbuild').buildSync({entryPoints:['scripts/generate-global-meta-snapshot.ts'],bundle:true,platform:'node',format:'esm',outfile:'node_modules/.cache/gen-meta.mjs'})\"; if ($LASTEXITCODE -eq 0) { node node_modules/.cache/gen-meta.mjs --preset=p0_lv90_boss }; if ($LASTEXITCODE -eq 0) { node node_modules/.cache/gen-meta.mjs --preset=p5_lv90_boss }"
+      },
+      {
+        "title": "5. Commit & Push (Pinned jirachaii) + Rebuild Workspace Control Hub",
+        "cmd": "Set-Location 'c:\\Users\\jcook\\Documents\\AI Projects\\endfield-planner'; & 'C:\\Program Files\\Git\\cmd\\git.exe' status --short; py -3.13 'c:\\Users\\jcook\\Documents\\AI Projects\\hub\\build_hub.py'"
+      }
+    ]
+  }
+}

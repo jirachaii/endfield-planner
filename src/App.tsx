@@ -110,20 +110,6 @@ interface SavedState {
   excludedOperators: string[];
 }
 
-const DEFAULT_STARTER_OPS = [
-  'chr_0003_endminf',
-  'chr_0004_pelica',
-  'chr_0005_chen',
-  'chr_0006_wolfgd',
-  'chr_0007_ikut',
-  'chr_0012_avywen',
-  'chr_0019_karin',
-  'chr_0020_meurs',
-  'chr_0021_whiten',
-  'chr_0022_bounda',
-  'chr_0023_antal',
-];
-
 const DEFAULT_BASELINE: BaselineSquad = {
   controlledId: 'chr_0004_pelica',
   teammateIds: ['chr_0003_endminf', 'chr_0005_chen', 'chr_0006_wolfgd'],
@@ -163,8 +149,8 @@ const ENEMY_PRESET_MAP: Record<
 
 function defaultSavedState(): SavedState {
   return {
-    ownedOperators: DEFAULT_STARTER_OPS,
-    ownedWeapons: GAME_DATA.weapons.filter((w) => w.rarity <= 5).map((w) => w.id),
+    ownedOperators: [],
+    ownedWeapons: [],
     operatorPotentials: {},
     weaponPotentials: {},
     weaponCopies: {},

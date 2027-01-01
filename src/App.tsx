@@ -563,6 +563,9 @@ export default function App() {
         weaponMode: 'owned',
         potentialMode: 'mine',
         uniqueSixStarWeapons: true,
+        gearArtifice: 'base',
+        weaponHasEssence: false,
+        weaponInvestment: 'no_essence',
         useAccountInvestment: true,
         roleMode: isAccountBestMode ? 'auto_pilot' : settings.roleMode,
         lockedTeammates: isAccountBestMode

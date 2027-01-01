@@ -666,9 +666,14 @@ function getBakedGearStatsForOp(
   settings: OptimizerSettings
 ): GearStatVector {
   if (settings.useAccountInvestment) {
-    const slots = settings.operatorInvestments?.[opId]?.gearArtificeBySlot;
-    if (slots) {
-      return bakeGearLoadoutStatsBySlot(gear, slots, settings.gearArtifice);
+    const inv = settings.operatorInvestments?.[opId];
+    if (inv) {
+      const slots = inv.gearArtificeBySlot;
+      if (slots && Object.keys(slots).length > 0) {
+        return bakeGearLoadoutStatsBySlot(gear, slots, 'base');
+      }
+      // Synced operator with no equipped gear/artifice recorded -> never grant free 3/3 Artifice
+      return getBakedGearStats(gear, 'base');
     }
   }
   return getBakedGearStats(gear, settings.gearArtifice);

@@ -200,12 +200,13 @@ export function findGlobalExtremeTeamsAsync(
 export function findPilotExtremeTeamsAsync(
   pilotId: string,
   settings: OptimizerSettings,
-  topN = 15
+  topN = 15,
+  mode: 'any' | 'pilot' = 'any'
 ): Promise<GlobalExtremeTeamsResult | null> {
   return enqueueCoalesced(
     'findPilotExtremeTeams',
-    (seqId) => ({ type: 'findPilotExtremeTeams', seqId, pilotId, settings, topN }),
-    () => findPilotExtremeTeams(pilotId, settings, topN)
+    (seqId) => ({ type: 'findPilotExtremeTeams', seqId, pilotId, settings, topN, mode }),
+    () => findPilotExtremeTeams(pilotId, settings, topN, mode)
   );
 }
 

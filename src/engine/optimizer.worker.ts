@@ -45,6 +45,7 @@ export type OptimizerWorkerRequest =
       pilotId: string;
       settings: OptimizerSettings;
       topN?: number;
+      mode?: 'any' | 'pilot';
     }
   | {
       type: 'evaluateBaselineSquad';
@@ -128,7 +129,12 @@ ctx.onmessage = (ev: MessageEvent<OptimizerWorkerRequest>) => {
         break;
       }
       case 'findPilotExtremeTeams': {
-        const result = findPilotExtremeTeams(msg.pilotId, msg.settings, msg.topN ?? 15);
+        const result = findPilotExtremeTeams(
+          msg.pilotId,
+          msg.settings,
+          msg.topN ?? 15,
+          msg.mode ?? 'any'
+        );
         ctx.postMessage({ type: 'findPilotExtremeTeams', seqId: msg.seqId, result });
         break;
       }

@@ -132,6 +132,7 @@ export function GlobalMetaView({
   const [preset, setPreset] = useState<'p0' | 'p5'>('p0');
   const [subMode, setSubMode] = useState<MetaSubMode>('best');
   const [pilotFilterId, setPilotFilterId] = useState<string>('');
+  const [opFilterMode, setOpFilterMode] = useState<'any' | 'pilot'>('any');
   const [pilotModalOpen, setPilotModalOpen] = useState<boolean>(false);
   const [uniquePilots, setUniquePilots] = useState<boolean>(false);
   const [selectedTeamId, setSelectedTeamId] = useState<string>('');
@@ -151,14 +152,14 @@ export function GlobalMetaView({
     [pureSettings]
   );
 
-  // Exhaustive 6,545-squad scan in Web Worker when a specific Preferred Pilot is chosen (cached per pilot+preset)
+  // Exhaustive 6,545-squad scan in Web Worker when a specific Operator is filtered (cached per op+preset+mode)
   useEffect(() => {
     if (!pilotFilterId || !OPERATORS_BY_ID.has(pilotFilterId)) {
       setPilotResult(null);
       setIsPilotComputing(false);
       return;
     }
-    const cacheKey = `${pilotFilterId}::${preset}`;
+    const cacheKey = `${pilotFilterId}::${preset}::${opFilterMode}`;
     const cached = pilotCacheRef.current.get(cacheKey);
     if (cached) {
       setPilotResult(cached);
@@ -167,7 +168,7 @@ export function GlobalMetaView({
     }
     let cancelled = false;
     setIsPilotComputing(true);
-    findPilotExtremeTeamsAsync(pilotFilterId, pureSettings, 15)
+    findPilotExtremeTeamsAsync(pilotFilterId, pureSettings, 15, opFilterMode)
       .then((res) => {
         if (cancelled || !res) return;
         pilotCacheRef.current.set(cacheKey, res);
@@ -180,7 +181,7 @@ export function GlobalMetaView({
     return () => {
       cancelled = true;
     };
-  }, [pilotFilterId, preset, pureSettings]);
+  }, [pilotFilterId, preset, opFilterMode, pureSettings]);
 
   const extremeResult = selectedPilotOp && pilotResult ? pilotResult : globalExtremeResult;
 
@@ -226,7 +227,7 @@ export function GlobalMetaView({
         <div className="flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-2.5 xl:flex-nowrap">
           <div className="flex min-w-0 items-center gap-3">
             {selectedPilotOp && subMode !== 'analytics' ? (
-              <OperatorPlate operator={selectedPilotOp} size="md" isPilot />
+              <OperatorPlate operator={selectedPilotOp} size="md" isPilot={opFilterMode === 'pilot'} />
             ) : (
               <div
                 className={`ef-chamfer-sm flex h-11 w-11 shrink-0 items-center justify-center border ${
@@ -260,13 +261,13 @@ export function GlobalMetaView({
                 >
                   [ // 04 · GLOBAL META ·{' '}
                   {selectedPilotOp && subMode !== 'analytics'
-                    ? `PILOT: ${selectedPilotOp.name.toUpperCase()}`
+                    ? `${opFilterMode === 'pilot' ? 'PILOT' : 'WITH'}: ${selectedPilotOp.name.toUpperCase()}`
                     : `ALL ${GAME_DATA.meta.operatorCount} OPS`}{' '}
                   · ISOLATED ]
                 </span>
                 <span className="border border-ef-ok/50 bg-ef-ok/12 px-1.5 py-0.2 font-mono text-[9px] font-bold uppercase text-ef-ok">
                   {selectedPilotOp && subMode !== 'analytics'
-                    ? 'ALL 6,545 TRIOS'
+                    ? 'ALL 6,545 SQUADS'
                     : 'EXACT 58,905-SQUAD PROOF'}
                 </span>
               </div>
@@ -277,8 +278,8 @@ export function GlobalMetaView({
                     ? '58,905-SQUAD META ANALYTICS'
                     : selectedPilotOp
                       ? subMode === 'worst'
-                        ? `WORST ${selectedPilotOp.name.toUpperCase()} PILOT TEAMS`
-                        : `BEST ${selectedPilotOp.name.toUpperCase()} PILOT TEAMS`
+                        ? `WORST ${selectedPilotOp.name.toUpperCase()} ${opFilterMode === 'pilot' ? 'PILOT ' : ''}TEAMS`
+                        : `BEST ${selectedPilotOp.name.toUpperCase()} ${opFilterMode === 'pilot' ? 'PILOT ' : ''}TEAMS`
                       : subMode === 'worst'
                         ? 'WORST POSSIBLE TEAMS EVER'
                         : 'BEST POSSIBLE TEAMS EVER'}
@@ -365,7 +366,7 @@ export function GlobalMetaView({
                 <button
                   type="button"
                   onClick={() => setPilotModalOpen(true)}
-                  title="Pick a preferred Pilot to see their Best & Worst pure-global teams"
+                  title="Filter 04 META to teams including a specific operator (any role or locked as Pilot)"
                   className={`ef-chamfer-sm inline-flex items-center gap-1.5 whitespace-nowrap border px-2.5 py-1 font-mono text-[10px] font-bold uppercase transition ${
                     selectedPilotOp
                       ? 'border-ef-yellow bg-ef-yellow/15 text-ef-yellow hover:bg-ef-yellow hover:text-ef-void'
@@ -374,23 +375,57 @@ export function GlobalMetaView({
                 >
                   <UserCheck className="h-3 w-3 shrink-0" />
                   <span>
-                    {selectedPilotOp ? `PILOT: ${selectedPilotOp.name}` : 'PILOT: ALL 36 OPS'}
+                    {selectedPilotOp ? `OP: ${selectedPilotOp.name}` : 'FILTER OP: ALL 36'}
                   </span>
                   <ChevronDown className="h-3 w-3 shrink-0 opacity-75" />
                 </button>
 
                 {selectedPilotOp ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPilotFilterId('');
-                      setSelectedTeamId('');
-                    }}
-                    title="Clear preferred Pilot filter"
-                    className="inline-flex items-center gap-1 border border-ef-yellow/60 bg-ef-yellow/15 px-2 py-1 font-mono text-[10px] font-bold uppercase text-ef-yellow transition hover:bg-ef-yellow hover:text-ef-void"
-                  >
-                    <X className="h-3 w-3" /> ALL
-                  </button>
+                  <>
+                    <div className="inline-flex bg-ef-well/90 p-0.5 font-mono text-[10px]">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOpFilterMode('any');
+                          setSelectedTeamId('');
+                        }}
+                        title={`Include ${selectedPilotOp.name} in any role (Pilot or off-field AI)`}
+                        className={`whitespace-nowrap px-2 py-0.5 font-bold uppercase transition ${
+                          opFilterMode === 'any'
+                            ? 'bg-ef-cyan text-ef-void'
+                            : 'text-ef-dim hover:text-ef-ink'
+                        }`}
+                      >
+                        ANY ROLE
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOpFilterMode('pilot');
+                          setSelectedTeamId('');
+                        }}
+                        title={`Lock ${selectedPilotOp.name} as controlled on-field Pilot`}
+                        className={`whitespace-nowrap px-2 py-0.5 font-bold uppercase transition ${
+                          opFilterMode === 'pilot'
+                            ? 'bg-ef-yellow text-ef-void'
+                            : 'text-ef-dim hover:text-ef-ink'
+                        }`}
+                      >
+                        AS PILOT
+                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPilotFilterId('');
+                        setSelectedTeamId('');
+                      }}
+                      title="Clear operator filter"
+                      className="inline-flex items-center gap-1 border border-ef-yellow/60 bg-ef-yellow/15 px-2 py-1 font-mono text-[10px] font-bold uppercase text-ef-yellow transition hover:bg-ef-yellow hover:text-ef-void"
+                    >
+                      <X className="h-3 w-3" /> ALL
+                    </button>
+                  </>
                 ) : (
                   <button
                     onClick={() => {
@@ -460,7 +495,9 @@ export function GlobalMetaView({
             {isWorstMode && (
               <div className="border border-ef-danger/40 bg-ef-danger/10 px-3 py-1.5 font-mono text-[10px] text-ef-danger">
                 {selectedPilotOp
-                  ? `LOWEST DPS WITH ${selectedPilotOp.name.toUpperCase()} AS PILOT, BiS 6★ WEAPONS & MAX 3+1 T4 GEAR · PURE ANTI-SYNERGY`
+                  ? opFilterMode === 'pilot'
+                    ? `LOWEST DPS WITH ${selectedPilotOp.name.toUpperCase()} AS PILOT, BiS 6★ WEAPONS & MAX 3+1 T4 GEAR · PURE ANTI-SYNERGY`
+                    : `LOWEST DPS SQUADS CONTAINING ${selectedPilotOp.name.toUpperCase()} (EVEN WITH OPTIMAL PILOT & BiS GEAR) · PURE ANTI-SYNERGY`
                   : 'LOWEST DPS EVEN WITH OPTIMAL PILOT, BiS 6★ WEAPONS & MAX 3+1 T4 GEAR · PURE ANTI-SYNERGY'}
               </div>
             )}
@@ -914,6 +951,7 @@ export function GlobalMetaView({
                             <button
                               onClick={() => {
                                 setPilotFilterId(o.id);
+                                setOpFilterMode('any');
                                 setSubMode('best');
                                 setSelectedTeamId('');
                               }}
@@ -945,14 +983,14 @@ export function GlobalMetaView({
         </div>
       )}
 
-      {/* PREFERRED PILOT OPERATOR MATRIX MODAL (PURE GLOBAL · ALL 36 OPS) */}
+      {/* OPERATOR FILTER MATRIX MODAL (PURE GLOBAL · ALL 36 OPS) */}
       <PilotSelectorModal
         open={pilotModalOpen}
         selectedId={pilotFilterId}
         rosterMode="all"
         ownedOperators={ALL_OP_IDS}
         operatorPotentials={{}}
-        title="PREFERRED PILOT MATRIX"
+        title="FILTER META BY OPERATOR"
         hidePotentials
         allowClear={{
           label: 'ALL 36 OPS (GLOBAL)',

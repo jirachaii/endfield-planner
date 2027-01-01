@@ -77,10 +77,10 @@ const TIER_THEMES: Record<UpgradeEffortTier, TierTheme> = {
     headerAccent: 'muted',
     leftBar: 'bg-ef-ok',
     progressFill: 'bg-ef-ok',
-    badgeCls: 'border-ef-ok/50 bg-ef-ok/12 text-ef-ok',
+    badgeCls: 'bg-ef-ok/12 text-ef-ok',
     filterActiveCls: 'border-ef-ok bg-ef-ok/18 text-ef-ok shadow-[0_0_12px_rgba(44,229,155,0.14)]',
     gainTextCls: 'text-ef-ok',
-    frameHoverCls: 'hover:border-ef-ok/50',
+    frameHoverCls: 'hover:border-ef-ok/45 hover:bg-ef-panel',
   },
   low: {
     tier: 'low',
@@ -92,11 +92,11 @@ const TIER_THEMES: Record<UpgradeEffortTier, TierTheme> = {
     headerAccent: 'yellow',
     leftBar: 'bg-ef-yellow',
     progressFill: 'bg-ef-yellow',
-    badgeCls: 'border-ef-yellow/50 bg-ef-yellow/12 text-ef-yellow',
+    badgeCls: 'bg-ef-yellow/12 text-ef-yellow',
     filterActiveCls:
       'border-ef-yellow bg-ef-yellow/18 text-ef-yellow shadow-[0_0_12px_rgba(255,230,0,0.14)]',
     gainTextCls: 'text-ef-yellow',
-    frameHoverCls: 'hover:border-ef-yellow/50',
+    frameHoverCls: 'hover:border-ef-yellow/45 hover:bg-ef-panel',
   },
   medium: {
     tier: 'medium',
@@ -108,11 +108,11 @@ const TIER_THEMES: Record<UpgradeEffortTier, TierTheme> = {
     headerAccent: 'cyan',
     leftBar: 'bg-ef-cyan',
     progressFill: 'bg-ef-cyan',
-    badgeCls: 'border-ef-cyan/50 bg-ef-cyan/12 text-ef-cyan',
+    badgeCls: 'bg-ef-cyan/12 text-ef-cyan',
     filterActiveCls:
       'border-ef-cyan bg-ef-cyan/18 text-ef-cyan shadow-[0_0_12px_rgba(56,189,248,0.14)]',
     gainTextCls: 'text-ef-cyan',
-    frameHoverCls: 'hover:border-ef-cyan/50',
+    frameHoverCls: 'hover:border-ef-cyan/45 hover:bg-ef-panel',
   },
   high: {
     tier: 'high',
@@ -124,11 +124,11 @@ const TIER_THEMES: Record<UpgradeEffortTier, TierTheme> = {
     headerAccent: 'muted',
     leftBar: 'bg-rar-6',
     progressFill: 'bg-rar-6',
-    badgeCls: 'border-rar-6/55 bg-rar-6/14 text-rar-6',
+    badgeCls: 'bg-rar-6/14 text-rar-6',
     filterActiveCls:
       'border-rar-6 bg-rar-6/18 text-rar-6 shadow-[0_0_12px_rgba(255,122,47,0.16)]',
     gainTextCls: 'text-rar-6',
-    frameHoverCls: 'hover:border-rar-6/55',
+    frameHoverCls: 'hover:border-rar-6/45 hover:bg-ef-panel',
   },
 };
 
@@ -146,6 +146,48 @@ const CATEGORY_LABELS: Record<UpgradeCategory, string> = {
   pull_op: 'HEADHUNT OP',
   pull_potential: 'POTENTIAL DUPE',
 };
+
+/**
+ * Strips repeated "Energy Alluvium: " prefixes and compacts long "/" domain lists
+ * to the top 3 + "(+N more)" while preserving the full raw string for tooltips.
+ */
+function formatConciseDetail(detail: string): string {
+  const viaMatch = detail.match(/^(.*?)\s+via\s+(.+)$/i);
+  if (viaMatch) {
+    const [, prefix, rhs] = viaMatch;
+    const isAlluvium = /Energy Alluvium:/i.test(rhs);
+    if (isAlluvium || rhs.includes(' / ')) {
+      const parts = rhs
+        .split(/\s*\/\s*/)
+        .map((part) => part.replace(/^Energy Alluvium:\s*/i, '').trim())
+        .filter(Boolean);
+      if (parts.length > 0) {
+        const shown =
+          parts.length > 3
+            ? `${parts.slice(0, 3).join(', ')} (+${parts.length - 3} more)`
+            : parts.join(', ');
+        return `${prefix.trim()} · ${isAlluvium ? 'Alluvium: ' : ''}${shown}`;
+      }
+    }
+  }
+
+  if (/Energy Alluvium:/i.test(detail)) {
+    const parts = detail
+      .split(/\s*\/\s*/)
+      .map((part) => part.replace(/^Energy Alluvium:\s*/i, '').trim())
+      .filter(Boolean);
+    if (parts.length > 1) {
+      const shown =
+        parts.length > 3
+          ? `${parts.slice(0, 3).join(', ')} (+${parts.length - 3} more)`
+          : parts.join(', ');
+      return `Alluvium: ${shown}`;
+    }
+    return detail.replace(/Energy Alluvium:\s*/gi, 'Alluvium: ');
+  }
+
+  return detail;
+}
 
 /**
  * Normalizes `dpsGainPct` regardless of whether upstream provides fractional (0.021)
@@ -214,17 +256,18 @@ function formatMemberInvestmentBadge(
       (slots?.gloves ?? 0) +
       (slots?.kit1 ?? 0) +
       (slots?.kit2 ?? 0);
-    const avgArt = Math.round(totalArt / 4);
     const isMaxed =
       inv.level >= 90 &&
       sk.basic >= 12 &&
       sk.battle >= 12 &&
       sk.combo >= 12 &&
       sk.ultimate >= 12 &&
-      avgArt >= 3;
+      totalArt >= 12;
+    const artLabel =
+      totalArt >= 12 ? '3/3 ART' : totalArt === 0 ? '0/3 ART' : `${totalArt}/12 ART`;
 
     return {
-      label: `LV${inv.level} · SK ${sk.basic}/${sk.battle}/${sk.combo}/${sk.ultimate} · ${avgArt}/3 ART`,
+      label: `LV${inv.level} · SK ${sk.basic}/${sk.battle}/${sk.combo}/${sk.ultimate} · ${artLabel}`,
       tone: isMaxed ? 'maxed' : 'synced',
     };
   }
@@ -381,9 +424,18 @@ function RecommendationCard({
       rec.category === 'artifice' ||
       rec.category === 'essence');
 
+  const secondaryItemName =
+    weapon && rec.category === 'essence'
+      ? weapon.name
+      : gearPiece && rec.category !== 'swap_gear' && rec.category !== 'artifice'
+        ? gearPiece.name
+        : null;
+
+  const conciseDetail = formatConciseDetail(rec.detail);
+
   return (
     <div
-      className={`group relative overflow-hidden border border-ef-border bg-ef-panel transition ${theme.frameHoverCls}`}
+      className={`group relative overflow-hidden border border-ef-border/55 bg-ef-well/70 transition ${theme.frameHoverCls}`}
     >
       {/* Left 3px Color-Coded Tier Accent Bar */}
       <span
@@ -391,48 +443,44 @@ function RecommendationCard({
         className={`pointer-events-none absolute inset-y-0 left-0 w-[3px] ${theme.leftBar}`}
       />
 
-      <div className="flex flex-col gap-3 py-3 pl-4 pr-3.5 sm:flex-row sm:items-center sm:justify-between">
-        {/* Left: Visual Icon + Badges + Title + Tactical Detail */}
+      <div className="flex flex-col gap-3.5 p-3.5 pl-4 sm:flex-row sm:items-center sm:justify-between">
+        {/* Left: Visual Icon + Clean 2-Tag Meta + Title + Concise Detail */}
         <div className="flex min-w-0 flex-1 items-start gap-3">
           <RecommendationVisual rec={rec} />
 
           <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-[10px]">
               <span
-                className={`border px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider ${theme.badgeCls}`}
+                className={`px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider ${theme.badgeCls}`}
               >
                 {rec.effortLabel}
               </span>
 
-              <span className="border border-ef-border bg-ef-well px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-wider text-ef-muted">
-                {CATEGORY_LABELS[rec.category]}
+              <span className="inline-flex flex-wrap items-center gap-1.5 uppercase tracking-wider text-ef-muted">
+                <span>{CATEGORY_LABELS[rec.category]}</span>
+                {showSubjectTag && operator && (
+                  <>
+                    <span className="text-ef-border-hi">·</span>
+                    <span
+                      className={`inline-flex items-center gap-1 normal-case font-semibold ${
+                        ELEMENT_STYLES[operator.element].text
+                      }`}
+                    >
+                      <ElementIcon element={operator.element} size={10} />
+                      {operator.name}
+                    </span>
+                  </>
+                )}
+                {secondaryItemName && (
+                  <>
+                    <span className="text-ef-border-hi">·</span>
+                    <span className="normal-case text-ef-dim">{secondaryItemName}</span>
+                  </>
+                )}
               </span>
-
-              {showSubjectTag && operator && (
-                <span
-                  className={`inline-flex items-center gap-1 border px-1.5 py-0.5 font-mono text-[9px] ${
-                    ELEMENT_STYLES[operator.element].badge
-                  }`}
-                >
-                  <ElementIcon element={operator.element} size={9} />
-                  {operator.name}
-                </span>
-              )}
-
-              {gearPiece && rec.category !== 'swap_gear' && rec.category !== 'artifice' && (
-                <span className="border border-ef-border bg-ef-void px-1.5 py-0.5 font-mono text-[9px] text-ef-muted">
-                  {gearPiece.name}
-                </span>
-              )}
-
-              {weapon && rec.category === 'essence' && (
-                <span className="border border-ef-border bg-ef-void px-1.5 py-0.5 font-mono text-[9px] text-ef-muted">
-                  {weapon.name}
-                </span>
-              )}
             </div>
 
-            <div className="mt-1 flex flex-wrap items-center gap-2">
+            <div className="mt-1.5 flex flex-wrap items-center gap-2">
               <h3 className="font-display text-sm font-bold uppercase tracking-wide text-ef-ink">
                 {rec.title}
               </h3>
@@ -442,7 +490,7 @@ function RecommendationCard({
                   type="button"
                   onClick={() => onInspectKit(operator.id)}
                   title={`Inspect ${operator.name}'s kit`}
-                  className="inline-flex items-center gap-1 border border-ef-border bg-ef-well px-1.5 py-0.5 font-mono text-[9px] uppercase text-ef-muted transition hover:border-ef-yellow hover:text-ef-yellow"
+                  className="inline-flex items-center gap-1 px-1.5 py-0.5 font-mono text-[9px] uppercase text-ef-dim transition hover:bg-ef-elevated hover:text-ef-yellow"
                 >
                   <BookOpen className="h-2.5 w-2.5" aria-hidden="true" />
                   KIT
@@ -453,7 +501,7 @@ function RecommendationCard({
                 <button
                   type="button"
                   onClick={() => onApplySwapOperator(swapPair.oldOpId, swapPair.newOpId)}
-                  className="ef-chamfer-sm inline-flex items-center gap-1 border border-ef-ok/60 bg-ef-ok/15 px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-ef-ok transition hover:bg-ef-ok hover:text-ef-void"
+                  className="ef-chamfer-sm inline-flex items-center gap-1 bg-ef-ok/15 px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-ef-ok transition hover:bg-ef-ok hover:text-ef-void"
                 >
                   <ArrowRightLeft className="h-2.5 w-2.5" aria-hidden="true" />
                   APPLY SWAP
@@ -461,18 +509,23 @@ function RecommendationCard({
               )}
             </div>
 
-            <p className="mt-0.5 text-xs leading-relaxed text-ef-muted">{rec.detail}</p>
+            <p
+              title={rec.detail}
+              className="mt-1 text-xs leading-relaxed text-ef-muted"
+            >
+              {conciseDetail}
+            </p>
           </div>
         </div>
 
         {/* Right: Marginal +DPS (+%) & Normalized Impact Progress Bar */}
-        <div className="flex shrink-0 flex-col justify-center border-t border-ef-border/70 pt-2 sm:w-52 sm:items-end sm:border-t-0 sm:pt-0">
+        <div className="flex shrink-0 flex-col justify-center border-t border-ef-border/50 pt-2.5 sm:w-52 sm:items-end sm:border-t-0 sm:pt-0">
           <div className="flex items-baseline justify-between gap-2 sm:justify-end">
             <span className={`font-mono text-base font-bold tabular-nums ${theme.gainTextCls}`}>
               +{formatDps(rec.dpsGain)} <span className="text-[11px] font-semibold">DPS</span>
             </span>
             <span
-              className={`border px-1.5 py-0.2 font-mono text-[11px] font-bold tabular-nums ${theme.badgeCls}`}
+              className={`px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums ${theme.badgeCls}`}
             >
               +{pct.toFixed(1)}%
             </span>
@@ -480,7 +533,7 @@ function RecommendationCard({
 
           {/* Normalized Impact Bar */}
           <div
-            className="mt-1.5 h-1.5 w-full overflow-hidden border border-ef-border bg-ef-void"
+            className="mt-1.5 h-1.5 w-full overflow-hidden bg-ef-void/90"
             title={`Relative impact: ${Math.round(barWidthPct)}% of top visible upgrade`}
           >
             <div
@@ -489,7 +542,7 @@ function RecommendationCard({
             />
           </div>
 
-          <div className="mt-1 flex w-full items-center justify-between font-mono text-[10px] tabular-nums text-ef-dim sm:justify-end sm:gap-1.5">
+          <div className="mt-1.5 flex w-full items-center justify-between font-mono text-[10px] tabular-nums text-ef-dim sm:justify-end sm:gap-1.5">
             <span>PROJECTED</span>
             <span className="text-ef-muted">→ {formatDps(rec.newTotalDps)} DPS</span>
           </div>
@@ -1072,9 +1125,9 @@ export function UpgradeLadderView({
                 </div>
 
                 {/* Synced / Preset Investment Badge + Weapon Micro Strip */}
-                <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5 border-t border-ef-border/70 pt-2">
+                <div className="mt-2 flex items-center justify-between gap-2 border-t border-ef-border/70 pt-2">
                   <span
-                    className={`border px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider tabular-nums ${badgeToneCls}`}
+                    className={`shrink-0 whitespace-nowrap border px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider tabular-nums ${badgeToneCls}`}
                   >
                     {invBadge.label}
                   </span>
@@ -1082,7 +1135,7 @@ export function UpgradeLadderView({
                   {member && (
                     <span
                       title={member.weapon.name}
-                      className="max-w-[120px] truncate font-mono text-[9px] text-ef-dim"
+                      className="min-w-0 truncate text-right font-mono text-[9px] text-ef-muted"
                     >
                       {member.weapon.name}
                     </span>
@@ -1108,7 +1161,7 @@ export function UpgradeLadderView({
               </div>
               {bestEasyWin && (
                 <span
-                  className={`border px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase ${
+                  className={`px-2 py-0.5 font-mono text-[9px] font-bold uppercase ${
                     TIER_THEMES[bestEasyWin.tier].badgeCls
                   }`}
                 >
@@ -1118,15 +1171,18 @@ export function UpgradeLadderView({
             </div>
 
             {bestEasyWin ? (
-              <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="mt-3.5 flex flex-col gap-3.5 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex min-w-0 items-start gap-3">
                   <RecommendationVisual rec={bestEasyWin} />
                   <div className="min-w-0">
                     <h3 className="font-display text-base font-bold uppercase tracking-wide text-ef-ink">
                       {bestEasyWin.title}
                     </h3>
-                    <p className="mt-0.5 text-xs leading-relaxed text-ef-muted">
-                      {bestEasyWin.detail}
+                    <p
+                      title={bestEasyWin.detail}
+                      className="mt-1 text-xs leading-relaxed text-ef-muted"
+                    >
+                      {formatConciseDetail(bestEasyWin.detail)}
                     </p>
                   </div>
                 </div>
@@ -1175,14 +1231,14 @@ export function UpgradeLadderView({
         </div>
 
         {/* SPOTLIGHT 02: REALITY CHECK VS. TOP GACHA PULL (T4) */}
-        <div className="ef-frame relative flex flex-col justify-between border border-rar-6/45 bg-ef-panel p-4">
+        <div className="ef-frame relative flex flex-col justify-between border border-rar-6/40 bg-ef-panel p-4">
           <div>
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ef-border pb-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ef-border/60 pb-2.5">
               <div className="flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.11em] text-rar-6">
                 <Flame className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>REALITY CHECK VS. TOP GACHA PULL (T4)</span>
               </div>
-              <span className="border border-ef-border bg-ef-well px-1.5 py-0.5 font-mono text-[9px] uppercase text-ef-muted">
+              <span className="font-mono text-[9px] uppercase tracking-wider text-ef-dim">
                 SANITY FARM VS. PULLS
               </span>
             </div>
@@ -1203,13 +1259,16 @@ export function UpgradeLadderView({
               return (
                 <div className="mt-3 space-y-2.5">
                   {/* Top Sanity / Free Route */}
-                  <div className="border border-ef-border bg-ef-well/80 px-3 py-2">
-                    <div className="flex flex-wrap items-center justify-between gap-1.5">
-                      <div className="flex min-w-0 items-center gap-1.5">
-                        <span className="border border-ef-yellow/50 bg-ef-yellow/15 px-1.5 py-0.2 font-mono text-[9px] font-bold uppercase text-ef-yellow">
+                  <div className="bg-ef-well/75 px-3 py-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex min-w-0 flex-1 items-center gap-2">
+                        <span className="shrink-0 bg-ef-yellow/15 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-ef-yellow">
                           {topSanityRec ? topSanityRec.effortLabel : '0 PULLS'}
                         </span>
-                        <span className="truncate font-display text-xs font-bold uppercase text-ef-ink">
+                        <span
+                          title={topSanityRec?.title}
+                          className="min-w-0 truncate font-display text-xs font-bold uppercase text-ef-ink"
+                        >
                           {topSanityRec ? topSanityRec.title : 'ALL SANITY UPGRADES COMPLETE'}
                         </span>
                       </div>
@@ -1220,7 +1279,7 @@ export function UpgradeLadderView({
                         </span>
                       )}
                     </div>
-                    <div className="mt-1.5 h-1.5 w-full overflow-hidden border border-ef-border bg-ef-void">
+                    <div className="mt-2 h-1.5 w-full overflow-hidden bg-ef-void/90">
                       <div
                         className="h-full bg-ef-yellow transition-all duration-300"
                         style={{ width: `${sanityBar}%` }}
@@ -1229,13 +1288,16 @@ export function UpgradeLadderView({
                   </div>
 
                   {/* Top T4 Gacha Pull Route */}
-                  <div className="border border-ef-border bg-ef-well/80 px-3 py-2">
-                    <div className="flex flex-wrap items-center justify-between gap-1.5">
-                      <div className="flex min-w-0 items-center gap-1.5">
-                        <span className="border border-rar-6/55 bg-rar-6/15 px-1.5 py-0.2 font-mono text-[9px] font-bold uppercase text-rar-6">
+                  <div className="bg-ef-well/75 px-3 py-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex min-w-0 flex-1 items-center gap-2">
+                        <span className="shrink-0 bg-rar-6/15 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-rar-6">
                           {topGachaRec ? topGachaRec.effortLabel : 'T4 GACHA'}
                         </span>
-                        <span className="truncate font-display text-xs font-bold uppercase text-ef-ink">
+                        <span
+                          title={topGachaRec?.title}
+                          className="min-w-0 truncate font-display text-xs font-bold uppercase text-ef-ink"
+                        >
                           {topGachaRec ? topGachaRec.title : 'NO HIGHER GACHA UPGRADE FOUND'}
                         </span>
                       </div>
@@ -1246,7 +1308,7 @@ export function UpgradeLadderView({
                         </span>
                       )}
                     </div>
-                    <div className="mt-1.5 h-1.5 w-full overflow-hidden border border-ef-border bg-ef-void">
+                    <div className="mt-2 h-1.5 w-full overflow-hidden bg-ef-void/90">
                       <div
                         className="h-full bg-rar-6 transition-all duration-300"
                         style={{ width: `${gachaBar}%` }}
@@ -1362,8 +1424,27 @@ export function UpgradeLadderView({
             const theme = TIER_THEMES[tier];
             const items = recsByTier[tier];
 
+            if (items.length === 0 && tierFilter === 'all') {
+              return (
+                <div
+                  key={tier}
+                  className="flex flex-wrap items-center justify-between gap-2 border-y border-ef-border/50 bg-ef-well/55 px-3.5 py-2 font-mono text-[11px]"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <span className={`h-2 w-2 shrink-0 ${theme.leftBar}`} />
+                    <span className="font-bold uppercase tracking-wider text-ef-muted">
+                      {theme.filterLabel}
+                    </span>
+                  </div>
+                  <span className="font-semibold uppercase tracking-wider text-ef-ok">
+                    ✓ ALREADY OPTIMIZED
+                  </span>
+                </div>
+              );
+            }
+
             return (
-              <section key={tier} className="space-y-2.5">
+              <section key={tier} className="space-y-3">
                 <SectionHeader
                   index={theme.index}
                   title={theme.title}
@@ -1371,7 +1452,7 @@ export function UpgradeLadderView({
                   accent={theme.headerAccent}
                   right={
                     <span
-                      className={`border px-2 py-0.5 font-mono text-[10px] font-bold uppercase ${theme.badgeCls}`}
+                      className={`px-2 py-0.5 font-mono text-[10px] font-bold uppercase ${theme.badgeCls}`}
                     >
                       {items.length} {items.length === 1 ? 'UPGRADE' : 'UPGRADES'}
                     </span>
@@ -1379,7 +1460,7 @@ export function UpgradeLadderView({
                 />
 
                 {items.length > 0 ? (
-                  <div className="space-y-2">
+                  <div className="space-y-2.5">
                     {items.map((rec) => (
                       <RecommendationCard
                         key={rec.id}
@@ -1393,11 +1474,9 @@ export function UpgradeLadderView({
                     ))}
                   </div>
                 ) : (
-                  <div className="flex items-center justify-between border border-dashed border-ef-border bg-ef-well/45 px-3.5 py-2.5 font-mono text-[11px] text-ef-dim">
-                    <span>
-                      [ {theme.shortCode} // NO HIGHER-DPS ACTIONS IN THIS EFFORT TIER ]
-                    </span>
-                    <span className="text-ef-ok">OPTIMIZED ✓</span>
+                  <div className="flex items-center justify-between border-y border-ef-border/50 bg-ef-well/55 px-3.5 py-2.5 font-mono text-[11px] text-ef-dim">
+                    <span>{theme.filterLabel} — NO HIGHER-DPS ACTIONS IN THIS TIER</span>
+                    <span className="font-semibold text-ef-ok">✓ ALREADY OPTIMIZED</span>
                   </div>
                 )}
               </section>

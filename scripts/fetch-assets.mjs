@@ -14,7 +14,7 @@ const MANIFEST_PATH = path.join(ROOT, 'src/data/asset-manifest.json');
 const FORCE = process.argv.includes('--force');
 const CDN_BASE = 'https://static.warfarin.wiki/v5';
 
-const DIRS = ['operators', 'weapons', 'gear', 'essence'];
+const DIRS = ['operators', 'weapons', 'gear', 'essence', 'npc'];
 for (const d of DIRS) {
   fs.mkdirSync(path.join(PUBLIC_ASSETS, d), { recursive: true });
 }
@@ -65,6 +65,13 @@ for (const rarity of [5, 4, 3, 2]) {
     urls: [`${CDN_BASE}/itemicon/item_gem_rarity_${rarity}.webp`],
   });
 }
+
+jobs.push({
+  category: 'npc',
+  id: 'fiona',
+  outPath: path.join(PUBLIC_ASSETS, 'npc', 'fiona.webp'),
+  urls: ['https://endfieldtools.dev/assets/images/endfield/story/bust/icon_chr_0102_fiona.webp'],
+});
 
 async function fetchOne(job) {
   if (!FORCE && fs.existsSync(job.outPath) && fs.statSync(job.outPath).size > 100) {
@@ -118,6 +125,7 @@ const manifest = {
   weapons: [],
   gear: [],
   essence: [],
+  npc: [],
 };
 
 const stats = {};

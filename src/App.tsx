@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Ban,
   BookOpen,
@@ -9,6 +9,20 @@ import {
   SlidersHorizontal,
   X,
 } from 'lucide-react';
+import { CopilotClient, type CopilotClientState } from './copilot/copilotClient';
+import {
+  executeCopilotCommand,
+  type CopilotDispatchActions,
+  type CopilotPlannerSnapshot,
+  type UndoSnapshot,
+} from './copilot/copilotCommandHandler';
+import type {
+  CopilotActionLogEntry,
+  CopilotPermissionMode,
+  FionaDiffChip,
+  FionaMood,
+  FionaTransmission,
+} from './copilot/copilotTypes';
 import { GAME_DATA, OPERATORS_BY_ID, WEAPONS_BY_ID } from './engine/optimizer';
 import {
   computeUpgradeLadderAsync,
@@ -42,6 +56,8 @@ import {
   type AccountSyncApplyOptions,
   type ManifestImportPayload,
 } from './ui/components/AccountSyncModal';
+import { CopilotPopover } from './ui/components/CopilotPopover';
+import { FionaCommsToast } from './ui/components/FionaCommsToast';
 import { KitInspectorModal } from './ui/components/KitInspectorModal';
 import { OperatorPlate } from './ui/components/OperatorPlate';
 import { PilotSelectorModal } from './ui/components/PilotSelectorModal';
@@ -326,10 +342,30 @@ export default function App() {
   const [pilotModalOpen, setPilotModalOpen] = useState<boolean>(false);
   const [syncModalOpen, setSyncModalOpen] = useState<boolean>(false);
   const [mobileSquadsOpen, setMobileSquadsOpen] = useState<boolean>(false);
+  const [showAllSquads, setShowAllSquads] = useState<boolean>(false);
   const [inspectKitOpId, setInspectKitOpId] = useState<string | null>(null);
   const [selectedTeamId, setSelectedTeamId] = useState<string>('');
   const [shareCopied, setShareCopied] = useState<boolean>(false);
   const [sharedBanner, setSharedBanner] = useState<string | null>(null);
+
+  // Live AI Co-Pilot + Fiona Comms HUD + 15-step Auto-Undo stack
+  const copilotClientRef = useRef<CopilotClient | null>(null);
+  const channelSeqRef = useRef<number>(1);
+  const [copilotState, setCopilotState] = useState<CopilotClientState>({
+    status: 'offline',
+    permissionMode: 'view_edit',
+    roomId: null,
+    pairToken: null,
+    clientName: null,
+    pairedAt: null,
+    expiresInSec: null,
+    error: null,
+    reconnectAttempt: 0,
+  });
+  const [actionLog, setActionLog] = useState<CopilotActionLogEntry[]>([]);
+  const [undoStack, setUndoStack] = useState<UndoSnapshot[]>([]);
+  const [fionaTransmission, setFionaTransmission] =
+    useState<FionaTransmission | null>(null);
 
   // Async Web Worker results
   const [searchResult, setSearchResult] = useState<FindBestTeamsResult>({
@@ -737,17 +773,74 @@ export default function App() {
       setWeaponCopies(clean);
     }
     if (d.operatorInvestments && typeof d.operatorInvestments === 'object') {
-      setOperatorInvestments((prev) => ({ ...prev, ...d.operatorInvestments }));
-      if (Object.keys(d.operatorInvestments).length > 0) setUseAccountInvestment(true);
+      const cleanInv: Record<string, OperatorInvestment> = {};
+      for (const [opId, raw] of Object.entries(d.operatorInvestments)) {
+        if (!OPERATORS_BY_ID.has(opId) || !raw || typeof raw !== 'object') continue;
+        const lv = Number(raw.level);
+        const sk = raw.skillLevels && typeof raw.skillLevels === 'object' ? raw.skillLevels : null;
+        const clampSk = (v: unknown) => {
+          const n = Number(v);
+          return Number.isFinite(n) ? Math.max(1, Math.min(12, Math.round(n))) : 9;
+        };
+        cleanInv[opId] = {
+          ...raw,
+          level: Number.isFinite(lv) ? Math.max(1, Math.min(90, Math.round(lv))) : 90,
+          skillLevels: {
+            basic: clampSk(sk?.basic),
+            battle: clampSk(sk?.battle),
+            combo: clampSk(sk?.combo),
+            ultimate: clampSk(sk?.ultimate),
+          },
+        };
+      }
+      if (Object.keys(cleanInv).length > 0) {
+        setOperatorInvestments((prev) => ({ ...prev, ...cleanInv }));
+        setUseAccountInvestment(true);
+      }
     }
     if (typeof d.useAccountInvestment === 'boolean') {
       setUseAccountInvestment(d.useAccountInvestment);
     }
-    if (d.baseline && OPERATORS_BY_ID.has(d.baseline.controlledId)) {
-      setBaseline(d.baseline);
+    if (
+      d.baseline &&
+      typeof d.baseline === 'object' &&
+      OPERATORS_BY_ID.has(d.baseline.controlledId) &&
+      Array.isArray(d.baseline.teammateIds)
+    ) {
+      const validMates = [...new Set(d.baseline.teammateIds)].filter(
+        (id) =>
+          typeof id === 'string' &&
+          OPERATORS_BY_ID.has(id) &&
+          id !== d.baseline!.controlledId
+      );
+      if (validMates.length === 3) {
+        setBaseline({
+          controlledId: d.baseline.controlledId,
+          teammateIds: validMates,
+          customWeapons:
+            d.baseline.customWeapons && typeof d.baseline.customWeapons === 'object'
+              ? d.baseline.customWeapons
+              : {},
+          customGear:
+            d.baseline.customGear && typeof d.baseline.customGear === 'object'
+              ? d.baseline.customGear
+              : {},
+        });
+      }
     }
     if (Array.isArray(d.savedPresets)) {
-      setSavedPresets(d.savedPresets);
+      const cleanPresets = d.savedPresets
+        .filter((p): p is SavedSquadPreset => {
+          if (!p || typeof p !== 'object') return false;
+          if (typeof p.name !== 'string' || !OPERATORS_BY_ID.has(p.controlledId)) return false;
+          if (!Array.isArray(p.teammateIds)) return false;
+          const mates = p.teammateIds.filter(
+            (id) => typeof id === 'string' && OPERATORS_BY_ID.has(id) && id !== p.controlledId
+          );
+          return new Set(mates).size === 3;
+        })
+        .slice(0, 12);
+      setSavedPresets(cleanPresets);
     }
     setSyncModalOpen(false);
     setSharedBanner('ACCOUNT DATA IMPORTED SUCCESSFULLY');
@@ -801,6 +894,389 @@ export default function App() {
     savedPresets.find((p) => p.id === activePresetId)?.name ||
     (lastSyncProfile ? `${lastSyncProfile.playerName}'s Squad` : 'Current Baseline Squad');
 
+  // Always-fresh snapshot ref so CopilotClient WS callbacks never read stale closures
+  const copilotSnapshotRef = useRef<CopilotPlannerSnapshot>({
+    tab,
+    controlledId,
+    selectedTeam,
+    baselineEvalDps: baselineDps ?? null,
+    enemyPreset,
+    settings,
+    ownedOperators,
+    ownedWeapons,
+    operatorPotentials,
+    weaponPotentials,
+    weaponCopies,
+    operatorInvestments,
+    useAccountInvestment,
+    baseline,
+    savedPresets,
+    activePresetId,
+    lastSyncProfile,
+    permissionMode: copilotState.permissionMode,
+  });
+  copilotSnapshotRef.current = {
+    tab,
+    controlledId,
+    selectedTeam,
+    baselineEvalDps: baselineDps ?? null,
+    enemyPreset,
+    settings,
+    ownedOperators,
+    ownedWeapons,
+    operatorPotentials,
+    weaponPotentials,
+    weaponCopies,
+    operatorInvestments,
+    useAccountInvestment,
+    baseline,
+    savedPresets,
+    activePresetId,
+    lastSyncProfile,
+    permissionMode: copilotState.permissionMode,
+  };
+
+  const pushFiona = useCallback(
+    (opts: {
+      mood: FionaMood;
+      headline: string;
+      message: string;
+      diffs?: FionaDiffChip[];
+      undoId?: string;
+    }) => {
+      const ch = channelSeqRef.current;
+      channelSeqRef.current = (ch % 9) + 1;
+      setFionaTransmission({
+        id: `fiona_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+        channelNumber: ch,
+        mood: opts.mood,
+        headline: opts.headline,
+        message: opts.message,
+        diffs: opts.diffs,
+        undoId: opts.undoId,
+        timestamp: new Date().toISOString(),
+      });
+    },
+    []
+  );
+
+  const undoStackRef = useRef<UndoSnapshot[]>(undoStack);
+  undoStackRef.current = undoStack;
+
+  // Auto-dismiss transient sync/share banners after 6s so they never burn above-the-fold space
+  useEffect(() => {
+    if (!sharedBanner) return;
+    const timer = window.setTimeout(() => setSharedBanner(null), 6000);
+    return () => window.clearTimeout(timer);
+  }, [sharedBanner]);
+
+  const pushUndoSnapshot = useCallback((label: string): string => {
+    const snap = copilotSnapshotRef.current;
+    const id = `undo_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+    const entry: UndoSnapshot = {
+      id,
+      label,
+      timestamp: new Date().toISOString(),
+      state: {
+        ownedOperators: [...snap.ownedOperators],
+        ownedWeapons: [...snap.ownedWeapons],
+        operatorPotentials: { ...snap.operatorPotentials },
+        weaponPotentials: { ...snap.weaponPotentials },
+        weaponCopies: { ...snap.weaponCopies },
+        operatorInvestments: structuredClone(snap.operatorInvestments),
+        useAccountInvestment: snap.useAccountInvestment,
+        baseline: structuredClone(snap.baseline),
+        savedPresets: structuredClone(snap.savedPresets),
+        activePresetId: snap.activePresetId,
+      },
+    };
+    const next = [entry, ...undoStackRef.current].slice(0, 15);
+    undoStackRef.current = next;
+    setUndoStack(next);
+    return id;
+  }, []);
+
+  const handleUndo = useCallback(
+    (targetUndoId?: string) => {
+      const stack = undoStackRef.current;
+      if (stack.length === 0) return;
+      const idx = targetUndoId
+        ? stack.findIndex((s) => s.id === targetUndoId)
+        : 0;
+      if (idx < 0) return;
+
+      const snap = stack[idx];
+      const s = snap.state;
+      const revertedIds = new Set(stack.slice(0, idx + 1).map((item) => item.id));
+      const remaining = stack.slice(idx + 1);
+      undoStackRef.current = remaining;
+      setUndoStack(remaining);
+
+      setOwnedOperators(s.ownedOperators);
+      setOwnedWeapons(s.ownedWeapons);
+      setOperatorPotentials(s.operatorPotentials);
+      setWeaponPotentials(s.weaponPotentials);
+      setWeaponCopies(s.weaponCopies);
+      setOperatorInvestments(s.operatorInvestments);
+      setUseAccountInvestment(s.useAccountInvestment);
+      setBaseline(s.baseline);
+      setSavedPresets(s.savedPresets);
+      setActivePresetId(s.activePresetId);
+
+      // Keep snapshot ref eagerly synced for any queued commands
+      copilotSnapshotRef.current = {
+        ...copilotSnapshotRef.current,
+        ownedOperators: s.ownedOperators,
+        ownedWeapons: s.ownedWeapons,
+        operatorPotentials: s.operatorPotentials,
+        weaponPotentials: s.weaponPotentials,
+        weaponCopies: s.weaponCopies,
+        operatorInvestments: s.operatorInvestments,
+        useAccountInvestment: s.useAccountInvestment,
+        baseline: s.baseline,
+        savedPresets: s.savedPresets,
+        activePresetId: s.activePresetId,
+      };
+
+      const logId = `log_undo_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`;
+      setActionLog((logs) =>
+        [
+          {
+            id: logId,
+            tool: 'undo' as const,
+            summary: `Reverted: ${snap.label}`,
+            timestamp: new Date().toISOString(),
+          },
+          ...logs.map((l) =>
+            l.undoId && revertedIds.has(l.undoId) ? { ...l, reverted: true } : l
+          ),
+        ].slice(0, 20)
+      );
+
+      pushFiona({
+        mood: 'undo',
+        headline: 'CHANGES REVERTED',
+        message: `Rolled back "${snap.label}", Endmin — your previous state is restored.`,
+        diffs: [{ label: 'STATE RESTORED', tone: 'yellow' }],
+      });
+    },
+    [pushFiona]
+  );
+
+  const copilotActionsRef = useRef<CopilotDispatchActions>({
+    setTab: (next) => {
+      copilotSnapshotRef.current.tab = next;
+      setTab(next);
+    },
+    setControlledId: (next) => {
+      copilotSnapshotRef.current.controlledId = next;
+      setControlledId(next);
+    },
+    setSelectedTeamId,
+    setRoleMode: (next) => {
+      copilotSnapshotRef.current.settings = { ...copilotSnapshotRef.current.settings, roleMode: next };
+      setRoleMode(next);
+    },
+    setRosterMode: (next) => {
+      copilotSnapshotRef.current.settings = { ...copilotSnapshotRef.current.settings, rosterMode: next };
+      setRosterMode(next);
+    },
+    setWeaponMode: (next) => {
+      copilotSnapshotRef.current.settings = { ...copilotSnapshotRef.current.settings, weaponMode: next };
+      setWeaponMode(next);
+    },
+    setPotentialMode: (next) => {
+      copilotSnapshotRef.current.settings = { ...copilotSnapshotRef.current.settings, potentialMode: next };
+      setPotentialMode(next);
+    },
+    setTargetMode: (next) => {
+      copilotSnapshotRef.current.settings = { ...copilotSnapshotRef.current.settings, targetMode: next };
+      setTargetMode(next);
+    },
+    setLevelPreset: (next) => {
+      copilotSnapshotRef.current.settings = { ...copilotSnapshotRef.current.settings, levelPreset: next };
+      setLevelPreset(next);
+    },
+    setEnemyPreset: (next) => {
+      copilotSnapshotRef.current.enemyPreset = next;
+      setEnemyPreset(next);
+    },
+    setGearArtifice: (next) => {
+      copilotSnapshotRef.current.settings = { ...copilotSnapshotRef.current.settings, gearArtifice: next };
+      setGearArtifice(next);
+    },
+    setRequireSustain: (next) => {
+      copilotSnapshotRef.current.settings = { ...copilotSnapshotRef.current.settings, requireSustain: next };
+      setRequireSustain(next);
+    },
+    setUniqueSixStarWeapons: (next) => {
+      copilotSnapshotRef.current.settings = { ...copilotSnapshotRef.current.settings, uniqueSixStarWeapons: next };
+      setUniqueSixStarWeapons(next);
+    },
+    setUseAccountInvestment: (next) => {
+      copilotSnapshotRef.current.useAccountInvestment = next;
+      copilotSnapshotRef.current.settings = { ...copilotSnapshotRef.current.settings, useAccountInvestment: next };
+      setUseAccountInvestment(next);
+    },
+    setLockedTeammates: (next) => {
+      copilotSnapshotRef.current.settings = { ...copilotSnapshotRef.current.settings, lockedTeammates: next };
+      setLockedTeammates(next);
+    },
+    setExcludedOperators: (next) => {
+      copilotSnapshotRef.current.settings = { ...copilotSnapshotRef.current.settings, excludedOperators: next };
+      setExcludedOperators(next);
+    },
+    setOwnedOperators: (next) => {
+      copilotSnapshotRef.current.ownedOperators = next;
+      copilotSnapshotRef.current.settings = { ...copilotSnapshotRef.current.settings, ownedOperators: next };
+      setOwnedOperators(next);
+    },
+    setOwnedWeapons: (next) => {
+      copilotSnapshotRef.current.ownedWeapons = next;
+      copilotSnapshotRef.current.settings = { ...copilotSnapshotRef.current.settings, ownedWeapons: next };
+      setOwnedWeapons(next);
+    },
+    setOperatorPotentials: (next) => {
+      copilotSnapshotRef.current.operatorPotentials = next;
+      copilotSnapshotRef.current.settings = { ...copilotSnapshotRef.current.settings, operatorPotentials: next };
+      setOperatorPotentials(next);
+    },
+    setWeaponPotentials: (next) => {
+      copilotSnapshotRef.current.weaponPotentials = next;
+      copilotSnapshotRef.current.settings = { ...copilotSnapshotRef.current.settings, weaponPotentials: next };
+      setWeaponPotentials(next);
+    },
+    setWeaponCopies: (next) => {
+      copilotSnapshotRef.current.weaponCopies = next;
+      copilotSnapshotRef.current.settings = { ...copilotSnapshotRef.current.settings, weaponCopies: next };
+      setWeaponCopies(next);
+    },
+    setOperatorInvestments: (next) => {
+      copilotSnapshotRef.current.operatorInvestments = next;
+      copilotSnapshotRef.current.settings = { ...copilotSnapshotRef.current.settings, operatorInvestments: next };
+      setOperatorInvestments(next);
+    },
+    setBaseline: (next) => {
+      copilotSnapshotRef.current.baseline = next;
+      setBaseline(next);
+    },
+    setSavedPresets: (next) => {
+      copilotSnapshotRef.current.savedPresets = next;
+      setSavedPresets(next);
+    },
+    setActivePresetId: (next) => {
+      copilotSnapshotRef.current.activePresetId = next;
+      setActivePresetId(next);
+    },
+    setLastSyncProfile: (next) => {
+      copilotSnapshotRef.current.lastSyncProfile = next;
+      setLastSyncProfile(next);
+    },
+    pushUndoSnapshot,
+    emitFiona: (opts) => {
+      pushFiona({
+        mood: opts.mood,
+        headline: opts.headline,
+        message: opts.message,
+        diffs: opts.diffs,
+        undoId: opts.undoId,
+      });
+      setActionLog((prev) =>
+        [
+          {
+            id: `log_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
+            tool: opts.tool,
+            summary: opts.logSummary,
+            diffs: opts.diffs,
+            undoId: opts.undoId,
+            timestamp: new Date().toISOString(),
+          },
+          ...prev,
+        ].slice(0, 20)
+      );
+    },
+  });
+
+  // Initialize CopilotClient once for the lifetime of the browser tab
+  useEffect(() => {
+    const client = new CopilotClient(
+      {
+        onStateChange: (next) => setCopilotState(next),
+        onAgentPaired: ({ clientName }) => {
+          pushFiona({
+            mood: 'paired',
+            headline: 'COMMS LINK ESTABLISHED',
+            message: `Comms link established with ${clientName}, Endmin — ready for tactical briefings!`,
+            diffs: [
+              { label: clientName.toUpperCase(), tone: 'ok' },
+              { label: '128-BIT LOCKED', tone: 'cyan' },
+            ],
+          });
+          setActionLog((prev) =>
+            [
+              {
+                id: `log_pair_${Date.now().toString(36)}`,
+                tool: 'pair_session' as const,
+                summary: `Paired with ${clientName}`,
+                timestamp: new Date().toISOString(),
+              },
+              ...prev,
+            ].slice(0, 20)
+          );
+        },
+        onBlocked: (msg) => {
+          pushFiona({
+            mood: 'blocked',
+            headline: 'WRITE BLOCKED · READ-ONLY',
+            message: `Blocked ${msg.tool.replace(/_/g, ' ')} while in Read-Only mode, Endmin. Switch to View + Edit to allow live updates.`,
+            diffs: [{ label: 'READ-ONLY GUARD', tone: 'danger' }],
+          });
+        },
+        onCommand: async (msg) => {
+          return executeCopilotCommand(
+            msg,
+            copilotSnapshotRef.current,
+            copilotActionsRef.current
+          );
+        },
+      },
+      'view_edit'
+    );
+    copilotClientRef.current = client;
+    return () => {
+      client.stopSession();
+      copilotClientRef.current = null;
+    };
+  }, [pushFiona]);
+
+  const handleStartCopilot = useCallback(() => {
+    void copilotClientRef.current?.startSession();
+  }, []);
+
+  const handleStopCopilot = useCallback(() => {
+    copilotClientRef.current?.stopSession();
+  }, []);
+
+  const handleRotateCopilotToken = useCallback(() => {
+    copilotClientRef.current?.rotateToken();
+  }, []);
+
+  const handleChangeCopilotPermission = useCallback((mode: CopilotPermissionMode) => {
+    copilotClientRef.current?.setPermissionMode(mode);
+  }, []);
+
+  const handleTestFionaToast = useCallback(() => {
+    pushFiona({
+      mood: 'loadout_updated',
+      headline: 'COMMS CHANNEL TEST',
+      message: 'Just updated your loadout, Endmin — take a look!',
+      diffs: [
+        { label: 'PERLICA ART 3/3', tone: 'yellow' },
+        { label: 'ESSENCE 6/6/3', tone: 'ok' },
+      ],
+    });
+  }, [pushFiona]);
+
   const inspectKitOp = inspectKitOpId ? OPERATORS_BY_ID.get(inspectKitOpId) || null : null;
   const inspectKitPotential = inspectKitOp
     ? potentialMode === 'all_p0'
@@ -847,27 +1323,27 @@ export default function App() {
           <div className="h-full flex-1 bg-ef-border" />
         </div>
 
-        <div className="mx-auto flex min-h-[56px] max-w-[1600px] flex-wrap items-center justify-between gap-3 px-4 py-1.5">
+        <div className="mx-auto flex min-h-[54px] max-w-[1600px] flex-wrap items-center justify-between gap-2 px-3 py-1.5 xl:flex-nowrap xl:gap-3 xl:px-4">
           {/* Left: Endfield Protocol Terminal Brand */}
-          <div className="flex items-center gap-3">
-            <div className="ef-chamfer-sm flex h-9 w-9 shrink-0 items-center justify-center bg-ef-yellow text-ef-void">
-              <EndfieldLogoMark size={20} />
+          <div className="flex shrink-0 items-center gap-2.5">
+            <div className="ef-chamfer-sm flex h-8 w-8 shrink-0 items-center justify-center bg-ef-yellow text-ef-void 2xl:h-9 2xl:w-9">
+              <EndfieldLogoMark size={18} />
             </div>
-            <div>
-              <h1 className="font-display text-sm font-bold uppercase tracking-[0.12em] text-ef-ink sm:text-base">
+            <div className="min-w-0">
+              <h1 className="whitespace-nowrap font-display text-sm font-bold uppercase tracking-[0.1em] text-ef-ink 2xl:text-base 2xl:tracking-[0.12em]">
                 ENDFIELD <span className="text-ef-yellow">//</span> PROTOCOL TERMINAL
               </h1>
-              <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-ef-muted">
+              <p className="hidden font-mono text-[10px] uppercase tracking-[0.14em] text-ef-muted 2xl:block">
                 TALOS-II SQUAD SOLVER · {GAME_DATA.meta.operatorCount} OPS
               </p>
             </div>
           </div>
 
           {/* Center: Sharp Chamfered Navigation Tabs */}
-          <nav className="ef-scroll-x flex max-w-full items-center gap-1 border border-ef-border bg-ef-panel p-0.5">
+          <nav className="ef-scroll-x flex max-w-full items-center gap-0.5 border border-ef-border bg-ef-panel p-0.5">
             <button
               onClick={() => setTab('optimizer')}
-              className={`shrink-0 whitespace-nowrap px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-wider transition ${
+              className={`shrink-0 whitespace-nowrap px-2.5 py-1.5 font-mono text-[10.5px] font-bold uppercase tracking-wider transition 2xl:px-3 2xl:text-[11px] ${
                 tab === 'optimizer'
                   ? 'ef-chamfer-tr bg-ef-yellow text-ef-void'
                   : 'text-ef-muted hover:bg-ef-elevated hover:text-ef-ink'
@@ -877,7 +1353,7 @@ export default function App() {
             </button>
             <button
               onClick={() => setTab('compare')}
-              className={`shrink-0 whitespace-nowrap px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-wider transition ${
+              className={`shrink-0 whitespace-nowrap px-2.5 py-1.5 font-mono text-[10.5px] font-bold uppercase tracking-wider transition 2xl:px-3 2xl:text-[11px] ${
                 tab === 'compare'
                   ? 'ef-chamfer-tr bg-ef-yellow text-ef-void'
                   : 'text-ef-muted hover:bg-ef-elevated hover:text-ef-ink'
@@ -887,7 +1363,7 @@ export default function App() {
             </button>
             <button
               onClick={() => setTab('roster')}
-              className={`shrink-0 whitespace-nowrap px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-wider transition ${
+              className={`shrink-0 whitespace-nowrap px-2.5 py-1.5 font-mono text-[10.5px] font-bold uppercase tracking-wider transition 2xl:px-3 2xl:text-[11px] ${
                 tab === 'roster'
                   ? 'ef-chamfer-tr bg-ef-yellow text-ef-void'
                   : 'text-ef-muted hover:bg-ef-elevated hover:text-ef-ink'
@@ -897,7 +1373,7 @@ export default function App() {
             </button>
             <button
               onClick={() => setTab('upgrades')}
-              className={`shrink-0 whitespace-nowrap px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-wider transition ${
+              className={`shrink-0 whitespace-nowrap px-2.5 py-1.5 font-mono text-[10.5px] font-bold uppercase tracking-wider transition 2xl:px-3 2xl:text-[11px] ${
                 tab === 'upgrades'
                   ? 'ef-chamfer-tr bg-ef-yellow text-ef-void'
                   : 'text-ef-muted hover:bg-ef-elevated hover:text-ef-ink'
@@ -907,32 +1383,50 @@ export default function App() {
             </button>
           </nav>
 
-          {/* Right: Sync Button + Persistent Baseline Telemetry Pill + Worker Beacon */}
-          <div className="flex items-center gap-2">
-            {isComputing && (
-              <span
-                title="Web Worker solver computing..."
-                className="inline-flex items-center gap-1.5 border border-ef-yellow/40 bg-ef-yellow/10 px-2 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-ef-yellow"
-              >
-                <span className="ef-pulse-beacon h-2 w-2 bg-ef-yellow" />
-                BUSY
-              </span>
-            )}
+          {/* Right: Co-Pilot + Sync Button + Persistent Baseline Telemetry Pill (zero-jitter beacon) */}
+          <div className="ml-auto flex shrink-0 items-center gap-1.5 2xl:gap-2">
+            <CopilotPopover
+              status={copilotState.status}
+              pairToken={copilotState.pairToken}
+              clientName={copilotState.clientName}
+              error={copilotState.error}
+              permissionMode={copilotState.permissionMode}
+              actionLog={actionLog}
+              canUndo={undoStack.length > 0}
+              onStart={handleStartCopilot}
+              onStop={handleStopCopilot}
+              onRotateToken={handleRotateCopilotToken}
+              onChangePermission={handleChangeCopilotPermission}
+              onUndo={handleUndo}
+              onTestFionaToast={handleTestFionaToast}
+            />
 
             <button
               onClick={() => setSyncModalOpen(true)}
               title="Sync account via Enka UID, SKPORT, or Phone Transfer Code"
               className="ef-chamfer-sm inline-flex items-center gap-1.5 border border-ef-yellow/60 bg-ef-yellow/12 px-2.5 py-1.5 font-mono text-[10px] font-bold uppercase text-ef-yellow transition hover:bg-ef-yellow hover:text-ef-void"
             >
-              <RefreshCw className="h-3 w-3" />
-              <span>{lastSyncProfile ? lastSyncProfile.playerName : 'SYNC UID'}</span>
+              <RefreshCw className="h-3 w-3 shrink-0" />
+              <span className="max-w-[96px] truncate">
+                {lastSyncProfile ? lastSyncProfile.playerName : 'SYNC UID'}
+              </span>
             </button>
 
             <button
               onClick={() => setTab('compare')}
-              title="Open Benchmark Progression Terminal"
-              className="ef-chamfer-sm hidden items-center gap-2 border border-ef-border-hi bg-ef-panel px-2.5 py-1.5 font-mono text-[11px] transition hover:border-ef-yellow sm:inline-flex"
+              title={
+                isComputing
+                  ? 'Web Worker computing... Click to open Benchmark'
+                  : 'Open Benchmark Progression Terminal'
+              }
+              className="ef-chamfer-sm hidden items-center gap-1.5 border border-ef-border-hi bg-ef-panel px-2.5 py-1.5 font-mono text-[10.5px] transition hover:border-ef-yellow sm:inline-flex 2xl:text-[11px]"
             >
+              <span
+                aria-hidden="true"
+                className={`h-1.5 w-1.5 shrink-0 transition-opacity ${
+                  isComputing ? 'ef-pulse-beacon bg-ef-yellow opacity-100' : 'bg-ef-ok/70 opacity-80'
+                }`}
+              />
               <span className="text-[10px] uppercase text-ef-dim">BASE</span>
               <span className="font-bold tabular-nums text-ef-ink">
                 {baselineDps ? `${formatDps(baselineDps)} DPS` : '—'}
@@ -1092,7 +1586,7 @@ export default function App() {
 
                       {/* Inline P0-P5 stepper when potentialMode === 'mine' */}
                       {potentialMode === 'mine' && (
-                        <div className="inline-flex items-center border border-ef-border bg-ef-well p-0.5">
+                        <div className="inline-flex items-center bg-ef-well/90 p-0.5">
                           {[0, 1, 2, 3, 4, 5].map((lv) => {
                             const active = (operatorPotentials[controlledOp.id] ?? 0) === lv;
                             return (
@@ -1104,7 +1598,7 @@ export default function App() {
                                     [controlledOp.id]: lv,
                                   }))
                                 }
-                                className={`px-1 py-0.5 font-mono text-[10px] font-bold transition ${
+                                className={`px-1.5 py-0.5 font-mono text-[10px] font-bold transition ${
                                   active
                                     ? 'bg-ef-yellow text-ef-void'
                                     : 'text-ef-dim hover:text-ef-ink'
@@ -1119,7 +1613,7 @@ export default function App() {
 
                       <button
                         onClick={() => setInspectKitOpId(controlledOp.id)}
-                        className="inline-flex items-center gap-1 border border-ef-border-hi bg-ef-well px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase text-ef-muted transition hover:border-ef-yellow hover:text-ef-yellow"
+                        className="inline-flex items-center gap-1 bg-ef-well/90 px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-ef-muted transition hover:bg-ef-elevated hover:text-ef-yellow"
                       >
                         <BookOpen className="h-3 w-3" /> KIT
                       </button>
@@ -1136,7 +1630,7 @@ export default function App() {
 
                 {/* Center: Role Mode + Roster & Weapon Pool Toggles */}
                 <div className="flex min-w-0 flex-wrap items-center gap-1.5 xl:shrink-0">
-                  <div className="inline-flex border border-ef-border bg-ef-well p-0.5 font-mono text-[10px]">
+                  <div className="inline-flex bg-ef-well/90 p-0.5 font-mono text-[10px]">
                     <button
                       onClick={() => setRoleMode('pilot')}
                       title="Lock this operator as zero-swap on-field Pilot"
@@ -1161,7 +1655,7 @@ export default function App() {
                     </button>
                   </div>
 
-                  <div className="inline-flex border border-ef-border bg-ef-well p-0.5 font-mono text-[10px]">
+                  <div className="inline-flex bg-ef-well/90 p-0.5 font-mono text-[10px]">
                     <button
                       onClick={() => setRosterMode('all')}
                       className={`whitespace-nowrap px-2 py-1 font-bold uppercase transition ${
@@ -1184,7 +1678,7 @@ export default function App() {
                     </button>
                   </div>
 
-                  <div className="inline-flex border border-ef-border bg-ef-well p-0.5 font-mono text-[10px]">
+                  <div className="inline-flex bg-ef-well/90 p-0.5 font-mono text-[10px]">
                     {(
                       [
                         { id: 'all', label: 'ALL WPN' },
@@ -1497,6 +1991,7 @@ export default function App() {
                     {searchResult.teams.map((team, idx) => {
                       const active = selectedTeam?.id === team.id;
                       const hiddenOnMobile = !mobileSquadsOpen && !active && idx > 2;
+                      const hiddenOnDesktop = !showAllSquads && !active && idx >= 5;
                       const pilotMember =
                         team.members.find((m) => m.operator.id === team.controlledId) ||
                         team.members[0];
@@ -1518,12 +2013,18 @@ export default function App() {
                         <button
                           key={team.id}
                           onClick={() => setSelectedTeamId(team.id)}
-                          className={`relative w-full border p-3 text-left transition ${
-                            hiddenOnMobile ? 'hidden lg:block' : ''
+                          className={`relative w-full p-3 text-left transition ${
+                            hiddenOnMobile && hiddenOnDesktop
+                              ? 'hidden'
+                              : hiddenOnMobile
+                                ? 'hidden lg:block'
+                                : hiddenOnDesktop
+                                  ? 'block lg:hidden'
+                                  : ''
                           } ${
                             active
-                              ? 'ef-frame ef-chamfer-br border-ef-yellow bg-ef-elevated'
-                              : 'border-ef-border bg-ef-panel hover:border-ef-border-hi hover:bg-ef-elevated/60'
+                              ? 'ef-frame ef-chamfer-br border border-ef-yellow bg-ef-elevated'
+                              : 'border border-ef-border/60 bg-ef-panel/90 hover:border-ef-border-hi hover:bg-ef-elevated/60'
                           }`}
                         >
                           {/* Top Row: Index Square + Total DPS + % vs Baseline */}
@@ -1535,7 +2036,7 @@ export default function App() {
                                     ? 'bg-ef-yellow text-ef-void'
                                     : active
                                       ? 'border border-ef-yellow text-ef-yellow'
-                                      : 'border border-ef-border-hi bg-ef-well text-ef-muted'
+                                      : 'bg-ef-well text-ef-muted'
                                 }`}
                               >
                                 {rankLabel}
@@ -1562,7 +2063,7 @@ export default function App() {
                           </div>
 
                           {/* Normalized Relative DPS Progress Bar */}
-                          <div className="mt-2 h-1.5 w-full bg-ef-void">
+                          <div className="mt-2 h-1 w-full bg-ef-void">
                             <div
                               style={{ width: `${relPct}%` }}
                               className={`h-full transition-all duration-300 ${
@@ -1575,8 +2076,8 @@ export default function App() {
                             />
                           </div>
 
-                          {/* 4-Unit Equal Grid */}
-                          <div className="mt-2.5 grid grid-cols-4 gap-1">
+                          {/* 4-Unit Equal Grid — surface-contrast tiles without nested 1px wireframes */}
+                          <div className="mt-2.5 grid grid-cols-4 gap-1.5">
                             {ordered4.map((m) => {
                               const isSquadPilot = m.operator.id === team.controlledId;
                               const el = ELEMENT_STYLES[m.operator.element];
@@ -1584,10 +2085,10 @@ export default function App() {
                               return (
                                 <div
                                   key={m.operator.id}
-                                  className={`min-w-0 border px-1.5 py-1 ${
+                                  className={`min-w-0 px-1.5 py-1.5 ${
                                     isSquadPilot
-                                      ? 'border-ef-yellow/70 bg-ef-yellow/12'
-                                      : 'border-ef-border bg-ef-well'
+                                      ? 'border-t-2 border-ef-yellow bg-ef-yellow/10'
+                                      : 'bg-ef-well/75'
                                   }`}
                                 >
                                   <div className="flex items-center justify-between gap-1">
@@ -1596,7 +2097,7 @@ export default function App() {
                                         src={thumb}
                                         alt=""
                                         decoding="async"
-                                        className="h-5 w-5 shrink-0 border border-ef-border-hi bg-ef-void object-cover object-top"
+                                        className="h-5 w-5 shrink-0 bg-ef-void object-cover object-top"
                                       />
                                     ) : (
                                       <ElementIcon
@@ -1646,6 +2147,24 @@ export default function App() {
                         </button>
                       );
                     })}
+
+                    {searchResult.teams.length > 5 && (
+                      <button
+                        onClick={() => setShowAllSquads((v) => !v)}
+                        className="hidden w-full items-center justify-center gap-1.5 border border-ef-border/70 bg-ef-well/70 py-2 font-mono text-[10px] font-bold uppercase tracking-wider text-ef-muted transition hover:border-ef-yellow/60 hover:text-ef-yellow lg:flex"
+                      >
+                        {showAllSquads ? (
+                          <>
+                            COLLAPSE TO TOP 5 <ChevronUp className="h-3.5 w-3.5" />
+                          </>
+                        ) : (
+                          <>
+                            SHOW ALL {searchResult.teams.length} RANKED SQUADS{' '}
+                            <ChevronDown className="h-3.5 w-3.5" />
+                          </>
+                        )}
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
@@ -1736,6 +2255,13 @@ export default function App() {
           exportedAt: new Date().toISOString(),
         })}
         onImportTransferOrFile={handleImportTransferOrFile}
+      />
+
+      {/* FIONA COMMS OFFICER — IN-GAME ENDFIELD CALL HUD OVERLAY */}
+      <FionaCommsToast
+        transmission={fionaTransmission}
+        onDismiss={() => setFionaTransmission(null)}
+        onUndo={handleUndo}
       />
     </div>
   );

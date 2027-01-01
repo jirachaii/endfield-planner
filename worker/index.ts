@@ -10,6 +10,20 @@
  * - NEVER log, store, cache, or echo SKPORT tokens, OAuth codes, `cred`, or signing salts.
  */
 
+import type { CopilotRoomCreateResponse } from '../src/copilot/copilotTypes';
+import {
+  CopilotRoom,
+  type DurableObjectNamespaceLike,
+  ROOM_TTL_MS,
+  generateRoomId,
+  generateSecret128,
+  isValidRoomId,
+  mintPairToken,
+} from './copilotRoom';
+import { COPILOT_CORS_HEADERS, handleMcpRequest } from './mcpServer';
+
+export { CopilotRoom };
+
 export interface Env {
   ASSETS: { fetch(req: Request): Promise<Response> };
   TRANSFER_KV?: {
@@ -17,6 +31,7 @@ export interface Env {
     put(key: string, value: string, opts?: { expirationTtl?: number }): Promise<void>;
     delete(key: string): Promise<void>;
   };
+  COPILOT_ROOM?: DurableObjectNamespaceLike;
 }
 
 interface WorkerExecutionContext {
@@ -610,10 +625,130 @@ async function handleTransfer(request: Request, url: URL, env: Env): Promise<Res
   return jsonResponse({ error: 'Method not allowed' }, 405, noStore);
 }
 
+async function handleCopilotCreate(env: Env): Promise<Response> {
+  const headers = { 'Cache-Control': 'no-store', ...COPILOT_CORS_HEADERS };
+  if (!env.COPILOT_ROOM) {
+    return jsonResponse(
+      {
+        error:
+          'AI Co-Pilot Durable Object (`COPILOT_ROOM`) is not configured on this deployment.',
+      },
+      503,
+      headers
+    );
+  }
+
+  const roomId = generateRoomId();
+  const browserSecret = generateSecret128();
+  const pairToken = mintPairToken(roomId);
+  const createdAt = new Date().toISOString();
+
+  const stub = env.COPILOT_ROOM.get(env.COPILOT_ROOM.idFromName(roomId));
+  let initRes: Response;
+  try {
+    initRes = await stub.fetch('https://copilot-room/init', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ roomId, browserSecret, pairToken, createdAt }),
+    });
+  } catch {
+    return jsonResponse(
+      { error: 'Failed to initialize Co-Pilot Durable Object room.' },
+      502,
+      headers
+    );
+  }
+
+  if (!initRes.ok) {
+    return jsonResponse(
+      { error: `Co-Pilot room initialization failed (HTTP ${initRes.status}).` },
+      502,
+      headers
+    );
+  }
+
+  const payload: CopilotRoomCreateResponse = {
+    roomId,
+    browserSecret,
+    pairToken,
+    wsPath: `/api/copilot/ws?room=${encodeURIComponent(roomId)}&secret=${encodeURIComponent(browserSecret)}`,
+    expiresInSec: Math.floor(ROOM_TTL_MS / 1000),
+  };
+
+  return jsonResponse(payload, 200, headers);
+}
+
+async function handleCopilotWs(
+  request: Request,
+  url: URL,
+  env: Env
+): Promise<Response> {
+  const headers = { 'Cache-Control': 'no-store', ...COPILOT_CORS_HEADERS };
+  if (!env.COPILOT_ROOM) {
+    return jsonResponse(
+      {
+        error:
+          'AI Co-Pilot Durable Object (`COPILOT_ROOM`) is not configured on this deployment.',
+      },
+      503,
+      headers
+    );
+  }
+
+  const room = (url.searchParams.get('room') || '').trim();
+  const secret = (url.searchParams.get('secret') || '').trim();
+  if (!isValidRoomId(room) || secret.length < 16) {
+    return jsonResponse(
+      { error: 'Missing or invalid `room` or `secret` query parameters.' },
+      400,
+      headers
+    );
+  }
+
+  const stub = env.COPILOT_ROOM.get(env.COPILOT_ROOM.idFromName(room));
+  const doUrl = new URL('https://copilot-room/ws');
+  doUrl.searchParams.set('secret', secret);
+
+  return stub.fetch(
+    new Request(doUrl.toString(), {
+      method: request.method,
+      headers: request.headers,
+    })
+  );
+}
+
 export default {
   async fetch(request: Request, env: Env, _ctx?: WorkerExecutionContext): Promise<Response> {
     const url = new URL(request.url);
     const { pathname } = url;
+
+    if (pathname === '/mcp') {
+      return handleMcpRequest(request, env);
+    }
+
+    if (pathname.startsWith('/api/copilot/')) {
+      if (request.method === 'OPTIONS') {
+        return new Response(null, { status: 204, headers: COPILOT_CORS_HEADERS });
+      }
+      if (pathname === '/api/copilot/create') {
+        if (request.method !== 'POST') {
+          return jsonResponse({ error: 'Method not allowed' }, 405, {
+            'Cache-Control': 'no-store',
+            ...COPILOT_CORS_HEADERS,
+          });
+        }
+        return handleCopilotCreate(env);
+      }
+      if (pathname === '/api/copilot/ws') {
+        if (request.method !== 'GET') {
+          return jsonResponse({ error: 'Method not allowed' }, 405, {
+            'Cache-Control': 'no-store',
+            ...COPILOT_CORS_HEADERS,
+          });
+        }
+        return handleCopilotWs(request, url, env);
+      }
+    }
 
     if (pathname === '/api/enka') {
       if (request.method !== 'GET') {

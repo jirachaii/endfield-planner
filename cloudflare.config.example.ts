@@ -1,4 +1,4 @@
-import { bindings, defineConfig } from "cf/config";
+import { bindings, defineConfig, exports } from "cf/config";
 
 /**
  * Cloudflare CLI (`cf`) Worker configuration template for Endfield Protocol Terminal.
@@ -9,7 +9,8 @@ import { bindings, defineConfig } from "cf/config";
  *        cf kv namespaces create --title endfield-transfer
  *      and paste its ID into `TRANSFER_KV` below.
  *   3. Deploy with `cf deploy` (Vite + `@cloudflare/vite-plugin` bundles both the SPA
- *      assets and `worker/index.ts` into `.cloudflare/output/v1/`).
+ *      assets and `worker/index.ts` — including the `CopilotRoom` SQLite Durable Object —
+ *      into `.cloudflare/output/v1/`).
  */
 export default defineConfig({
   worker: {
@@ -18,7 +19,7 @@ export default defineConfig({
     compatibilityDate: "2026-12-31",
     assets: {
       notFoundHandling: "single-page-application",
-      runWorkerFirst: ["/api/*"],
+      runWorkerFirst: ["/api/*", "/mcp"],
     },
     observability: {
       enabled: true,
@@ -26,7 +27,14 @@ export default defineConfig({
         enabled: true,
       },
     },
+    exports: {
+      CopilotRoom: exports.durableObject({ storage: "sqlite" }),
+    },
     env: {
+      COPILOT_ROOM: bindings.durableObject({
+        worker: "endfield-planner",
+        exportName: "CopilotRoom",
+      }),
       // Optional 15-min PC <-> Phone transfer code store:
       // TRANSFER_KV: bindings.kv({ id: "<your-kv-namespace-id>" }),
     },

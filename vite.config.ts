@@ -1,6 +1,9 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import { cloudflare } from '@cloudflare/vite-plugin';
 import worker, { type Env } from './worker/index';
 
 interface LocalTransferEntry {
@@ -182,9 +185,17 @@ const viteBase =
   (globalThis as { process?: { env?: Record<string, string | undefined> } })
     .process?.env?.VITE_BASE || '/';
 
+const hasCloudflareConfig =
+  fs.existsSync(path.resolve(process.cwd(), 'cloudflare.config.ts')) &&
+  process.env.DISABLE_CLOUDFLARE_PLUGIN !== '1';
+
 export default defineConfig({
   base: viteBase,
-  plugins: [react(), tailwindcss(), endfieldApiMiddleware()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    ...(hasCloudflareConfig ? [cloudflare()] : [endfieldApiMiddleware()]),
+  ],
   server: {
     port: 5178,
     host: true,

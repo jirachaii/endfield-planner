@@ -33,5 +33,12 @@ Whenever a new Endfield patch drops (either via `.github/workflows/sync-game-dat
    - New operators work Day-1 via `buildProvisionalKit`, and new weapons work Day-1 via the generic blackboard fallback, but add bespoke entries in `src/engine/operatorKits.ts`, `src/engine/operatorPotentials.ts`, and `src/engine/weaponGearEffects.ts` (for new 6★ Skill 3s & T4 3pc suits) as soon as full kits are confirmed.
 4. **Spot-check icons on newly added items:**
    - Confirm `ItemTable[id].iconId` was used for any new weapon/gear where `iconId !== id` (both `compile-game-data.mjs` and `fetch-assets.mjs` check `ItemTable.iconId` automatically).
-5. **Deploy & Verify Live:**
+5. **Re-bake 58k Global Meta Snapshots (`All P0` & `All P5 Max`):**
+   ```powershell
+   node -e "require('esbuild').buildSync({entryPoints:['scripts/generate-global-meta-snapshot.ts'],bundle:true,platform:'node',format:'esm',outfile:'node_modules/.cache/gen-meta.mjs'})"
+   node node_modules/.cache/gen-meta.mjs --preset=p0_lv90_boss
+   node node_modules/.cache/gen-meta.mjs --preset=p5_lv90_boss
+   ```
+   *(Re-run `npm run verify:all` after updating `src/data/global-meta-snapshot.json`.)*
+6. **Deploy & Verify Live:**
    - Update `src/data/changelog.ts`, deploy via `npx cf deploy`, commit & push to `origin/main`.

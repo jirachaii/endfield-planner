@@ -66,9 +66,10 @@ Goal: Show exactly where every Gold T4 Gear Template Crate, regional crafting ma
 - [ ] **Blueprint Crate & Domain Source Metadata:**
   - Map every Gold T4 gear piece (`179` pieces) to its exact region (`Valley IV` vs `Wuling`), sub-zone (`Old Dam`, `Qingbo Stockade`, `Marker Stone`, etc.), crafting tier (`Xiranite` vs `Pyrrolite`), and Gear Template Crate drop coordinates.
   - Surface source region + crate location directly on gear piece hover tooltips in `01 OPTIMIZER`, `02 MY SQUAD`, and `03 MANIFEST` (plus an optional **"Hide Pyrrolite / Late-Wuling Gear"** progression filter!).
-- [ ] **Interactive Pan/Zoom Map Tab (`05 MAP` or Modal Drawer):**
-  - Clean Endfield-styled pan/zoom map of Valley IV & Wuling showing Gear Template Crates, Energy Alluvium Essence domains, and key farming pins with localStorage "looted crate" checkboxes.
-  - **"Plot Squad Gear & Essences"** 1-click button that pins every missing gear blueprint crate and optimal shared Energy Alluvium domain for your active squad.
+- [ ] **Interactive Pan/Zoom Map Tab (`05 MAP` or Modal Drawer) — 100% Free, Zero Paywalls:**
+  - Clean Endfield-styled pan/zoom map of Valley IV & Wuling showing Gear Template Crates, Energy Alluvium Essence domains, Chests, Aurylene / collectibles, and regional mining nodes.
+  - **Unlimited Free Progress Tracking:** Zero pin caps, zero logins, zero paywalls — unlimited "checked off / looted" markers stored in `localStorage`, synced across phone/PC via our existing free 15-min Cloudflare KV transfer codes (`/api/transfer`) + JSON export/import.
+  - **"Plot Squad Gear & Essences"** 1-click button that pins every unlooted gear blueprint crate and optimal shared Energy Alluvium domain for your active squad.
 - [ ] **Live MCP AI Map Control (`focus_map` tool):**
   - Add an MCP tool letting an AI Co-Pilot pan/zoom the user's live map to specific crates, regions, or all missing gear/essence pins for a squad (with Fiona comms toast callouts).
 

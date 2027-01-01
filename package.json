@@ -22,6 +22,7 @@
     "build:data": "node scripts/compile-game-data.mjs",
     "check:coverage": "node scripts/check-patch-coverage.mjs",
     "test:math": "tsx scripts/verify-math.ts",
+    "test:ground-truth": "tsx scripts/verify-ground-truth.ts",
     "test:benchmarks": "tsx scripts/verify-benchmarks.ts"
   },
   "dependencies": {

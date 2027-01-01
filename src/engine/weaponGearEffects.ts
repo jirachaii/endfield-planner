@@ -616,6 +616,48 @@ function getWeaponBb(
   return p >= 5 ? skill.bbP5Essence : skill.bbP0Essence;
 }
 
+export function getWeaponSkillBoundsForLevel(
+  weapon: WeaponRaw,
+  weaponLevel: number
+): { lower: [number, number, number]; upper: [number, number, number] } {
+  const lv = Math.max(1, Math.min(90, weaponLevel || 90));
+  const btList = weapon.skillBoundsByBt;
+  if (btList && btList.length > 0) {
+    // Breakthrough thresholds in Endfield: Lv1-20 (btLv 1), 21-40 (btLv 20), 41-60 (btLv 40), 61-80 (btLv 60), 81-90 (btLv 80)
+    const targetBtLv = lv > 80 ? 80 : lv > 60 ? 60 : lv > 40 ? 40 : lv > 20 ? 20 : 1;
+    let chosen = btList[btList.length - 1];
+    for (let i = 0; i < btList.length; i++) {
+      if (btList[i].lv === targetBtLv) {
+        chosen = btList[i];
+        break;
+      }
+      if (btList[i].lv <= targetBtLv) {
+        chosen = btList[i];
+      }
+    }
+    return {
+      lower: [chosen.lower[0] ?? 1, chosen.lower[1] ?? 1, chosen.lower[2] ?? 1],
+      upper: [chosen.upper[0] ?? 9, chosen.upper[1] ?? 9, chosen.upper[2] ?? 4],
+    };
+  }
+  if (lv > 80) return { lower: [3, 3, 1], upper: [9, 9, 4] };
+  if (lv > 60) return { lower: [3, 2, 1], upper: [8, 7, 4] };
+  if (lv > 40) return { lower: [2, 2, 1], upper: [6, 6, 4] };
+  if (lv > 20) return { lower: [2, 1, 1], upper: [5, 4, 4] };
+  return { lower: [1, 1, 1], upper: [3, 3, 4] };
+}
+
+export function getWeaponSkillBbAtLevel(
+  skill: WeaponRaw['skills'][number],
+  skillLevel: number
+): Record<string, number> {
+  if (skill.bbByLevel && skill.bbByLevel.length > 0) {
+    const idx = Math.max(0, Math.min(skill.bbByLevel.length - 1, Math.round(skillLevel) - 1));
+    return skill.bbByLevel[idx];
+  }
+  return skillLevel <= 3 ? skill.bbNoEssence : skill.bbP0Essence;
+}
+
 interface BakedWeaponData {
   str: number;
   agi: number;
@@ -738,6 +780,173 @@ function getBakedWeaponData(
   return out;
 }
 
+const S_EXACT_BAKED: BakedWeaponData = {
+  str: 0,
+  agi: 0,
+  int: 0,
+  wil: 0,
+  mainAttrFlat: 0,
+  atkPct: 0,
+  critRate: 0,
+  artsIntensity: 0,
+  ultGainEff: 0,
+  physDmgPct: 0,
+  artsDmgPct: 0,
+  heatDmgPct: 0,
+  electricDmgPct: 0,
+  cryoDmgPct: 0,
+  natureDmgPct: 0,
+  healOutPct: 0,
+  mainAttrPct: 0,
+  subAttrPct: 0,
+  allAttrPct: 0,
+  s3Id: '',
+  s3Bb: null,
+  s3HasWhenOrAfter: false,
+  s3HasBattle: false,
+  s3HasUlt: false,
+  s3HasCombo: false,
+};
+
+function populateBakedWeaponInto(
+  out: BakedWeaponData,
+  weapon: WeaponRaw,
+  bb0: Record<string, number> | null,
+  bb1: Record<string, number> | null,
+  bb2: Record<string, number> | null
+): void {
+  out.str = 0;
+  out.agi = 0;
+  out.int = 0;
+  out.wil = 0;
+  out.mainAttrFlat = 0;
+  out.atkPct = 0;
+  out.critRate = 0;
+  out.artsIntensity = 0;
+  out.ultGainEff = 0;
+  out.physDmgPct = 0;
+  out.artsDmgPct = 0;
+  out.heatDmgPct = 0;
+  out.electricDmgPct = 0;
+  out.cryoDmgPct = 0;
+  out.natureDmgPct = 0;
+  out.healOutPct = 0;
+  out.mainAttrPct = 0;
+  out.subAttrPct = 0;
+  out.allAttrPct = 0;
+  out.s3Id = '';
+  out.s3Bb = null;
+  out.s3HasWhenOrAfter = false;
+  out.s3HasBattle = false;
+  out.s3HasUlt = false;
+  out.s3HasCombo = false;
+
+  for (let i = 0; i < 2; i++) {
+    const bb = i === 0 ? bb0 : bb1;
+    if (!bb) continue;
+    if (bb.str) out.str += bb.str;
+    if (bb.agi) out.agi += bb.agi;
+    if (bb.wisd) out.int += bb.wisd;
+    if (bb.will) out.wil += bb.will;
+    if (bb.mainattr) out.mainAttrFlat += bb.mainattr;
+    if (bb.atk) out.atkPct += bb.atk;
+    if (bb.crirate) out.critRate += bb.crirate;
+    if (bb.physpell) out.artsIntensity += bb.physpell;
+    if (bb.usgs) out.ultGainEff += bb.usgs;
+    if (bb.phydam) out.physDmgPct += bb.phydam;
+    if (bb.spelldam) out.artsDmgPct += bb.spelldam;
+    if (bb.firedam) out.heatDmgPct += bb.firedam;
+    if (bb.electrondam) out.electricDmgPct += bb.electrondam;
+    if (bb.crystdam) out.cryoDmgPct += bb.crystdam;
+    if (bb.naturaldam) out.natureDmgPct += bb.naturaldam;
+    if (bb.heal) out.healOutPct += bb.heal;
+  }
+
+  if (weapon.skills.length >= 3 && bb2) {
+    const sk3 = weapon.skills[2];
+    const desc = sk3.desc.toLowerCase();
+    out.s3Id = sk3.id;
+    out.s3Bb = bb2;
+    out.s3HasWhenOrAfter = desc.includes('when') || desc.includes('after');
+    out.s3HasBattle = desc.includes('battle skill');
+    out.s3HasUlt = desc.includes('ultimate');
+    out.s3HasCombo = desc.includes('combo');
+
+    if (bb2.primary_attr_up) out.mainAttrPct += bb2.primary_attr_up;
+    if (bb2.second_attr_up) out.subAttrPct += bb2.second_attr_up;
+    if (bb2.all_attr_up && !out.s3HasWhenOrAfter) {
+      if (desc.includes('main attribute')) out.mainAttrPct += bb2.all_attr_up;
+      else out.allAttrPct += bb2.all_attr_up;
+    }
+    if (bb2.ultimate_gain_up) out.ultGainEff += bb2.ultimate_gain_up;
+    if (bb2.heal_up && !desc.includes('when the wielder')) out.healOutPct += bb2.heal_up;
+  }
+}
+
+/**
+ * Exact per-skill SkillPatchTable weapon skill applier supporting any weapon level (BT1..BT5),
+ * any potential (P0..P5), and any per-slot Essence ranks [r0, r1, r2] with zero heap allocation.
+ */
+export function applyWeaponSkillsExact(
+  bag: StatBag,
+  weapon: WeaponRaw,
+  weaponPot: number,
+  weaponLevel: number,
+  essenceRanks: [number, number, number] | null,
+  defaultHasEssence: boolean,
+  ctx: MemberContext
+): void {
+  const lv = weaponLevel || 90;
+  const has3 = weapon.skills.length >= 3;
+
+  // Fast cached path for standard Lv90 weapons at 0/0/0 or full 6/6/3 Essence
+  if (lv > 80) {
+    if (!essenceRanks) {
+      applyWeaponSkills(bag, weapon, weaponPot, defaultHasEssence, ctx);
+      return;
+    }
+    const r0 = essenceRanks[0] || 0;
+    const r1 = essenceRanks[1] || 0;
+    const r2 = has3 ? essenceRanks[2] || 0 : 0;
+    if (r0 <= 0 && r1 <= 0 && r2 <= 0) {
+      applyWeaponSkills(bag, weapon, weaponPot, false, ctx);
+      return;
+    }
+    if (r0 >= 6 && r1 >= 6 && (!has3 || r2 >= 3)) {
+      applyWeaponSkills(bag, weapon, weaponPot, true, ctx);
+      return;
+    }
+  }
+
+  const p = weaponPot <= 0 ? 0 : weaponPot >= 5 ? 5 : weaponPot | 0;
+  const bounds = getWeaponSkillBoundsForLevel(weapon, lv);
+
+  const lv0 = essenceRanks
+    ? Math.min(bounds.upper[0], bounds.lower[0] + Math.max(0, essenceRanks[0] || 0))
+    : defaultHasEssence
+      ? bounds.upper[0]
+      : bounds.lower[0];
+  const lv1 = essenceRanks
+    ? Math.min(bounds.upper[1], bounds.lower[1] + Math.max(0, essenceRanks[1] || 0))
+    : defaultHasEssence
+      ? bounds.upper[1]
+      : bounds.lower[1];
+  const lv2 = has3
+    ? essenceRanks
+      ? Math.min(bounds.upper[2] + p, bounds.lower[2] + p + Math.max(0, essenceRanks[2] || 0))
+      : defaultHasEssence
+        ? bounds.upper[2] + p
+        : bounds.lower[2] + p
+    : 0;
+
+  const bb0 = weapon.skills[0] ? getWeaponSkillBbAtLevel(weapon.skills[0], lv0) : null;
+  const bb1 = weapon.skills[1] ? getWeaponSkillBbAtLevel(weapon.skills[1], lv1) : null;
+  const bb2 = has3 ? getWeaponSkillBbAtLevel(weapon.skills[2], lv2) : null;
+
+  populateBakedWeaponInto(S_EXACT_BAKED, weapon, bb0, bb1, bb2);
+  applyBakedWeaponData(bag, S_EXACT_BAKED, ctx);
+}
+
 /**
  * Zero-closure, zero-string-allocation weapon skill applier.
  */
@@ -749,6 +958,14 @@ export function applyWeaponSkills(
   ctx: MemberContext
 ): void {
   const bw = getBakedWeaponData(weapon, weaponPot, hasEssence);
+  applyBakedWeaponData(bag, bw, ctx);
+}
+
+function applyBakedWeaponData(
+  bag: StatBag,
+  bw: BakedWeaponData,
+  ctx: MemberContext
+): void {
 
   bag.str += bw.str;
   bag.agi += bw.agi;

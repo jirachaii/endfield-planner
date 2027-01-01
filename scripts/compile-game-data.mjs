@@ -77,6 +77,8 @@ const suits = loadSafe('EquipSuitTable.json');
 const items = loadSafe('ItemTable.json');
 
 const BB_ALIAS_MAP = {
+  MaxHp: 'attr_1',
+  Def: 'attr_3',
   Str: 'attr_39',
   Agi: 'attr_40',
   Wisd: 'attr_41',
@@ -92,7 +94,9 @@ const BB_ALIAS_MAP = {
   NaturalDamageIncrease: 'attr_54',
   PhysicalAndSpellInflictionEnhance: 'attr_87',
   costvalue: 'param_t1_m2',
+  costValue: 'param_t1_m2',
   coolDown: 'param_t2_m1',
+  cooldown: 'param_t2_m1',
 };
 
 // Helper to resolve blackboard placeholders in descriptions
@@ -125,6 +129,11 @@ function formatDesc(raw, bbObj) {
       const va = lookup(a);
       const vb = lookup(b);
       if (va !== undefined && vb !== undefined) val = va * vb;
+    } else if (val === undefined && kp.includes('+')) {
+      const [a, b] = kp.split('+');
+      const va = lookup(a);
+      const vb = Number.isFinite(Number(b)) ? Number(b) : lookup(b);
+      if (va !== undefined && vb !== undefined) val = va + vb;
     } else if (val === undefined && kp.includes('-')) {
       const [a, b] = kp.split('-');
       const va = lookup(a);
@@ -173,12 +182,19 @@ for (const [wid, w] of Object.entries(wpns)) {
   const upCurve = wUp[w.levelTemplateId]?.list || [];
   const lv90Atk = upCurve.find((x) => x.weaponLv === 90)?.baseAtk ?? upCurve[upCurve.length - 1]?.baseAtk ?? 300;
   const lv80Atk = upCurve.find((x) => x.weaponLv === 80)?.baseAtk ?? Math.round(lv90Atk * 0.9);
-  const btLast = wBt[w.breakthroughTemplateId]?.list?.slice(-1)?.[0];
+  const lv1Atk = upCurve.find((x) => x.weaponLv === 1)?.baseAtk ?? Math.round(lv90Atk * 0.1);
+  const btList = wBt[w.breakthroughTemplateId]?.list || [];
+  const btLast = btList.slice(-1)?.[0];
   const bounds = btLast?.skillLevelBounds || [
     { lowerBound: 3, upperBound: 9 },
     { lowerBound: 3, upperBound: 9 },
     { lowerBound: 1, upperBound: 4 },
   ];
+  const skillBoundsByBt = btList.map((entry) => ({
+    lv: entry.breakthroughLv,
+    lower: (entry.skillLevelBounds || []).map((b) => b.lowerBound ?? 0),
+    upper: (entry.skillLevelBounds || []).map((b) => b.upperBound ?? 0),
+  }));
 
   const parsedSkills = (w.weaponSkillList || []).map((sid, idx) => {
     const bundle = skills[sid]?.SkillPatchDataBundle || [];
@@ -199,6 +215,12 @@ for (const [wid, w] of Object.entries(wpns)) {
     const bbByPotNoEssence = [0, 1, 2, 3, 4, 5].map((p) =>
       pickLv(Math.min(bundle.length, idx === 2 ? lvNoEssence + p : lvNoEssence))
     );
+    // Exact Lv1..Lv9 blackboards from SkillPatchTable for non-linear partial Essence & BT scaling
+    const maxLv = bundle.length || 9;
+    const bbByLevel = [];
+    for (let lv = 1; lv <= maxLv; lv++) {
+      bbByLevel.push(pickLv(lv));
+    }
 
     return {
       id: sid,
@@ -210,6 +232,7 @@ for (const [wid, w] of Object.entries(wpns)) {
       bbP5Essence: pickLv(lvP5Essence),
       bbByPotEssence,
       bbByPotNoEssence,
+      bbByLevel,
     };
   });
 
@@ -247,8 +270,10 @@ for (const [wid, w] of Object.entries(wpns)) {
     name: t(items[wid]?.name) || t(w.engName) || wid,
     rarity: w.rarity,
     weaponType: WEAPON_TYPE_MAP[w.weaponType] || String(w.weaponType),
+    baseAtkLv1: lv1Atk,
     baseAtkLv80: lv80Atk,
     baseAtkLv90: lv90Atk,
+    skillBoundsByBt,
     essenceTerms,
     sharedEssenceWeaponIds,
     essenceDomains,
@@ -279,11 +304,23 @@ for (const [id, c] of Object.entries(chars)) {
     c.attributes.find((a) => a.Attribute.attrs.find((x) => x.attrType === 0)?.attrValue === 80) ||
     lv90Entry;
 
+  // Find Lv 1 base stats for exact linear Lv1..Lv90 interpolation
+  const lv1Entry =
+    c.attributes.find((a) => a.Attribute.attrs.find((x) => x.attrType === 0)?.attrValue === 1) ||
+    c.attributes[0];
+
   const getAttrFrom = (entry, type) => entry.Attribute.attrs.find((x) => x.attrType === type)?.attrValue ?? 0;
 
   // Add attribute nodes from CharGrowthTable (nodeType === 3) separated by Break 3 (<=3) vs Break 4 (all)
   const bonusAttrsLv80 = { str: 0, agi: 0, int: 0, wil: 0 };
   const bonusAttrsLv90 = { str: 0, agi: 0, int: 0, wil: 0 };
+  const promoAttrByStage = [
+    { str: 0, agi: 0, int: 0, wil: 0 },
+    { str: 0, agi: 0, int: 0, wil: 0 },
+    { str: 0, agi: 0, int: 0, wil: 0 },
+    { str: 0, agi: 0, int: 0, wil: 0 },
+    { str: 0, agi: 0, int: 0, wil: 0 },
+  ];
   if (g?.talentNodeMap) {
     for (const node of Object.values(g.talentNodeMap)) {
       const bs = node.attributeNodeInfo?.breakStage ?? 0;
@@ -292,6 +329,9 @@ for (const [id, c] of Object.entries(chars)) {
         if (key) {
           bonusAttrsLv90[key] += mod.attrValue;
           if (bs <= 3) bonusAttrsLv80[key] += mod.attrValue;
+          for (let stage = Math.max(0, bs); stage <= 4; stage++) {
+            promoAttrByStage[stage][key] += mod.attrValue;
+          }
         }
       }
     }
@@ -442,23 +482,44 @@ for (const [id, c] of Object.entries(chars)) {
     mainAttr: ATTR_MAP[c.mainAttrType] || 'str',
     subAttr: ATTR_MAP[c.subAttrType] || 'agi',
     recommendedWeaponIds,
+    statsLv1: {
+      hp: Math.floor(getAttrFrom(lv1Entry, 1)),
+      atk: Math.floor(getAttrFrom(lv1Entry, 2)),
+      str: round4(getAttrFrom(lv1Entry, 39)),
+      agi: round4(getAttrFrom(lv1Entry, 40)),
+      int: round4(getAttrFrom(lv1Entry, 41)),
+      wil: round4(getAttrFrom(lv1Entry, 42)),
+      critRate: round4(getAttrFrom(lv1Entry, 9) || 0.05),
+      critDmg: 0.5,
+    },
+    statsLv90Base: {
+      hp: Math.floor(getAttrFrom(lv90Entry, 1)),
+      atk: Math.floor(getAttrFrom(lv90Entry, 2)),
+      str: round4(getAttrFrom(lv90Entry, 39)),
+      agi: round4(getAttrFrom(lv90Entry, 40)),
+      int: round4(getAttrFrom(lv90Entry, 41)),
+      wil: round4(getAttrFrom(lv90Entry, 42)),
+      critRate: round4(getAttrFrom(lv90Entry, 9) || 0.05),
+      critDmg: 0.5,
+    },
+    promoAttrByStage,
     statsLv80: {
-      hp: Math.round(getAttrFrom(lv80Entry, 1)),
-      atk: Math.round(getAttrFrom(lv80Entry, 2)),
-      str: Math.round(getAttrFrom(lv80Entry, 39) + bonusAttrsLv80.str),
-      agi: Math.round(getAttrFrom(lv80Entry, 40) + bonusAttrsLv80.agi),
-      int: Math.round(getAttrFrom(lv80Entry, 41) + bonusAttrsLv80.int),
-      wil: Math.round(getAttrFrom(lv80Entry, 42) + bonusAttrsLv80.wil),
+      hp: Math.floor(getAttrFrom(lv80Entry, 1)),
+      atk: Math.floor(getAttrFrom(lv80Entry, 2)),
+      str: Math.floor(getAttrFrom(lv80Entry, 39) + bonusAttrsLv80.str),
+      agi: Math.floor(getAttrFrom(lv80Entry, 40) + bonusAttrsLv80.agi),
+      int: Math.floor(getAttrFrom(lv80Entry, 41) + bonusAttrsLv80.int),
+      wil: Math.floor(getAttrFrom(lv80Entry, 42) + bonusAttrsLv80.wil),
       critRate: round4(getAttrFrom(lv80Entry, 9) || 0.05),
       critDmg: 0.5,
     },
     statsLv90: {
-      hp: Math.round(getAttrFrom(lv90Entry, 1)),
-      atk: Math.round(getAttrFrom(lv90Entry, 2)),
-      str: Math.round(getAttrFrom(lv90Entry, 39) + bonusAttrsLv90.str),
-      agi: Math.round(getAttrFrom(lv90Entry, 40) + bonusAttrsLv90.agi),
-      int: Math.round(getAttrFrom(lv90Entry, 41) + bonusAttrsLv90.int),
-      wil: Math.round(getAttrFrom(lv90Entry, 42) + bonusAttrsLv90.wil),
+      hp: Math.floor(getAttrFrom(lv90Entry, 1)),
+      atk: Math.floor(getAttrFrom(lv90Entry, 2)),
+      str: Math.floor(getAttrFrom(lv90Entry, 39) + bonusAttrsLv90.str),
+      agi: Math.floor(getAttrFrom(lv90Entry, 40) + bonusAttrsLv90.agi),
+      int: Math.floor(getAttrFrom(lv90Entry, 41) + bonusAttrsLv90.int),
+      wil: Math.floor(getAttrFrom(lv90Entry, 42) + bonusAttrsLv90.wil),
       critRate: round4(getAttrFrom(lv90Entry, 9) || 0.05),
       critDmg: 0.5,
     },
@@ -611,7 +672,10 @@ if (enkaFiles.every((f) => fs.existsSync(path.join(ENKA_RAW_DIR, f)))) {
     const iconBase = path.basename(entry.Icon, '.png');
     const sharedCandidates = equipsByIconId.get(iconBase);
     let resolvedId = iconBase;
-    if (sharedCandidates && sharedCandidates.length > 1 && Array.isArray(entry.AttrModifiers)) {
+    if (sharedCandidates && sharedCandidates.length === 1) {
+      // Handles rotated/non-matching icon filenames (e.g. Frontiers Armor T1/T2/T3)
+      resolvedId = sharedCandidates[0][0];
+    } else if (sharedCandidates && sharedCandidates.length > 1 && Array.isArray(entry.AttrModifiers)) {
       const enkaNonDef = entry.AttrModifiers.filter((m) => m.AttrType !== 3);
       const exact = sharedCandidates.find(([, eqEntry]) => {
         if (entry.SuitId && eqEntry.suitID && entry.SuitId !== eqEntry.suitID) return false;
@@ -620,7 +684,7 @@ if (enkaFiles.every((f) => fs.existsSync(path.join(ENKA_RAW_DIR, f)))) {
         return enkaNonDef.every((em) =>
           tblMods.some(
             (tm) =>
-              tm.attrType === em.AttrType &&
+              (tm.attrType === em.AttrType || (tm.attrType === 0 && em.AttrType >= 10000)) &&
               Math.abs((tm.attrValue ?? 0) - (em.Values?.[0] ?? 0)) < 1e-4
           )
         );

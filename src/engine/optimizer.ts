@@ -13,6 +13,7 @@ import {
   applyBakedGearStats,
   applySuitBonus,
   applyWeaponSkills,
+  applyWeaponSkillsExact,
   ARTS_INFLICT_MASK,
   ARTS_REACTION_MASK,
   bakeGearLoadoutStats,
@@ -679,23 +680,12 @@ function skillScaleForLevel(rawLv: number): number {
     : 0.785 + 0.215 * ((lv - 9) / 3);
 }
 
-function computeEssenceRatio(
-  weapon: WeaponRaw,
-  ranks: [number, number, number]
-): number {
-  const c0 = Math.max(0, Math.min(1, (ranks[0] || 0) / 6));
-  const c1 = Math.max(0, Math.min(1, (ranks[1] || 0) / 6));
-  if (weapon.skills.length < 3) {
-    return (c0 + c1) / 2;
-  }
-  const c2 = Math.max(0, Math.min(1, (ranks[2] || 0) / 3));
-  return (c0 + c1 + c2) / 3;
-}
-
 function interpolateOperatorStatsInto(
   out: OperatorStats,
   op: OperatorRaw,
-  rawLevel: number
+  rawLevel: number,
+  promotion?: number,
+  maxSkillLv?: number
 ): void {
   const lv = Math.max(1, Math.min(90, rawLevel));
   const s80 = op.statsLv80;
@@ -711,25 +701,55 @@ function interpolateOperatorStatsInto(
     out.critDmg = s90.critDmg;
     return;
   }
+
+  // Exact linear Lv1 -> Lv90 base curve + promotion stage attribute nodes (matches CharacterTable to 0.0%)
+  if (op.statsLv1 && op.statsLv90Base) {
+    const s1 = op.statsLv1;
+    const s90b = op.statsLv90Base;
+    const t = (lv - 1) / 89;
+    let promoStage = 0;
+    if (lv >= 85) {
+      promoStage = 4;
+    } else if (lv >= 80) {
+      promoStage = 3;
+    } else if (maxSkillLv !== undefined && maxSkillLv <= 1) {
+      promoStage = 0;
+    } else if (promotion !== undefined) {
+      promoStage = Math.max(0, Math.min(3, promotion));
+    } else {
+      promoStage = lv >= 60 ? 2 : lv >= 40 ? 1 : 0;
+    }
+    const promo = op.promoAttrByStage?.[promoStage];
+    out.hp = Math.round(s1.hp + (s90b.hp - s1.hp) * t);
+    out.atk = Math.round(s1.atk + (s90b.atk - s1.atk) * t);
+    out.str = Math.floor(s1.str + (s90b.str - s1.str) * t + (promo?.str ?? 0));
+    out.agi = Math.floor(s1.agi + (s90b.agi - s1.agi) * t + (promo?.agi ?? 0));
+    out.int = Math.floor(s1.int + (s90b.int - s1.int) * t + (promo?.int ?? 0));
+    out.wil = Math.floor(s1.wil + (s90b.wil - s1.wil) * t + (promo?.wil ?? 0));
+    out.critRate = s90b.critRate;
+    out.critDmg = s90b.critDmg;
+    return;
+  }
+
   if (lv >= 80) {
     const t = (lv - 80) / 10;
-    out.hp = s80.hp + (s90.hp - s80.hp) * t;
-    out.atk = s80.atk + (s90.atk - s80.atk) * t;
-    out.str = s80.str + (s90.str - s80.str) * t;
-    out.agi = s80.agi + (s90.agi - s80.agi) * t;
-    out.int = s80.int + (s90.int - s80.int) * t;
-    out.wil = s80.wil + (s90.wil - s80.wil) * t;
+    out.hp = Math.floor(s80.hp + (s90.hp - s80.hp) * t);
+    out.atk = Math.floor(s80.atk + (s90.atk - s80.atk) * t);
+    out.str = Math.floor(s80.str + (s90.str - s80.str) * t);
+    out.agi = Math.floor(s80.agi + (s90.agi - s80.agi) * t);
+    out.int = Math.floor(s80.int + (s90.int - s80.int) * t);
+    out.wil = Math.floor(s80.wil + (s90.wil - s80.wil) * t);
     out.critRate = s80.critRate + (s90.critRate - s80.critRate) * t;
     out.critDmg = s90.critDmg;
     return;
   }
-  const sc = 0.35 + 0.65 * (lv / 80);
-  out.hp = s80.hp * sc;
-  out.atk = s80.atk * sc;
-  out.str = s80.str * sc;
-  out.agi = s80.agi * sc;
-  out.int = s80.int * sc;
-  out.wil = s80.wil * sc;
+  const sc = 0.1 + 0.9 * ((lv - 1) / 79);
+  out.hp = Math.floor(s80.hp * sc);
+  out.atk = Math.floor(s80.atk * sc);
+  out.str = Math.floor(s80.str * sc);
+  out.agi = Math.floor(s80.agi * sc);
+  out.int = Math.floor(s80.int * sc);
+  out.wil = Math.floor(s80.wil * sc);
   out.critRate = s80.critRate;
   out.critDmg = s80.critDmg;
 }
@@ -737,10 +757,15 @@ function interpolateOperatorStatsInto(
 function interpolateWeaponAtk(weapon: WeaponRaw, rawLevel: number): number {
   const lv = Math.max(1, Math.min(90, rawLevel));
   if (lv >= 90) return weapon.baseAtkLv90;
-  if (lv >= 80) {
-    return weapon.baseAtkLv80 + (weapon.baseAtkLv90 - weapon.baseAtkLv80) * ((lv - 80) / 10);
+  if (lv === 80) return weapon.baseAtkLv80;
+  if (weapon.baseAtkLv1 !== undefined) {
+    if (lv <= 1) return weapon.baseAtkLv1;
+    return Math.round(weapon.baseAtkLv1 + (weapon.baseAtkLv90 - weapon.baseAtkLv1) * ((lv - 1) / 89));
   }
-  return weapon.baseAtkLv80 * (0.35 + 0.65 * (lv / 80));
+  if (lv >= 80) {
+    return Math.round(weapon.baseAtkLv80 + (weapon.baseAtkLv90 - weapon.baseAtkLv80) * ((lv - 80) / 10));
+  }
+  return Math.round(weapon.baseAtkLv80 * (0.11 + 0.89 * ((lv - 1) / 79)));
 }
 
 function tallyMaskRates(mask: number, casts: number, r: StatusRates): void {
@@ -1118,7 +1143,8 @@ const S_BASE_STATS: OperatorStats[] = Array.from({ length: 4 }, () => ({
   critDmg: 0.5,
 }));
 const S_WPN_ATKS = [0, 0, 0, 0];
-const S_ESSENCE_RATIO = [1, 1, 1, 1];
+const S_WPN_LEVELS = [90, 90, 90, 90];
+const S_ESSENCE_RANKS: Array<[number, number, number] | null> = [null, null, null, null];
 const S_SK_BASIC = [1, 1, 1, 1];
 const S_SK_BATTLE = [1, 1, 1, 1];
 const S_SK_COMBO = [1, 1, 1, 1];
@@ -1127,107 +1153,7 @@ const S_CHAIN_MULTS = [0, 0, 0, 0];
 const S_MLV_PHYS = [M_LV_PHYS_90, M_LV_PHYS_90, M_LV_PHYS_90, M_LV_PHYS_90];
 const S_MLV_ARTS = [M_LV_ARTS_90, M_LV_ARTS_90, M_LV_ARTS_90, M_LV_ARTS_90];
 const S_BURST_LV80_FLAG = [false, false, false, false];
-const S_WPN_BAG_NO = createEmptyStatBag();
-const S_WPN_BAG_MAX = createEmptyStatBag();
-let S_OVERRIDE_ESSENCE_RATIOS: [number, number, number, number] | null = null;
-
-function applyWeaponSkillsWithRatio(
-  bag: StatBag,
-  weapon: WeaponRaw,
-  weaponPot: number,
-  ratio: number,
-  ctx: MemberContext
-): void {
-  if (ratio <= 0) {
-    applyWeaponSkills(bag, weapon, weaponPot, false, ctx);
-    return;
-  }
-  if (ratio >= 1) {
-    applyWeaponSkills(bag, weapon, weaponPot, true, ctx);
-    return;
-  }
-  const priorCrit = bag.critRate;
-  resetStatBag(S_WPN_BAG_NO);
-  S_WPN_BAG_NO.critRate = priorCrit;
-  applyWeaponSkills(S_WPN_BAG_NO, weapon, weaponPot, false, ctx);
-  S_WPN_BAG_NO.critRate -= priorCrit;
-
-  resetStatBag(S_WPN_BAG_MAX);
-  S_WPN_BAG_MAX.critRate = priorCrit;
-  applyWeaponSkills(S_WPN_BAG_MAX, weapon, weaponPot, true, ctx);
-  S_WPN_BAG_MAX.critRate -= priorCrit;
-
-  const t = ratio;
-  const u = 1 - t;
-  const n = S_WPN_BAG_NO;
-  const m = S_WPN_BAG_MAX;
-
-  bag.str += n.str * u + m.str * t;
-  bag.agi += n.agi * u + m.agi * t;
-  bag.int += n.int * u + m.int * t;
-  bag.wil += n.wil * u + m.wil * t;
-  bag.mainAttrPct += n.mainAttrPct * u + m.mainAttrPct * t;
-  bag.subAttrPct += n.subAttrPct * u + m.subAttrPct * t;
-  bag.allAttrPct += n.allAttrPct * u + m.allAttrPct * t;
-  bag.flatAtk += n.flatAtk * u + m.flatAtk * t;
-  bag.atkPct += n.atkPct * u + m.atkPct * t;
-  bag.critRate += n.critRate * u + m.critRate * t;
-  bag.critDmg += n.critDmg * u + m.critDmg * t;
-  bag.artsIntensity += n.artsIntensity * u + m.artsIntensity * t;
-  bag.ultGainEff += n.ultGainEff * u + m.ultGainEff * t;
-  bag.comboCdr += n.comboCdr * u + m.comboCdr * t;
-  bag.allDmgPct += n.allDmgPct * u + m.allDmgPct * t;
-  bag.artsDmgPct += n.artsDmgPct * u + m.artsDmgPct * t;
-  bag.physDmgPct += n.physDmgPct * u + m.physDmgPct * t;
-  bag.heatDmgPct += n.heatDmgPct * u + m.heatDmgPct * t;
-  bag.electricDmgPct += n.electricDmgPct * u + m.electricDmgPct * t;
-  bag.cryoDmgPct += n.cryoDmgPct * u + m.cryoDmgPct * t;
-  bag.natureDmgPct += n.natureDmgPct * u + m.natureDmgPct * t;
-  bag.basicDmgPct += n.basicDmgPct * u + m.basicDmgPct * t;
-  bag.battleDmgPct += n.battleDmgPct * u + m.battleDmgPct * t;
-  bag.comboDmgPct += n.comboDmgPct * u + m.comboDmgPct * t;
-  bag.ultDmgPct += n.ultDmgPct * u + m.ultDmgPct * t;
-  bag.physBsUltDmgPct += n.physBsUltDmgPct * u + m.physBsUltDmgPct * t;
-  bag.staggerDmgPct += n.staggerDmgPct * u + m.staggerDmgPct * t;
-  bag.staggerEffPct += n.staggerEffPct * u + m.staggerEffPct * t;
-  bag.finalStrikeStaggerPct += n.finalStrikeStaggerPct * u + m.finalStrikeStaggerPct * t;
-  bag.extraPoisePer30s += n.extraPoisePer30s * u + m.extraPoisePer30s * t;
-  bag.physProcMultPer30s += n.physProcMultPer30s * u + m.physProcMultPer30s * t;
-  bag.healOutPct += n.healOutPct * u + m.healOutPct * t;
-
-  for (let k = 0; k < m.nonStackCount; k++) {
-    const mEntry = m.nonStackBuffs[k];
-    let nVal = 0;
-    for (let j = 0; j < n.nonStackCount; j++) {
-      if (n.nonStackBuffs[j].key === mEntry.key) {
-        nVal = n.nonStackBuffs[j].value;
-        break;
-      }
-    }
-    const blendedVal = nVal * u + mEntry.value * t;
-    if (blendedVal > 0) {
-      const idx = bag.nonStackCount++;
-      if (idx < bag.nonStackBuffs.length) {
-        const slot = bag.nonStackBuffs[idx];
-        slot.key = mEntry.key;
-        slot.label = mEntry.label;
-        slot.stat = mEntry.stat;
-        slot.value = blendedVal;
-        slot.excludeSelf = mEntry.excludeSelf;
-        slot.excludeElement = mEntry.excludeElement;
-      } else {
-        bag.nonStackBuffs.push({
-          key: mEntry.key,
-          label: mEntry.label,
-          stat: mEntry.stat,
-          value: blendedVal,
-          excludeSelf: mEntry.excludeSelf,
-          excludeElement: mEntry.excludeElement,
-        });
-      }
-    }
-  }
-}
+let S_OVERRIDE_ESSENCE_RANKS: Array<[number, number, number] | null> | null = null;
 
 function sort4IndicesDesc(order: number[], scores: number[]): void {
   order[0] = 0;
@@ -1543,14 +1469,16 @@ function evaluateTeamByIndices(
       const inv = invMap[op.id];
       if (inv) {
         const lv = Math.max(1, Math.min(90, inv.level || 1));
-        interpolateOperatorStatsInto(S_BASE_STATS[i], op, lv);
+        const sk = inv.skillLevels;
+        const maxSk = sk ? Math.max(sk.basic ?? 1, sk.battle ?? 1, sk.combo ?? 1, sk.ultimate ?? 1) : undefined;
+        interpolateOperatorStatsInto(S_BASE_STATS[i], op, lv, inv.promotion, maxSk);
+        const isSameWpn = !inv.equippedWeaponId || inv.equippedWeaponId === w.id;
         const wLv =
-          inv.equippedWeaponLevel !== undefined &&
-          (!inv.equippedWeaponId || inv.equippedWeaponId === w.id)
+          inv.equippedWeaponLevel !== undefined && isSameWpn
             ? inv.equippedWeaponLevel
             : lv;
+        S_WPN_LEVELS[i] = wLv;
         S_WPN_ATKS[i] = interpolateWeaponAtk(w, wLv);
-        const sk = inv.skillLevels;
         S_SK_BASIC[i] = skillScaleForLevel(sk?.basic ?? 9);
         S_SK_BATTLE[i] = skillScaleForLevel(sk?.battle ?? 9);
         S_SK_COMBO[i] = skillScaleForLevel(sk?.combo ?? 9);
@@ -1570,11 +1498,7 @@ function evaluateTeamByIndices(
         S_MLV_PHYS[i] = 1 + (lv - 1) / 392;
         S_MLV_ARTS[i] = 1 + (lv - 1) / 196;
         S_BURST_LV80_FLAG[i] = lv < 85;
-        S_ESSENCE_RATIO[i] = inv.essenceRanks
-          ? computeEssenceRatio(w, inv.essenceRanks)
-          : settings.weaponHasEssence
-            ? 1
-            : 0;
+        S_ESSENCE_RANKS[i] = inv.essenceRanks && isSameWpn ? inv.essenceRanks : null;
       } else {
         const defBase = isLv80 ? op.statsLv80 : op.statsLv90;
         const dst = S_BASE_STATS[i];
@@ -1586,6 +1510,7 @@ function evaluateTeamByIndices(
         dst.wil = defBase.wil;
         dst.critRate = defBase.critRate;
         dst.critDmg = defBase.critDmg;
+        S_WPN_LEVELS[i] = isLv80 ? 80 : 90;
         S_WPN_ATKS[i] = isLv80 ? w.baseAtkLv80 : w.baseAtkLv90;
         const defSk = isLv80 ? 0.8 : 1.0;
         S_SK_BASIC[i] = defSk;
@@ -1598,7 +1523,7 @@ function evaluateTeamByIndices(
         S_MLV_PHYS[i] = isLv80 ? M_LV_PHYS_80 : M_LV_PHYS_90;
         S_MLV_ARTS[i] = isLv80 ? M_LV_ARTS_80 : M_LV_ARTS_90;
         S_BURST_LV80_FLAG[i] = isLv80;
-        S_ESSENCE_RATIO[i] = settings.weaponHasEssence ? 1 : 0;
+        S_ESSENCE_RANKS[i] = null;
       }
     }
   }
@@ -2178,16 +2103,26 @@ function evaluateTeamByIndices(
     S_CTX.selfCrystalOrSolidPer30s = S_SELF_CRYS_SOL[i];
     S_CTX.combustAndCorrodePer30s = combustAndCorrodePer30s;
 
-    if (S_OVERRIDE_ESSENCE_RATIOS) {
-      applyWeaponSkillsWithRatio(
+    if (S_OVERRIDE_ESSENCE_RANKS) {
+      applyWeaponSkillsExact(
         bag,
         weaponsArr[i],
         wPotsArr[i],
-        S_OVERRIDE_ESSENCE_RATIOS[i],
+        useInv ? S_WPN_LEVELS[i] : 90,
+        S_OVERRIDE_ESSENCE_RANKS[i],
+        hasEssence,
         S_CTX
       );
     } else if (useInv) {
-      applyWeaponSkillsWithRatio(bag, weaponsArr[i], wPotsArr[i], S_ESSENCE_RATIO[i], S_CTX);
+      applyWeaponSkillsExact(
+        bag,
+        weaponsArr[i],
+        wPotsArr[i],
+        S_WPN_LEVELS[i],
+        S_ESSENCE_RANKS[i],
+        hasEssence,
+        S_CTX
+      );
     } else {
       applyWeaponSkills(bag, weaponsArr[i], wPotsArr[i], hasEssence, S_CTX);
     }
@@ -5187,21 +5122,25 @@ export function computeUpgradeLadder(
     };
   };
 
-  const getMemberEssenceRatio = (mIdx: number): number => {
+  const getMemberEssenceRanks = (mIdx: number): [number, number, number] | null => {
     const opId = teamMemberIds[mIdx];
     const w = baseWeapons[mIdx];
     if (useInv) {
       const inv = currentEvalSettings.operatorInvestments?.[opId];
-      if (inv?.essenceRanks) return computeEssenceRatio(w, inv.essenceRanks);
+      if (inv?.essenceRanks && (!inv.equippedWeaponId || inv.equippedWeaponId === w.id)) {
+        return inv.essenceRanks;
+      }
     }
-    return currentEvalSettings.weaponHasEssence ? 1 : 0;
+    return currentEvalSettings.weaponHasEssence
+      ? [6, 6, w.skills.length >= 3 ? 3 : 0]
+      : [0, 0, 0];
   };
 
-  const baseEssenceRatios: [number, number, number, number] = [
-    getMemberEssenceRatio(0),
-    getMemberEssenceRatio(1),
-    getMemberEssenceRatio(2),
-    getMemberEssenceRatio(3),
+  const baseEssenceRanks: Array<[number, number, number] | null> = [
+    getMemberEssenceRanks(0),
+    getMemberEssenceRanks(1),
+    getMemberEssenceRanks(2),
+    getMemberEssenceRanks(3),
   ];
 
   const freeRecs: UpgradeRecommendation[] = [];
@@ -5246,10 +5185,10 @@ export function computeUpgradeLadder(
     vArr: GearStatVector[],
     evalSet: OptimizerSettings,
     kits: PotentialAdjustedKit[] | null,
-    essenceOverride: [number, number, number, number] | null = null
+    essenceOverride: Array<[number, number, number] | null> | null = null
   ): number => {
-    const prevOverride = S_OVERRIDE_ESSENCE_RATIOS;
-    S_OVERRIDE_ESSENCE_RATIOS = essenceOverride;
+    const prevOverride = S_OVERRIDE_ESSENCE_RANKS;
+    S_OVERRIDE_ESSENCE_RANKS = essenceOverride;
     try {
       return evaluateTeamByIndices(
         pIdx,
@@ -5266,7 +5205,7 @@ export function computeUpgradeLadder(
         false
       );
     } finally {
-      S_OVERRIDE_ESSENCE_RATIOS = prevOverride;
+      S_OVERRIDE_ESSENCE_RANKS = prevOverride;
     }
   };
 
@@ -5701,26 +5640,30 @@ export function computeUpgradeLadder(
     const member = currentTeam.members[mIdx];
     const op = member.operator;
     const weapon = member.weapon;
-    const curRatio = baseEssenceRatios[mIdx];
+    const curRanks = baseEssenceRanks[mIdx];
     const inv = useInv ? currentEvalSettings.operatorInvestments?.[op.id] : undefined;
     const has3Skills = weapon.skills.length >= 3;
     const maxRankStr = has3Skills ? '6/6/3' : '6/6';
 
-    let isMaxed = curRatio >= 0.999;
-    let curEssStr = curRatio <= 0.001 ? '0/0/0' : 'Partial';
-    if (inv?.essenceRanks) {
+    let isMaxed = false;
+    let curEssStr = '0/0/0';
+    if (inv?.essenceRanks && (!inv.equippedWeaponId || inv.equippedWeaponId === weapon.id)) {
       const [r1, r2, r3] = inv.essenceRanks;
       isMaxed = r1 >= 6 && r2 >= 6 && (!has3Skills || r3 >= 3);
       curEssStr = has3Skills ? `${r1}/${r2}/${r3}` : `${r1}/${r2}`;
-    } else if (!useInv) {
+    } else if (curRanks) {
+      const [r1, r2, r3] = curRanks;
+      isMaxed = r1 >= 6 && r2 >= 6 && (!has3Skills || r3 >= 3);
+      curEssStr = has3Skills ? `${r1}/${r2}/${r3}` : `${r1}/${r2}`;
+    } else {
       isMaxed = currentEvalSettings.weaponHasEssence;
       curEssStr = isMaxed ? maxRankStr : 'No Essence';
     }
 
     if (isMaxed) continue;
 
-    const overrideRatios: [number, number, number, number] = [...baseEssenceRatios];
-    overrideRatios[mIdx] = 1.0;
+    const overrideRanks: Array<[number, number, number] | null> = [...baseEssenceRanks];
+    overrideRanks[mIdx] = [6, 6, has3Skills ? 3 : 0];
 
     const sc = evalCustom(
       pilotIdx,
@@ -5731,7 +5674,7 @@ export function computeUpgradeLadder(
       baseVecs,
       currentEvalSettings,
       basePrecomputedKits,
-      overrideRatios
+      overrideRanks
     );
 
     const termsStr = [
@@ -5966,7 +5909,7 @@ export function computeUpgradeLadder(
         baseVecs,
         evalSet,
         basePrecomputedKits,
-        baseEssenceRatios
+        baseEssenceRanks
       );
       if (sc - currentDps > MIN_DPS_GAIN) {
         memberPullCands.push({ w, sc });

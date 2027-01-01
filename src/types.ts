@@ -54,6 +54,9 @@ export interface OperatorRaw {
   mainAttr: AttributeKey;
   subAttr: AttributeKey;
   recommendedWeaponIds: string[];
+  statsLv1?: OperatorStats;
+  statsLv90Base?: OperatorStats;
+  promoAttrByStage?: Array<Record<AttributeKey, number>>;
   statsLv80: OperatorStats;
   statsLv90: OperatorStats;
   basicChain: {
@@ -84,6 +87,7 @@ export interface WeaponSkillRaw {
   bbP5Essence: Record<string, number>;
   bbByPotEssence?: Record<string, number>[];
   bbByPotNoEssence?: Record<string, number>[];
+  bbByLevel?: Record<string, number>[];
 }
 
 export interface EssenceTerms {
@@ -103,8 +107,10 @@ export interface WeaponRaw {
   name: string;
   rarity: number;
   weaponType: WeaponType;
+  baseAtkLv1?: number;
   baseAtkLv80: number;
   baseAtkLv90: number;
+  skillBoundsByBt?: Array<{ lv: number; lower: number[]; upper: number[] }>;
   essenceTerms: EssenceTerms;
   sharedEssenceWeaponIds: string[];
   essenceDomains: EssenceDomain[];

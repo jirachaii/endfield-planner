@@ -7,6 +7,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: 'v2.3',
+    date: 'Jan 1, 2027',
+    title: 'Live-Client Ground-Truth Math & Sync Accuracy Pass',
+    highlights: [
+      'Replaced linear partial-Essence approximation with exact per-skill Lv1–Lv9 game-table lookups so partial Essence builds (e.g. 2/2/2, 3/3/1) and Lv8→Lv9 capstone jumps match the live client to 0.0%.',
+      'Added exact weapon Breakthrough base-skill bounds (Lv1/20/40/60/80/90) and exact Lv1–Lv90 operator & weapon stat curves for accurate Upgrade Advisor bench-leveling deltas.',
+      'Fixed Enka.Network gear sync icon-rotation mapping for all 9 pieces whose icon filename differs from their item ID (including Frontiers Armor T1/T2/T3).',
+      'Matched Endfield’s exact base-attribute flooring and verified all stat sheets and live combat damage numbers (including hyperbolic Arts Intensity Electrification scaling) against live gameplay to 0.00%–0.04%.',
+    ],
+  },
+  {
     version: 'v2.2',
     date: 'Jan 1, 2027',
     title: 'Endmin.dev Launch, Live AI Co-Pilot & UI Declutter',

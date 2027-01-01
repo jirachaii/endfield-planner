@@ -659,11 +659,32 @@ if (enkaFiles.every((f) => fs.existsSync(path.join(ENKA_RAW_DIR, f)))) {
     }
   }
 
+  // Index WeaponBasicTable entries by ItemTable iconId (handles swapped icons like Detonation Unit / Chivalric Virtues)
+  const weaponsByIconId = new Map();
+  for (const [wid, w] of Object.entries(wpns)) {
+    if (w.isStoryWeapon) continue;
+    const iconId = items[wid]?.iconId || wid;
+    if (!weaponsByIconId.has(iconId)) weaponsByIconId.set(iconId, []);
+    weaponsByIconId.get(iconId).push([wid, w]);
+  }
+
   const weaponsMap = {};
   for (const [numId, entry] of Object.entries(enkaWeaponsRaw)) {
-    if (entry?.Icon) {
-      weaponsMap[numId] = path.basename(entry.Icon, '.png');
+    if (!entry?.Icon) continue;
+    const iconBase = path.basename(entry.Icon, '.png');
+    const cands = weaponsByIconId.get(iconBase);
+    let resolvedId = iconBase;
+    if (cands && cands.length === 1) {
+      resolvedId = cands[0][0];
+    } else if (cands && cands.length > 1) {
+      const exact = cands.find(
+        ([, w]) =>
+          (!entry.LevelTemplateId || w.levelTemplateId === entry.LevelTemplateId) &&
+          (!entry.BreakthroughTemplateId || w.breakthroughTemplateId === entry.BreakthroughTemplateId)
+      );
+      if (exact) resolvedId = exact[0];
     }
+    weaponsMap[numId] = resolvedId;
   }
 
   const equipsMap = {};

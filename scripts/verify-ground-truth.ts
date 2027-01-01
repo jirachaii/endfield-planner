@@ -202,11 +202,14 @@ function computeSoloStats(opts: {
   };
 }
 
-console.log('\n=== 1. ENKA ROTATED GEAR ICON MAPPING ===');
-const equipsMap = (enkaIdMap as { equips: Record<string, string> }).equips;
+console.log('\n=== 1. ENKA ROTATED GEAR & WEAPON ICON MAPPING ===');
+const equipsMap = (enkaIdMap as { equips: Record<string, string>; weapons: Record<string, string> }).equips;
+const weaponsMap = (enkaIdMap as { equips: Record<string, string>; weapons: Record<string, string> }).weapons;
 assertClose('Enka 3171 -> Frontiers Armor T3 (body_04)', equipsMap['3171'] === 'item_equip_t4_suit_atb01_body_04' ? 1 : 0, 1, 0);
 assertClose('Enka 2927 -> Frontiers Armor T1 (body_02)', equipsMap['2927'] === 'item_equip_t4_suit_atb01_body_02' ? 1 : 0, 1, 0);
 assertClose('Enka 2900 -> Frontiers Armor T2 (body_03)', equipsMap['2900'] === 'item_equip_t4_suit_atb01_body_03' ? 1 : 0, 1, 0);
+assertClose('Enka 1796 -> Detonation Unit (wpn_funnel_0008)', weaponsMap['1796'] === 'wpn_funnel_0008' ? 1 : 0, 1, 0);
+assertClose('Enka 1815 -> Chivalric Virtues (wpn_funnel_0010)', weaponsMap['1815'] === 'wpn_funnel_0010' ? 1 : 0, 1, 0);
 
 console.log('\n=== 2. PERLICA (Lv90 P5 · Oblivion P3 Lv90 [6,6,3] · 4pc Pulser Labs 3/3) ===');
 const per = computeSoloStats({

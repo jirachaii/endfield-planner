@@ -34,11 +34,14 @@ for (const op of GAME_DATA.operators) {
 }
 
 for (const w of GAME_DATA.weapons) {
+  const iconId = ITEM_TABLE[w.id]?.iconId || w.id;
+  const urls = [`${CDN_BASE}/itemicon/${iconId}.webp`];
+  if (iconId !== w.id) urls.push(`${CDN_BASE}/itemicon/${w.id}.webp`);
   jobs.push({
     category: 'weapons',
     id: w.id,
     outPath: path.join(PUBLIC_ASSETS, 'weapons', `${w.id}.webp`),
-    urls: [`${CDN_BASE}/itemicon/${w.id}.webp`],
+    urls,
   });
 }
 

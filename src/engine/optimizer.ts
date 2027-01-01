@@ -3598,6 +3598,9 @@ export function getEligibleWeapons(op: OperatorRaw, settings: OptimizerSettings)
     const ownedSet = new Set(settings.ownedWeapons);
     const filtered = byType.filter((w) => ownedSet.has(w.id));
     if (filtered.length > 0) return filtered;
+    // Never sneak unowned 6★ gacha weapons onto an operator when weaponMode === 'owned'
+    const f2pFallback = byType.filter((w) => w.rarity <= 5);
+    if (f2pFallback.length > 0) return f2pFallback;
   }
   return byType;
 }

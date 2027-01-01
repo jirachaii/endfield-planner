@@ -8,6 +8,7 @@ import {
   Lock,
   RefreshCw,
   SlidersHorizontal,
+  Sparkles,
   X,
 } from 'lucide-react';
 import { CopilotClient, type CopilotClientState } from './copilot/copilotClient';
@@ -29,6 +30,7 @@ import {
   computeUpgradeLadderAsync,
   evaluateBaselineSquadAsync,
   findBestTeamsAsync,
+  findGlobalExtremeTeamsAsync,
 } from './engine/workerClient';
 import { mergeSyncIntoRoster } from './sync/accountSync';
 import { decodeShareHash, encodeShareHash } from './sync/shareState';
@@ -38,6 +40,7 @@ import type {
   BaselineSquad,
   FindBestTeamsResult,
   GearArtifice,
+  GlobalExtremeTeamsResult,
   LevelPreset,
   OperatorInvestment,
   OptimizerSettings,
@@ -337,6 +340,9 @@ export default function App() {
   );
 
   // UI state
+  const [optimizerMode, setOptimizerMode] = useState<'focus' | 'account_best'>('focus');
+  const [optimizerAccountReality, setOptimizerAccountReality] = useState<boolean>(false);
+  const [accountBestUniquePilots, setAccountBestUniquePilots] = useState<boolean>(false);
   const [paramsOpen, setParamsOpen] = useState<boolean>(false);
   const [pilotModalOpen, setPilotModalOpen] = useState<boolean>(false);
   const [syncModalOpen, setSyncModalOpen] = useState<boolean>(false);
@@ -376,6 +382,16 @@ export default function App() {
     elapsedMs: 0,
   });
   const [isSearching, setIsSearching] = useState<boolean>(true);
+  const [accountBestResult, setAccountBestResult] = useState<GlobalExtremeTeamsResult>({
+    bestTeams: [],
+    worstTeams: [],
+    bestUniquePilots: [],
+    worstUniquePilots: [],
+    evaluatedSquads: 0,
+    evaluatedCount: 0,
+    elapsedMs: 0,
+  });
+  const [isAccountBestSearching, setIsAccountBestSearching] = useState<boolean>(false);
   const [baselineEval, setBaselineEval] = useState<BaselineEvalResult | null>(null);
   const [isBaselineComputing, setIsBaselineComputing] = useState<boolean>(true);
   const [upgradeResult, setUpgradeResult] = useState<UpgradeLadderResult | null>(null);
@@ -536,12 +552,65 @@ export default function App() {
     controlledId,
   ]);
 
-  // Web Worker: Focus Squad Optimizer search (deferred while on Roster, Compare, Upgrades, or Meta)
+  const hasSyncedInvestment = Object.keys(operatorInvestments).length > 0;
+  const isAccountBestMode = optimizerMode === 'account_best';
+  const isOptimizerRealityActive = optimizerAccountReality && hasSyncedInvestment;
+
+  // Effective settings for 01 OPTIMIZER:
+  // - Account Reality strictly locks to Owned Ops + Owned Weapons + My Potentials + Synced levels/skills/essence/artifice.
+  // - My Account Best strictly uses Owned Ops + Owned Weapons + My Potentials (at Farmable Max Lv90/Sk12/3+1 Gear unless Account Reality is ON).
+  const optimizerSettings: OptimizerSettings = useMemo(() => {
+    if (isOptimizerRealityActive) {
+      return {
+        ...settings,
+        rosterMode: 'owned',
+        weaponMode: 'owned',
+        potentialMode: 'mine',
+        useAccountInvestment: true,
+        roleMode: isAccountBestMode ? 'auto_pilot' : settings.roleMode,
+        lockedTeammates: isAccountBestMode
+          ? lockedTeammates
+          : lockedTeammates.filter((id) => id !== controlledId),
+        excludedOperators: isAccountBestMode
+          ? excludedOperators
+          : excludedOperators.filter((id) => id !== controlledId),
+      };
+    }
+    if (isAccountBestMode) {
+      return {
+        ...settings,
+        rosterMode: 'owned',
+        weaponMode: 'owned',
+        potentialMode: 'mine',
+        levelPreset: 'lv90',
+        gearArtifice: 'max',
+        weaponHasEssence: true,
+        weaponInvestment: 'p0_essence',
+        useAccountInvestment: false,
+        roleMode: 'auto_pilot',
+        lockedTeammates,
+        excludedOperators,
+      };
+    }
+    return {
+      ...settings,
+      useAccountInvestment: false,
+    };
+  }, [
+    settings,
+    isOptimizerRealityActive,
+    isAccountBestMode,
+    lockedTeammates,
+    excludedOperators,
+    controlledId,
+  ]);
+
+  // Web Worker: Focus Squad Optimizer search
   useEffect(() => {
-    if (tab !== 'optimizer') return;
+    if (tab !== 'optimizer' || isAccountBestMode) return;
     let cancelled = false;
     setIsSearching(true);
-    findBestTeamsAsync(controlledId, settings, 12)
+    findBestTeamsAsync(controlledId, optimizerSettings, 12)
       .then((res) => {
         if (cancelled || !res) return;
         setSearchResult(res);
@@ -553,7 +622,39 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [tab, controlledId, settings]);
+  }, [tab, isAccountBestMode, controlledId, optimizerSettings]);
+
+  // Web Worker: My Account Best Scanner (scans all combos of owned ops + owned weapons + my potentials)
+  useEffect(() => {
+    if (tab !== 'optimizer' || !isAccountBestMode) return;
+    if (ownedOperators.length < 4) {
+      setAccountBestResult({
+        bestTeams: [],
+        worstTeams: [],
+        bestUniquePilots: [],
+        worstUniquePilots: [],
+        evaluatedSquads: 0,
+        evaluatedCount: 0,
+        elapsedMs: 0,
+      });
+      setIsAccountBestSearching(false);
+      return;
+    }
+    let cancelled = false;
+    setIsAccountBestSearching(true);
+    findGlobalExtremeTeamsAsync(optimizerSettings, 15)
+      .then((res) => {
+        if (cancelled || !res) return;
+        setAccountBestResult(res);
+        setIsAccountBestSearching(false);
+      })
+      .catch(() => {
+        if (!cancelled) setIsAccountBestSearching(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [tab, isAccountBestMode, ownedOperators.length, optimizerSettings]);
 
   // Web Worker: Persistent Baseline Evaluator (deferred while editing Roster)
   useEffect(() => {
@@ -593,15 +694,27 @@ export default function App() {
     };
   }, [tab, baseline, settings]);
 
+  const optimizerTeams: TeamResult[] = useMemo(() => {
+    if (isAccountBestMode) {
+      return accountBestUniquePilots
+        ? accountBestResult.bestUniquePilots
+        : accountBestResult.bestTeams;
+    }
+    return searchResult.teams;
+  }, [isAccountBestMode, accountBestUniquePilots, accountBestResult, searchResult.teams]);
+
+  const isOptimizerBusy = isAccountBestMode ? isAccountBestSearching : isSearching;
+
   const selectedTeam: TeamResult | null = useMemo(() => {
-    if (!searchResult.teams.length) return null;
-    return searchResult.teams.find((t) => t.id === selectedTeamId) || searchResult.teams[0];
-  }, [searchResult.teams, selectedTeamId]);
+    if (!optimizerTeams.length) return null;
+    return optimizerTeams.find((t) => t.id === selectedTeamId) || optimizerTeams[0];
+  }, [optimizerTeams, selectedTeamId]);
 
   const controlledOp = OPERATORS_BY_ID.get(controlledId) || GAME_DATA.operators[0];
   const ownedOpSet = useMemo(() => new Set(ownedOperators), [ownedOperators]);
   const ownedWpnSet = useMemo(() => new Set(ownedWeapons), [ownedWeapons]);
-  const isFocusUnowned = rosterMode === 'owned' && !ownedOpSet.has(controlledOp.id);
+  const isFocusUnowned =
+    (rosterMode === 'owned' || isOptimizerRealityActive) && !ownedOpSet.has(controlledOp.id);
   const focusEl = ELEMENT_STYLES[controlledOp.element];
 
   const handlePinTeamAsBaseline = (team: TeamResult) => {
@@ -905,12 +1018,11 @@ export default function App() {
   }, [controlledId, excludedOperators]);
 
   const baselineDps = baselineEval?.currentAsIs.totalDps;
-  const topTeamDps = searchResult.teams[0]?.totalDps || 1;
+  const topTeamDps = optimizerTeams[0]?.totalDps || 1;
   const isComputing =
-    (tab === 'optimizer' && isSearching) ||
+    (tab === 'optimizer' && isOptimizerBusy) ||
     (tab === 'squad' && isUpgradesComputing) ||
     (tab !== 'roster' && isBaselineComputing);
-  const hasSyncedInvestment = Object.keys(operatorInvestments).length > 0;
   const activePresetName =
     savedPresets.find((p) => p.id === activePresetId)?.name ||
     (lastSyncProfile ? `${lastSyncProfile.playerName}'s Squad` : 'Current Baseline Squad');
@@ -1479,14 +1591,19 @@ export default function App() {
 
   // Active parameter summary chips for Zone A right side
   const paramChips = useMemo(() => {
-    const chips: { label: string; accent?: 'yellow' | 'cyan' | 'danger' | 'ok' }[] = [
-      { label: levelPreset === 'lv80' ? 'LV80' : 'LV90' },
-      { label: targetMode === 'aoe' ? '3T AOE' : '1T BOSS', accent: targetMode === 'aoe' ? 'cyan' : undefined },
-      { label: ENEMY_PRESET_MAP[enemyPreset].shortLabel },
-    ];
-    if (useAccountInvestment && hasSyncedInvestment) {
-      chips.push({ label: 'ACCT LV', accent: 'cyan' });
+    const chips: { label: string; accent?: 'yellow' | 'cyan' | 'danger' | 'ok' }[] = [];
+    if (isOptimizerRealityActive) {
+      chips.push({ label: 'AS-BUILT NOW', accent: 'cyan' });
+    } else if (isAccountBestMode) {
+      chips.push({ label: 'FARMABLE MAX', accent: 'yellow' });
+    } else {
+      chips.push({ label: levelPreset === 'lv80' ? 'LV80' : 'LV90' });
     }
+    chips.push({
+      label: targetMode === 'aoe' ? '3T AOE' : '1T BOSS',
+      accent: targetMode === 'aoe' ? 'cyan' : undefined,
+    });
+    chips.push({ label: ENEMY_PRESET_MAP[enemyPreset].shortLabel });
     if (uniqueSixStarWeapons) chips.push({ label: 'UNIQUE 6★' });
     if (requireSustain) chips.push({ label: 'SUSTAIN', accent: 'ok' });
     if (lockedTeammates.length > 0) {
@@ -1497,11 +1614,11 @@ export default function App() {
     }
     return chips;
   }, [
+    isOptimizerRealityActive,
+    isAccountBestMode,
     levelPreset,
     targetMode,
     enemyPreset,
-    useAccountInvestment,
-    hasSyncedInvestment,
     uniqueSixStarWeapons,
     requireSustain,
     lockedTeammates.length,
@@ -1708,6 +1825,7 @@ export default function App() {
             onInspectKit={(opId) => setInspectKitOpId(opId)}
             onSelectPilot={(opId) => {
               setControlledId(opId);
+              setOptimizerMode('focus');
               setSelectedTeamId('');
               setTab('optimizer');
             }}
@@ -1746,6 +1864,7 @@ export default function App() {
             shareCopied={shareCopied}
             onSelectPilotInOptimizer={(opId) => {
               setControlledId(opId);
+              setOptimizerMode('focus');
               setSelectedTeamId('');
               setTab('optimizer');
             }}
@@ -1758,92 +1877,178 @@ export default function App() {
             {/* ZONE A · COMPACT PILOT COMMAND STRIP (~82px) */}
             <section className="ef-frame border border-ef-border bg-ef-panel">
               <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 xl:flex-nowrap">
-                {/* Left: Active Focus Operator Dossier Plate */}
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <OperatorPlate
-                    operator={controlledOp}
-                    size="md"
-                    isPilot={roleMode === 'pilot'}
-                    unowned={isFocusUnowned}
-                  />
-
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-mono text-[10px] uppercase tracking-wider text-ef-yellow">
-                        [ // 01 · {roleMode === 'pilot' ? 'PILOT' : 'FOCUS'} ]
-                      </span>
-                      <span className={`inline-flex items-center gap-1 border px-1.5 py-0.2 font-mono text-[10px] ${focusEl.badge}`}>
-                        <ElementIcon element={controlledOp.element} size={10} />
-                        {controlledOp.element}
-                      </span>
-                      <span className="inline-flex items-center gap-1 border border-ef-border bg-ef-well px-1.5 py-0.2 font-mono text-[10px] text-ef-muted">
-                        <ProfessionIcon profession={controlledOp.profession} size={10} />
-                        {controlledOp.profession}
-                      </span>
-                      {isFocusUnowned && (
-                        <span className="border border-ef-danger/60 bg-ef-danger/15 px-1.5 py-0.2 font-mono text-[9px] font-bold uppercase text-ef-danger">
-                          UNOWNED
-                        </span>
-                      )}
+                {/* Left: Active Focus Operator Dossier Plate OR My Account Best Header */}
+                {isAccountBestMode ? (
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div
+                      className={`ef-chamfer-sm flex h-11 w-11 shrink-0 items-center justify-center border ${
+                        isOptimizerRealityActive
+                          ? 'border-ef-cyan/70 bg-ef-cyan/15 text-ef-cyan'
+                          : 'border-ef-yellow/70 bg-ef-yellow/15 text-ef-yellow'
+                      }`}
+                    >
+                      <Sparkles className="h-5 w-5" />
                     </div>
 
-                    <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                      <h2 className="font-display text-base font-bold uppercase leading-none tracking-wide text-ef-ink xl:text-lg">
-                        {controlledOp.name}
-                      </h2>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider">
+                        <span className={isOptimizerRealityActive ? 'text-ef-cyan' : 'text-ef-yellow'}>
+                          [ // 01 · MY ACCOUNT BEST · {ownedOperators.length} OPS · {ownedWeapons.length} WPNS ]
+                        </span>
+                        {accountBestResult.evaluatedSquads > 0 && (
+                          <span className="border border-ef-border bg-ef-well px-1.5 py-0.2 text-[9px] tabular-nums text-ef-muted">
+                            {accountBestResult.evaluatedSquads.toLocaleString()} SQUADS
+                          </span>
+                        )}
+                      </div>
 
-                      {/* Inline P0-P5 stepper when potentialMode === 'mine' */}
-                      {potentialMode === 'mine' && (
-                        <div className="inline-flex items-center bg-ef-well/90 p-0.5">
-                          {[0, 1, 2, 3, 4, 5].map((lv) => {
-                            const active = (operatorPotentials[controlledOp.id] ?? 0) === lv;
-                            return (
-                              <button
-                                key={lv}
-                                onClick={() =>
-                                  setOperatorPotentials((prev) => ({
-                                    ...prev,
-                                    [controlledOp.id]: lv,
-                                  }))
-                                }
-                                className={`px-1.5 py-0.5 font-mono text-[10px] font-bold transition ${
-                                  active
-                                    ? 'bg-ef-yellow text-ef-void'
-                                    : 'text-ef-dim hover:text-ef-ink'
-                                }`}
-                              >
-                                P{lv}
-                              </button>
-                            );
-                          })}
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                        <div className="inline-flex bg-ef-well/90 p-0.5 font-mono text-[10px]">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setOptimizerAccountReality(false);
+                              setSelectedTeamId('');
+                            }}
+                            title="Your owned operators, owned weapons & potentials — assuming farmable Lv90, Skill 12, 3/3 Artifice & 6/6/3 Essence"
+                            className={`whitespace-nowrap px-2 py-0.5 font-bold uppercase transition ${
+                              !isOptimizerRealityActive
+                                ? 'bg-ef-yellow text-ef-void'
+                                : 'text-ef-muted hover:text-ef-ink'
+                            }`}
+                          >
+                            FARMABLE MAX
+                          </button>
+                          <button
+                            type="button"
+                            disabled={!hasSyncedInvestment}
+                            onClick={() => {
+                              setOptimizerAccountReality(true);
+                              setSelectedTeamId('');
+                            }}
+                            title={
+                              hasSyncedInvestment
+                                ? 'Your exact current levels, skill ranks, essences & artifice — 0 leveling required'
+                                : 'Sync your UID/SKPORT or edit operator builds in Manifest to enable As-Built Now'
+                            }
+                            className={`whitespace-nowrap px-2 py-0.5 font-bold uppercase transition disabled:cursor-not-allowed disabled:opacity-40 ${
+                              isOptimizerRealityActive
+                                ? 'bg-ef-cyan text-ef-void'
+                                : 'text-ef-muted hover:text-ef-ink'
+                            }`}
+                          >
+                            AS-BUILT NOW
+                          </button>
                         </div>
-                      )}
 
-                      <button
-                        onClick={() => setInspectKitOpId(controlledOp.id)}
-                        className="inline-flex items-center gap-1 bg-ef-well/90 px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-ef-muted transition hover:bg-ef-elevated hover:text-ef-yellow"
-                      >
-                        <BookOpen className="h-3 w-3" /> KIT
-                      </button>
-
-                      <button
-                        onClick={() => setPilotModalOpen(true)}
-                        className="ef-chamfer-sm inline-flex items-center gap-1 bg-ef-yellow px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-ef-void transition hover:bg-ef-yellow-hot"
-                      >
-                        CHANGE OP <ChevronDown className="h-3 w-3" />
-                      </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAccountBestUniquePilots((v) => !v);
+                            setSelectedTeamId('');
+                          }}
+                          title="Show at most 1 best squad per owned Pilot"
+                          className={`whitespace-nowrap border px-2 py-0.5 font-mono text-[10px] font-bold uppercase transition ${
+                            accountBestUniquePilots
+                              ? 'border-ef-cyan/70 bg-ef-cyan/15 text-ef-cyan'
+                              : 'border-ef-border bg-ef-well/90 text-ef-dim hover:text-ef-ink'
+                          }`}
+                        >
+                          {accountBestUniquePilots ? '✓ 1 PER PILOT' : '1 PER PILOT'}
+                        </button>
+                      </div>
                     </div>
                   </div>
-                </div>
+                ) : (
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <OperatorPlate
+                      operator={controlledOp}
+                      size="md"
+                      isPilot={roleMode === 'pilot'}
+                      unowned={isFocusUnowned}
+                    />
 
-                {/* Center: Role Mode + Roster & Weapon Pool Toggles */}
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-mono text-[10px] uppercase tracking-wider text-ef-yellow">
+                          [ // 01 · {roleMode === 'pilot' ? 'PILOT' : 'FOCUS'} ]
+                        </span>
+                        <span className={`inline-flex items-center gap-1 border px-1.5 py-0.2 font-mono text-[10px] ${focusEl.badge}`}>
+                          <ElementIcon element={controlledOp.element} size={10} />
+                          {controlledOp.element}
+                        </span>
+                        <span className="inline-flex items-center gap-1 border border-ef-border bg-ef-well px-1.5 py-0.2 font-mono text-[10px] text-ef-muted">
+                          <ProfessionIcon profession={controlledOp.profession} size={10} />
+                          {controlledOp.profession}
+                        </span>
+                        {isFocusUnowned && (
+                          <span className="border border-ef-danger/60 bg-ef-danger/15 px-1.5 py-0.2 font-mono text-[9px] font-bold uppercase text-ef-danger">
+                            UNOWNED
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                        <h2 className="font-display text-base font-bold uppercase leading-none tracking-wide text-ef-ink xl:text-lg">
+                          {controlledOp.name}
+                        </h2>
+
+                        {/* Inline P0-P5 stepper when potentialMode === 'mine' or Account Reality is active */}
+                        {(potentialMode === 'mine' || isOptimizerRealityActive) && (
+                          <div className="inline-flex items-center bg-ef-well/90 p-0.5">
+                            {[0, 1, 2, 3, 4, 5].map((lv) => {
+                              const active = (operatorPotentials[controlledOp.id] ?? 0) === lv;
+                              return (
+                                <button
+                                  key={lv}
+                                  onClick={() =>
+                                    setOperatorPotentials((prev) => ({
+                                      ...prev,
+                                      [controlledOp.id]: lv,
+                                    }))
+                                  }
+                                  className={`px-1.5 py-0.5 font-mono text-[10px] font-bold transition ${
+                                    active
+                                      ? 'bg-ef-yellow text-ef-void'
+                                      : 'text-ef-dim hover:text-ef-ink'
+                                  }`}
+                                >
+                                  P{lv}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+
+                        <button
+                          onClick={() => setInspectKitOpId(controlledOp.id)}
+                          className="inline-flex items-center gap-1 bg-ef-well/90 px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-ef-muted transition hover:bg-ef-elevated hover:text-ef-yellow"
+                        >
+                          <BookOpen className="h-3 w-3" /> KIT
+                        </button>
+
+                        <button
+                          onClick={() => setPilotModalOpen(true)}
+                          className="ef-chamfer-sm inline-flex items-center gap-1 bg-ef-yellow px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-ef-void transition hover:bg-ef-yellow-hot"
+                        >
+                          CHANGE OP <ChevronDown className="h-3 w-3" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Center: Mode Switch + Roster & Weapon Pool Toggles */}
                 <div className="flex min-w-0 flex-wrap items-center gap-1.5 xl:shrink-0">
                   <div className="inline-flex bg-ef-well/90 p-0.5 font-mono text-[10px]">
                     <button
-                      onClick={() => setRoleMode('pilot')}
+                      onClick={() => {
+                        setOptimizerMode('focus');
+                        setRoleMode('pilot');
+                      }}
                       title="Lock this operator as zero-swap on-field Pilot"
                       className={`whitespace-nowrap px-2 py-1 font-bold uppercase transition ${
-                        roleMode === 'pilot'
+                        !isAccountBestMode && roleMode === 'pilot'
                           ? 'bg-ef-yellow text-ef-void'
                           : 'text-ef-muted hover:text-ef-ink'
                       }`}
@@ -1851,62 +2056,105 @@ export default function App() {
                       PILOT THIS OP
                     </button>
                     <button
-                      onClick={() => setRoleMode('auto_pilot')}
+                      onClick={() => {
+                        setOptimizerMode('focus');
+                        setRoleMode('auto_pilot');
+                      }}
                       title="Find best squad containing this operator and auto-select highest-DPS Pilot"
                       className={`whitespace-nowrap px-2 py-1 font-bold uppercase transition ${
-                        roleMode === 'auto_pilot'
+                        !isAccountBestMode && roleMode === 'auto_pilot'
                           ? 'bg-ef-yellow text-ef-void'
                           : 'text-ef-muted hover:text-ef-ink'
                       }`}
                     >
                       AUTO-PILOT
                     </button>
-                  </div>
-
-                  <div className="inline-flex bg-ef-well/90 p-0.5 font-mono text-[10px]">
                     <button
-                      onClick={() => setRosterMode('all')}
-                      className={`whitespace-nowrap px-2 py-1 font-bold uppercase transition ${
-                        rosterMode === 'all'
-                          ? 'bg-ef-elevated text-ef-ink'
-                          : 'text-ef-dim hover:text-ef-ink'
-                      }`}
-                    >
-                      ALL OPS
-                    </button>
-                    <button
-                      onClick={() => setRosterMode('owned')}
-                      className={`whitespace-nowrap px-2 py-1 font-bold uppercase transition ${
-                        rosterMode === 'owned'
+                      onClick={() => {
+                        setOptimizerMode('account_best');
+                        setSelectedTeamId('');
+                      }}
+                      title="Scan every 4-operator team from your owned operators, owned weapons & potentials (auto-picks best Pilot)"
+                      className={`inline-flex items-center gap-1 whitespace-nowrap px-2 py-1 font-bold uppercase transition ${
+                        isAccountBestMode
                           ? 'bg-ef-yellow text-ef-void'
-                          : 'text-ef-dim hover:text-ef-ink'
+                          : 'text-ef-muted hover:text-ef-ink'
                       }`}
                     >
-                      OWNED ({ownedOperators.length})
+                      <Sparkles className="h-3 w-3" /> MY ACCOUNT BEST
                     </button>
                   </div>
 
-                  <div className="inline-flex bg-ef-well/90 p-0.5 font-mono text-[10px]">
-                    {(
-                      [
-                        { id: 'all', label: 'ALL WPN' },
-                        { id: 'no_6star', label: '≤5★' },
-                        { id: 'owned', label: 'OWNED' },
-                      ] as const
-                    ).map((m) => (
-                      <button
-                        key={m.id}
-                        onClick={() => setWeaponMode(m.id)}
-                        className={`whitespace-nowrap px-2 py-1 font-bold uppercase transition ${
-                          weaponMode === m.id
-                            ? 'bg-ef-cyan text-ef-void'
-                            : 'text-ef-dim hover:text-ef-ink'
-                        }`}
-                      >
-                        {m.label}
-                      </button>
-                    ))}
-                  </div>
+                  {/* Roster & Weapon Pool toggles (locked & greyed out when Account Reality or My Account Best is active) */}
+                  {(() => {
+                    const poolLocked = isOptimizerRealityActive || isAccountBestMode;
+                    const lockReason = isOptimizerRealityActive
+                      ? 'Locked to Owned by Account Reality'
+                      : 'Locked to Owned by My Account Best';
+                    const effectiveRoster = poolLocked ? 'owned' : rosterMode;
+                    const effectiveWeapon = poolLocked ? 'owned' : weaponMode;
+                    return (
+                      <>
+                        <div
+                          title={poolLocked ? lockReason : undefined}
+                          className={`inline-flex bg-ef-well/90 p-0.5 font-mono text-[10px] ${
+                            poolLocked ? 'opacity-45' : ''
+                          }`}
+                        >
+                          <button
+                            disabled={poolLocked}
+                            onClick={() => setRosterMode('all')}
+                            className={`whitespace-nowrap px-2 py-1 font-bold uppercase transition disabled:cursor-not-allowed ${
+                              effectiveRoster === 'all'
+                                ? 'bg-ef-elevated text-ef-ink'
+                                : 'text-ef-dim hover:text-ef-ink'
+                            }`}
+                          >
+                            ALL OPS
+                          </button>
+                          <button
+                            disabled={poolLocked}
+                            onClick={() => setRosterMode('owned')}
+                            className={`whitespace-nowrap px-2 py-1 font-bold uppercase transition disabled:cursor-not-allowed ${
+                              effectiveRoster === 'owned'
+                                ? 'bg-ef-yellow text-ef-void'
+                                : 'text-ef-dim hover:text-ef-ink'
+                            }`}
+                          >
+                            OWNED ({ownedOperators.length})
+                          </button>
+                        </div>
+
+                        <div
+                          title={poolLocked ? lockReason : undefined}
+                          className={`inline-flex bg-ef-well/90 p-0.5 font-mono text-[10px] ${
+                            poolLocked ? 'opacity-45' : ''
+                          }`}
+                        >
+                          {(
+                            [
+                              { id: 'all', label: 'ALL WPN' },
+                              { id: 'no_6star', label: '≤5★' },
+                              { id: 'owned', label: 'OWNED' },
+                            ] as const
+                          ).map((m) => (
+                            <button
+                              key={m.id}
+                              disabled={poolLocked}
+                              onClick={() => setWeaponMode(m.id)}
+                              className={`whitespace-nowrap px-2 py-1 font-bold uppercase transition disabled:cursor-not-allowed ${
+                                effectiveWeapon === m.id
+                                  ? 'bg-ef-cyan text-ef-void'
+                                  : 'text-ef-dim hover:text-ef-ink'
+                              }`}
+                            >
+                              {m.label}
+                            </button>
+                          ))}
+                        </div>
+                      </>
+                    );
+                  })()}
                 </div>
 
                 {/* Right: Active Constraint Chips + Parameters Expand Button */}
@@ -1960,133 +2208,200 @@ export default function App() {
               {/* COLLAPSIBLE FINE-TUNING PARAMETERS TRAY */}
               {paramsOpen && (
                 <div className="border-t border-ef-border bg-ef-well/90 px-4 py-3.5">
-                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-5">
-                    {/* Potential Mode */}
-                    <div>
-                      <label className="block font-mono text-[10px] font-bold uppercase tracking-wider text-ef-dim">
-                        POTENTIAL MODE
-                      </label>
-                      <select
-                        value={potentialMode}
-                        onChange={(e) => setPotentialMode(e.target.value as PotentialMode)}
-                        className="mt-1 w-full border border-ef-border-hi bg-ef-panel px-2.5 py-1.5 font-mono text-xs text-ef-ink focus:border-ef-yellow focus:outline-none"
+                  {isOptimizerRealityActive ? (
+                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border border-ef-cyan/50 bg-ef-cyan/10 px-3 py-2 font-mono text-[10.5px] text-ef-cyan">
+                      <span>
+                        <strong>ACCOUNT REALITY (AS-BUILT NOW) ACTIVE</strong> — Locked to your
+                        Owned Operators, Owned Weapons, Potentials, and exact synced levels, skills,
+                        essences &amp; per-slot artifice.
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setOptimizerAccountReality(false)}
+                        className="shrink-0 border border-ef-cyan/70 bg-ef-void px-2 py-0.5 text-[10px] font-bold uppercase text-ef-cyan hover:bg-ef-cyan hover:text-ef-void"
                       >
-                        <option value="mine">My Roster P0–P5</option>
-                        <option value="all_p0">All P0 (Base)</option>
-                        <option value="all_p5">All P5 (Max)</option>
-                      </select>
+                        TURN OFF
+                      </button>
                     </div>
-
-                    {/* Level Preset */}
-                    <div>
-                      <label className="block font-mono text-[10px] font-bold uppercase tracking-wider text-ef-dim">
-                        LEVEL PRESET
-                      </label>
-                      <select
-                        value={levelPreset}
-                        onChange={(e) => setLevelPreset(e.target.value as LevelPreset)}
-                        className="mt-1 w-full border border-ef-border-hi bg-ef-panel px-2.5 py-1.5 font-mono text-xs text-ef-ink focus:border-ef-yellow focus:outline-none"
-                      >
-                        <option value="lv90">Lv90 / Skill 12</option>
-                        <option value="lv80">Lv80 / Skill 9</option>
-                      </select>
+                  ) : isAccountBestMode ? (
+                    <div className="mb-3 border border-ef-yellow/40 bg-ef-yellow/10 px-3 py-2 font-mono text-[10.5px] text-ef-yellow">
+                      <strong>MY ACCOUNT BEST (FARMABLE MAX)</strong> — Locked to your Owned
+                      Operators, Owned Weapons &amp; Potentials, assuming farmable Lv90, Skill 12,
+                      3/3 Artifice &amp; 6/6/3 Essence.
                     </div>
+                  ) : null}
 
-                    {/* Target Scenario */}
-                    <div>
-                      <label className="block font-mono text-[10px] font-bold uppercase tracking-wider text-ef-dim">
-                        TARGET SCENARIO
-                      </label>
-                      <select
-                        value={targetMode}
-                        onChange={(e) => setTargetMode(e.target.value as TargetMode)}
-                        className="mt-1 w-full border border-ef-border-hi bg-ef-panel px-2.5 py-1.5 font-mono text-xs text-ef-ink focus:border-ef-yellow focus:outline-none"
-                      >
-                        <option value="boss">Single Boss (1T)</option>
-                        <option value="aoe">Wave AoE (3T)</option>
-                      </select>
-                    </div>
+                  {(() => {
+                    const statsLocked = isOptimizerRealityActive || isAccountBestMode;
+                    return (
+                      <>
+                        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-5">
+                          {/* Potential Mode */}
+                          <div className={statsLocked ? 'opacity-45' : ''}>
+                            <label className="block font-mono text-[10px] font-bold uppercase tracking-wider text-ef-dim">
+                              POTENTIAL MODE {statsLocked ? '(LOCKED)' : ''}
+                            </label>
+                            <select
+                              disabled={statsLocked}
+                              value={statsLocked ? 'mine' : potentialMode}
+                              onChange={(e) => setPotentialMode(e.target.value as PotentialMode)}
+                              className="mt-1 w-full border border-ef-border-hi bg-ef-panel px-2.5 py-1.5 font-mono text-xs text-ef-ink focus:border-ef-yellow focus:outline-none disabled:cursor-not-allowed"
+                            >
+                              <option value="mine">My Roster P0–P5</option>
+                              <option value="all_p0">All P0 (Base)</option>
+                              <option value="all_p5">All P5 (Max)</option>
+                            </select>
+                          </div>
 
-                    {/* Enemy Preset */}
-                    <div>
-                      <label className="block font-mono text-[10px] font-bold uppercase tracking-wider text-ef-dim">
-                        ENEMY PROFILE
-                      </label>
-                      <select
-                        value={enemyPreset}
-                        onChange={(e) => setEnemyPreset(e.target.value as EnemyPreset)}
-                        className="mt-1 w-full border border-ef-border-hi bg-ef-panel px-2.5 py-1.5 font-mono text-xs text-ef-ink focus:border-ef-yellow focus:outline-none"
-                      >
-                        {(Object.keys(ENEMY_PRESET_MAP) as EnemyPreset[]).map((k) => (
-                          <option key={k} value={k}>
-                            {ENEMY_PRESET_MAP[k].label}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
+                          {/* Level Preset */}
+                          <div className={statsLocked ? 'opacity-45' : ''}>
+                            <label className="block font-mono text-[10px] font-bold uppercase tracking-wider text-ef-dim">
+                              LEVEL PRESET{' '}
+                              {isOptimizerRealityActive
+                                ? '(SYNCED)'
+                                : isAccountBestMode
+                                  ? '(MAX)'
+                                  : ''}
+                            </label>
+                            <select
+                              disabled={statsLocked}
+                              value={isAccountBestMode ? 'lv90' : levelPreset}
+                              onChange={(e) => setLevelPreset(e.target.value as LevelPreset)}
+                              className="mt-1 w-full border border-ef-border-hi bg-ef-panel px-2.5 py-1.5 font-mono text-xs text-ef-ink focus:border-ef-yellow focus:outline-none disabled:cursor-not-allowed"
+                            >
+                              <option value="lv90">
+                                {isOptimizerRealityActive
+                                  ? 'Synced Operator Levels'
+                                  : 'Lv90 / Skill 12'}
+                              </option>
+                              <option value="lv80">Lv80 / Skill 9</option>
+                            </select>
+                          </div>
 
-                    {/* Gear Artifice */}
-                    <div>
-                      <label className="block font-mono text-[10px] font-bold uppercase tracking-wider text-ef-dim">
-                        T4 GEAR ARTIFICE
-                      </label>
-                      <select
-                        value={gearArtifice}
-                        onChange={(e) => setGearArtifice(e.target.value as GearArtifice)}
-                        className="mt-1 w-full border border-ef-border-hi bg-ef-panel px-2.5 py-1.5 font-mono text-xs text-ef-ink focus:border-ef-yellow focus:outline-none"
-                      >
-                        <option value="max">Max Artificed (3/3)</option>
-                        <option value="base">Base Unartificed (0/3)</option>
-                      </select>
-                    </div>
-                  </div>
+                          {/* Target Scenario */}
+                          <div>
+                            <label className="block font-mono text-[10px] font-bold uppercase tracking-wider text-ef-dim">
+                              TARGET SCENARIO
+                            </label>
+                            <select
+                              value={targetMode}
+                              onChange={(e) => setTargetMode(e.target.value as TargetMode)}
+                              className="mt-1 w-full border border-ef-border-hi bg-ef-panel px-2.5 py-1.5 font-mono text-xs text-ef-ink focus:border-ef-yellow focus:outline-none"
+                            >
+                              <option value="boss">Single Boss (1T)</option>
+                              <option value="aoe">Wave AoE (3T)</option>
+                            </select>
+                          </div>
 
-                  {/* Checkboxes + Lock Teammates + Exclude Operators */}
-                  <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-ef-border pt-3 font-mono text-xs">
-                    <label className="inline-flex cursor-pointer items-center gap-2 border border-ef-border bg-ef-panel px-2.5 py-1.5 text-ef-ink hover:border-ef-border-hi">
-                      <input
-                        type="checkbox"
-                        checked={weaponHasEssence}
-                        onChange={(e) => setWeaponHasEssence(e.target.checked)}
-                        className="accent-ef-yellow"
-                      />
-                      Max Weapon Essence
-                    </label>
+                          {/* Enemy Preset */}
+                          <div>
+                            <label className="block font-mono text-[10px] font-bold uppercase tracking-wider text-ef-dim">
+                              ENEMY PROFILE
+                            </label>
+                            <select
+                              value={enemyPreset}
+                              onChange={(e) => setEnemyPreset(e.target.value as EnemyPreset)}
+                              className="mt-1 w-full border border-ef-border-hi bg-ef-panel px-2.5 py-1.5 font-mono text-xs text-ef-ink focus:border-ef-yellow focus:outline-none"
+                            >
+                              {(Object.keys(ENEMY_PRESET_MAP) as EnemyPreset[]).map((k) => (
+                                <option key={k} value={k}>
+                                  {ENEMY_PRESET_MAP[k].label}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
 
-                    <label className="inline-flex cursor-pointer items-center gap-2 border border-ef-border bg-ef-panel px-2.5 py-1.5 text-ef-ink hover:border-ef-border-hi">
-                      <input
-                        type="checkbox"
-                        checked={uniqueSixStarWeapons}
-                        onChange={(e) => setUniqueSixStarWeapons(e.target.checked)}
-                        className="accent-ef-yellow"
-                      />
-                      Unique 6★ Weapons
-                    </label>
+                          {/* Gear Artifice */}
+                          <div className={statsLocked ? 'opacity-45' : ''}>
+                            <label className="block font-mono text-[10px] font-bold uppercase tracking-wider text-ef-dim">
+                              T4 GEAR ARTIFICE{' '}
+                              {isOptimizerRealityActive
+                                ? '(SYNCED)'
+                                : isAccountBestMode
+                                  ? '(MAX)'
+                                  : ''}
+                            </label>
+                            <select
+                              disabled={statsLocked}
+                              value={isAccountBestMode ? 'max' : gearArtifice}
+                              onChange={(e) => setGearArtifice(e.target.value as GearArtifice)}
+                              className="mt-1 w-full border border-ef-border-hi bg-ef-panel px-2.5 py-1.5 font-mono text-xs text-ef-ink focus:border-ef-yellow focus:outline-none disabled:cursor-not-allowed"
+                            >
+                              <option value="max">
+                                {isOptimizerRealityActive
+                                  ? 'Synced Per-Slot Artifice'
+                                  : 'Max Artificed (3/3)'}
+                              </option>
+                              <option value="base">Base Unartificed (0/3)</option>
+                            </select>
+                          </div>
+                        </div>
 
-                    <label className="inline-flex cursor-pointer items-center gap-2 border border-ef-border bg-ef-panel px-2.5 py-1.5 text-ef-ink hover:border-ef-border-hi">
-                      <input
-                        type="checkbox"
-                        checked={requireSustain}
-                        onChange={(e) => setRequireSustain(e.target.checked)}
-                        className="accent-ef-ok"
-                      />
-                      Require Sustain
-                    </label>
+                        {/* Checkboxes + Lock Teammates + Exclude Operators */}
+                        <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-ef-border pt-3 font-mono text-xs">
+                          <label
+                            className={`inline-flex items-center gap-2 border border-ef-border bg-ef-panel px-2.5 py-1.5 text-ef-ink ${
+                              statsLocked
+                                ? 'cursor-not-allowed opacity-45'
+                                : 'cursor-pointer hover:border-ef-border-hi'
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              disabled={statsLocked}
+                              checked={
+                                isOptimizerRealityActive
+                                  ? true
+                                  : isAccountBestMode
+                                    ? true
+                                    : weaponHasEssence
+                              }
+                              onChange={(e) => setWeaponHasEssence(e.target.checked)}
+                              className="accent-ef-yellow"
+                            />
+                            {isOptimizerRealityActive
+                              ? 'Synced Essence Ranks'
+                              : 'Max Weapon Essence'}
+                          </label>
 
-                    {hasSyncedInvestment && (
-                      <label
-                        title="Use your synced operator levels, skill levels, weapon levels, Essence ranks, and per-slot Artifice instead of uniform Lv80/Lv90"
-                        className="inline-flex cursor-pointer items-center gap-2 border border-ef-cyan/40 bg-ef-panel px-2.5 py-1.5 text-ef-ink hover:border-ef-cyan"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={useAccountInvestment}
-                          onChange={(e) => setUseAccountInvestment(e.target.checked)}
-                          className="accent-ef-cyan"
-                        />
-                        Account Reality (Synced Levels)
-                      </label>
-                    )}
+                          <label className="inline-flex cursor-pointer items-center gap-2 border border-ef-border bg-ef-panel px-2.5 py-1.5 text-ef-ink hover:border-ef-border-hi">
+                            <input
+                              type="checkbox"
+                              checked={uniqueSixStarWeapons}
+                              onChange={(e) => setUniqueSixStarWeapons(e.target.checked)}
+                              className="accent-ef-yellow"
+                            />
+                            Unique 6★ Weapons
+                          </label>
+
+                          <label className="inline-flex cursor-pointer items-center gap-2 border border-ef-border bg-ef-panel px-2.5 py-1.5 text-ef-ink hover:border-ef-border-hi">
+                            <input
+                              type="checkbox"
+                              checked={requireSustain}
+                              onChange={(e) => setRequireSustain(e.target.checked)}
+                              className="accent-ef-ok"
+                            />
+                            Require Sustain
+                          </label>
+
+                          {hasSyncedInvestment && (
+                            <label
+                              title="Evaluate ONLY your owned operators and owned weapons at their exact current synced levels, skills, essences & artifice (greys out manual overrides)"
+                              className={`inline-flex cursor-pointer items-center gap-2 border px-2.5 py-1.5 transition ${
+                                isOptimizerRealityActive
+                                  ? 'border-ef-cyan bg-ef-cyan/15 font-bold text-ef-cyan'
+                                  : 'border-ef-cyan/40 bg-ef-panel text-ef-ink hover:border-ef-cyan'
+                              }`}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={isOptimizerRealityActive}
+                                onChange={(e) => setOptimizerAccountReality(e.target.checked)}
+                                className="accent-ef-cyan"
+                              />
+                              Account Reality (As-Built Now)
+                            </label>
+                          )}
 
                     {/* Lock Teammates */}
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -2155,6 +2470,9 @@ export default function App() {
                       })}
                     </div>
                   </div>
+                      </>
+                    );
+                  })()}
                 </div>
               )}
             </section>
@@ -2165,17 +2483,19 @@ export default function App() {
               <div className="space-y-2.5 lg:col-span-4">
                 <SectionHeader
                   index="02"
-                  title="RANKED SQUADS"
+                  title={isAccountBestMode ? 'BEST TEAMS FROM YOUR ACCOUNT' : 'RANKED SQUADS'}
                   right={
                     <div className="flex items-center gap-2">
                       <span className="whitespace-nowrap tabular-nums">
-                        {searchResult.evaluatedCount.toLocaleString()} · {Math.round(searchResult.elapsedMs)}ms
+                        {isAccountBestMode
+                          ? `${accountBestResult.evaluatedSquads.toLocaleString()} squads · ${Math.round(accountBestResult.elapsedMs)}ms`
+                          : `${searchResult.evaluatedCount.toLocaleString()} · ${Math.round(searchResult.elapsedMs)}ms`}
                       </span>
                       <button
                         onClick={() => setMobileSquadsOpen((v) => !v)}
                         className="inline-flex items-center gap-1 border border-ef-border-hi bg-ef-well px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-ef-yellow lg:hidden"
                       >
-                        {mobileSquadsOpen ? 'HIDE ALL' : `ALL ${searchResult.teams.length}`}
+                        {mobileSquadsOpen ? 'HIDE ALL' : `ALL ${optimizerTeams.length}`}
                         {mobileSquadsOpen ? (
                           <ChevronUp className="h-3 w-3" />
                         ) : (
@@ -2186,31 +2506,48 @@ export default function App() {
                   }
                 />
 
-                {isSearching && searchResult.teams.length === 0 ? (
+                {isOptimizerBusy && optimizerTeams.length === 0 ? (
                   <div className="ef-scanline ef-frame border border-ef-border bg-ef-panel p-6 text-center font-mono text-xs uppercase tracking-wider text-ef-yellow">
-                    INITIALIZING TALOS-II SOLVER WORKER...
+                    {isAccountBestMode
+                      ? 'SCANNING ALL 4-OPERATOR TEAMS FROM YOUR OWNED ROSTER...'
+                      : 'INITIALIZING TALOS-II SOLVER WORKER...'}
                   </div>
-                ) : searchResult.teams.length === 0 ? (
+                ) : optimizerTeams.length === 0 ? (
                   <div className="ef-frame border border-ef-border bg-ef-panel p-6 text-center font-mono text-xs text-ef-muted">
-                    NO VALID 4-OPERATOR SQUADS FOUND WITH CURRENT CONSTRAINTS.
-                    <div className="mt-2.5 flex justify-center gap-2">
+                    {isAccountBestMode && ownedOperators.length < 4
+                      ? `YOU HAVE ${ownedOperators.length} OWNED OPERATORS — SYNC YOUR ACCOUNT OR MARK AT LEAST 4 IN 03 MANIFEST.`
+                      : 'NO VALID 4-OPERATOR SQUADS FOUND WITH CURRENT CONSTRAINTS.'}
+                    <div className="mt-2.5 flex flex-wrap justify-center gap-2">
+                      {isAccountBestMode && ownedOperators.length < 4 && (
+                        <button
+                          onClick={() => setSyncModalOpen(true)}
+                          className="border border-ef-yellow bg-ef-yellow px-2.5 py-1 font-bold uppercase text-ef-void hover:bg-ef-yellow-hot"
+                        >
+                          SYNC UID / SKPORT
+                        </button>
+                      )}
                       <button
                         onClick={() => setTab('roster')}
                         className="border border-ef-yellow/60 bg-ef-yellow/15 px-2.5 py-1 font-bold uppercase text-ef-yellow hover:bg-ef-yellow hover:text-ef-void"
                       >
                         OPEN MANIFEST
                       </button>
-                      <button
-                        onClick={() => setRosterMode('all')}
-                        className="border border-ef-border-hi bg-ef-well px-2.5 py-1 font-bold uppercase text-ef-ink hover:border-ef-yellow"
-                      >
-                        SWITCH TO ALL OPS
-                      </button>
+                      {!isAccountBestMode && (
+                        <button
+                          onClick={() => {
+                            setOptimizerAccountReality(false);
+                            setRosterMode('all');
+                          }}
+                          className="border border-ef-border-hi bg-ef-well px-2.5 py-1 font-bold uppercase text-ef-ink hover:border-ef-yellow"
+                        >
+                          SWITCH TO ALL OPS
+                        </button>
+                      )}
                     </div>
                   </div>
                 ) : (
-                  <div className={`space-y-2 transition-opacity ${isSearching ? 'opacity-70' : 'opacity-100'}`}>
-                    {searchResult.teams.map((team, idx) => {
+                  <div className={`space-y-2 transition-opacity ${isOptimizerBusy ? 'opacity-70' : 'opacity-100'}`}>
+                    {optimizerTeams.map((team, idx) => {
                       const active = selectedTeam?.id === team.id;
                       const hiddenOnMobile = !mobileSquadsOpen && !active && idx > 2;
                       const hiddenOnDesktop = !showAllSquads && !active && idx >= 5;
@@ -2370,7 +2707,7 @@ export default function App() {
                       );
                     })}
 
-                    {searchResult.teams.length > 5 && (
+                    {optimizerTeams.length > 5 && (
                       <button
                         onClick={() => setShowAllSquads((v) => !v)}
                         className="hidden w-full items-center justify-center gap-1.5 border border-ef-border/70 bg-ef-well/70 py-2 font-mono text-[10px] font-bold uppercase tracking-wider text-ef-muted transition hover:border-ef-yellow/60 hover:text-ef-yellow lg:flex"
@@ -2381,7 +2718,7 @@ export default function App() {
                           </>
                         ) : (
                           <>
-                            SHOW ALL {searchResult.teams.length} RANKED SQUADS{' '}
+                            SHOW ALL {optimizerTeams.length} RANKED SQUADS{' '}
                             <ChevronDown className="h-3.5 w-3.5" />
                           </>
                         )}
@@ -2396,7 +2733,7 @@ export default function App() {
                 {selectedTeam ? (
                   <TeamDetail
                     team={selectedTeam}
-                    settings={settings}
+                    settings={optimizerSettings}
                     baselineDps={baselineDps}
                     baselineLabel="Baseline"
                     onSetAsBaseline={handlePinTeamAsBaseline}
@@ -2404,13 +2741,14 @@ export default function App() {
                     shareCopied={shareCopied}
                     onSelectPilot={(id) => {
                       setControlledId(id);
+                      setOptimizerMode('focus');
                       setSelectedTeamId('');
                     }}
                     onInspectKit={(id) => setInspectKitOpId(id)}
                   />
                 ) : (
                   <div className="ef-frame border border-ef-border bg-ef-panel p-10 text-center font-mono text-xs uppercase text-ef-dim">
-                    {isSearching ? 'AWAITING SOLVER TELEMETRY...' : 'NO SQUAD SELECTED.'}
+                    {isOptimizerBusy ? 'AWAITING SOLVER TELEMETRY...' : 'NO SQUAD SELECTED.'}
                   </div>
                 )}
               </div>
@@ -2469,11 +2807,12 @@ export default function App() {
       <PilotSelectorModal
         open={pilotModalOpen}
         selectedId={controlledOp.id}
-        rosterMode={rosterMode}
+        rosterMode={isOptimizerRealityActive ? 'owned' : rosterMode}
         ownedOperators={ownedOperators}
         operatorPotentials={operatorPotentials}
         onSelect={(id) => {
           setControlledId(id);
+          setOptimizerMode('focus');
           setSelectedTeamId('');
         }}
         onClose={() => setPilotModalOpen(false)}
@@ -2507,6 +2846,7 @@ export default function App() {
         onClose={() => setInspectWeaponId(null)}
         onSelectPilot={(opId) => {
           setControlledId(opId);
+          setOptimizerMode('focus');
           setSelectedTeamId('');
           setTab('optimizer');
         }}

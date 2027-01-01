@@ -595,7 +595,7 @@ export class CopilotRoom {
         {
           ok: false,
           error:
-            'Browser tab is not currently connected. Ask the user to keep endfield.jirachai.dev open with AI Co-Pilot enabled.',
+            'Browser tab is not currently connected. Ask the user to keep endmin.dev open with AI Co-Pilot enabled.',
         },
         503
       );
@@ -640,7 +640,7 @@ export class CopilotRoom {
         {
           ok: false,
           error:
-            'Browser tab is not currently connected. Ask the user to keep endfield.jirachai.dev open with AI Co-Pilot enabled.',
+            'Browser tab is not currently connected. Ask the user to keep endmin.dev open with AI Co-Pilot enabled.',
         },
         503
       );

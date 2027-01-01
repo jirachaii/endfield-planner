@@ -4,6 +4,7 @@ import {
   BookOpen,
   ChevronDown,
   ChevronUp,
+  HelpCircle,
   Lock,
   RefreshCw,
   SlidersHorizontal,
@@ -56,6 +57,7 @@ import {
   type AccountSyncApplyOptions,
   type ManifestImportPayload,
 } from './ui/components/AccountSyncModal';
+import { AboutModal, type AboutModalTab } from './ui/components/AboutModal';
 import { CopilotPopover } from './ui/components/CopilotPopover';
 import { FionaCommsToast } from './ui/components/FionaCommsToast';
 import { KitInspectorModal } from './ui/components/KitInspectorModal';
@@ -341,6 +343,7 @@ export default function App() {
   const [paramsOpen, setParamsOpen] = useState<boolean>(false);
   const [pilotModalOpen, setPilotModalOpen] = useState<boolean>(false);
   const [syncModalOpen, setSyncModalOpen] = useState<boolean>(false);
+  const [aboutTab, setAboutTab] = useState<AboutModalTab | null>(null);
   const [mobileSquadsOpen, setMobileSquadsOpen] = useState<boolean>(false);
   const [showAllSquads, setShowAllSquads] = useState<boolean>(false);
   const [inspectKitOpId, setInspectKitOpId] = useState<string | null>(null);
@@ -1331,10 +1334,10 @@ export default function App() {
             </div>
             <div className="min-w-0">
               <h1 className="whitespace-nowrap font-display text-sm font-bold uppercase tracking-[0.1em] text-ef-ink 2xl:text-base 2xl:tracking-[0.12em]">
-                ENDFIELD <span className="text-ef-yellow">//</span> PROTOCOL TERMINAL
+                ENDMIN.DEV <span className="text-ef-yellow">//</span> PROTOCOL TERMINAL
               </h1>
               <p className="hidden font-mono text-[10px] uppercase tracking-[0.14em] text-ef-muted 2xl:block">
-                TALOS-II SQUAD SOLVER · {GAME_DATA.meta.operatorCount} OPS
+                ARKNIGHTS: ENDFIELD · TALOS-II SQUAD SOLVER · {GAME_DATA.meta.operatorCount} OPS
               </p>
             </div>
           </div>
@@ -1432,6 +1435,16 @@ export default function App() {
                 {baselineDps ? `${formatDps(baselineDps)} DPS` : '—'}
               </span>
               <span className="text-ef-yellow">→</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setAboutTab('overview')}
+              title="About, Privacy & AI Co-Pilot Guide"
+              aria-label="About Endmin.dev"
+              className="flex h-[30px] w-[30px] shrink-0 items-center justify-center border border-ef-border-hi bg-ef-panel text-ef-muted transition hover:border-ef-yellow hover:text-ef-yellow"
+            >
+              <HelpCircle className="h-3.5 w-3.5" />
             </button>
           </div>
         </div>
@@ -2205,6 +2218,27 @@ export default function App() {
             data stays locally in your browser.
           </span>
           <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setAboutTab('overview')}
+              className="text-ef-muted underline decoration-ef-border hover:text-ef-yellow"
+            >
+              ABOUT
+            </button>
+            <button
+              type="button"
+              onClick={() => setAboutTab('privacy')}
+              className="text-ef-muted underline decoration-ef-border hover:text-ef-yellow"
+            >
+              PRIVACY
+            </button>
+            <button
+              type="button"
+              onClick={() => setAboutTab('mcp')}
+              className="text-ef-muted underline decoration-ef-border hover:text-ef-cyan"
+            >
+              AI MCP GUIDE
+            </button>
             <span>
               DATA: <a href="https://github.com/rmxlinux/EndfieldData" target="_blank" rel="noreferrer" className="text-ef-muted underline decoration-ef-border hover:text-ef-yellow">EndfieldData</a> ({GAME_DATA.meta.operatorCount} ops · {GAME_DATA.meta.weaponCount} weapons)
             </span>
@@ -2255,6 +2289,12 @@ export default function App() {
           exportedAt: new Date().toISOString(),
         })}
         onImportTransferOrFile={handleImportTransferOrFile}
+      />
+
+      <AboutModal
+        open={aboutTab !== null}
+        initialTab={aboutTab ?? 'overview'}
+        onClose={() => setAboutTab(null)}
       />
 
       {/* FIONA COMMS OFFICER — IN-GAME ENDFIELD CALL HUD OVERLAY */}

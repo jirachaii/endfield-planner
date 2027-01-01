@@ -117,7 +117,7 @@ export function CopilotPopover({
     if (typeof window !== 'undefined' && window.location?.origin) {
       return `${window.location.origin}/mcp`;
     }
-    return 'https://endfield.jirachai.dev/mcp';
+    return 'https://endmin.dev/mcp';
   }, []);
 
   const mcpConfigJson = useMemo(

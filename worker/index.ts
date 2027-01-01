@@ -39,7 +39,7 @@ interface WorkerExecutionContext {
   passThroughOnException(): void;
 }
 
-const ENKA_USER_AGENT = 'EndfieldPlanner/1.0 (+https://endfield.jirachai.dev)';
+const ENKA_USER_AGENT = 'EndminDev/1.0 (+https://endmin.dev)';
 const SKPORT_USER_AGENT =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Safari/537.36';
 const SKPORT_APP_CODE = '6eb76d4e13aa36e6';

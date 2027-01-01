@@ -44,7 +44,7 @@ const MCP_DEFAULT_PROTOCOL_VERSION = '2025-03-26';
 const MCP_SERVER_NAME = 'endfield-protocol-terminal';
 const MCP_SERVER_VERSION = '2.0.0';
 const MAX_MCP_BODY_BYTES = 256 * 1024;
-const ENKA_USER_AGENT = 'EndfieldPlanner/1.0 (+https://endfield.jirachai.dev)';
+const ENKA_USER_AGENT = 'EndfieldPlanner/1.0 (+https://endmin.dev)';
 const UID_REGEX = /^\d{6,15}$/;
 
 const LIVE_TOOLS: ReadonlySet<string> = new Set<CopilotLiveToolName>([
@@ -1548,7 +1548,7 @@ async function runLiveTool(
       );
     }
     return toolErr(
-      'This tool requires a live paired browser session. Ask the user to open AI Co-Pilot in endfield.jirachai.dev, copy their `ef_pair_...` token, and call `pair_session({ token })` first.'
+      'This tool requires a live paired browser session. Ask the user to open AI Co-Pilot in endmin.dev, copy their `ef_pair_...` token, and call `pair_session({ token })` first.'
     );
   }
 
@@ -1729,7 +1729,7 @@ async function handleSingleRpcMessage(
         instructions:
           'Arknights: Endfield Protocol Terminal MCP Server (12 tools). ' +
           'Standalone tools (`search_catalog`, `inspect_operator`, `lookup_enka_uid`) work immediately without a browser tab. ' +
-          'Live planner tools (`get_account_state`, `find_best_teams`, `get_upgrade_ladder`, `compare_squad`, `get_member_alternatives`, `update_roster`, `update_operator_investment`, `manage_squads_and_sync`) require pairing with the user\'s browser tab via `pair_session({ token })` using the one-time `ef_pair_...` token from the AI Co-Pilot drawer in endfield.jirachai.dev.' +
+          'Live planner tools (`get_account_state`, `find_best_teams`, `get_upgrade_ladder`, `compare_squad`, `get_member_alternatives`, `update_roster`, `update_operator_investment`, `manage_squads_and_sync`) require pairing with the user\'s browser tab via `pair_session({ token })` using the one-time `ef_pair_...` token from the AI Co-Pilot drawer in endmin.dev.' +
           pairedNote,
       },
       { 'Mcp-Session-Id': sessionId }

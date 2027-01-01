@@ -1173,8 +1173,13 @@ function sort4IndicesDesc(order: number[], scores: number[]): void {
   for (let i = 1; i < 4; i++) {
     const cur = order[i];
     const curSc = scores[cur];
+    const curId = S_OPS[cur].id;
     let j = i - 1;
-    while (j >= 0 && scores[order[j]] < curSc) {
+    while (
+      j >= 0 &&
+      (scores[order[j]] < curSc ||
+        (scores[order[j]] === curSc && S_OPS[order[j]].id > curId))
+    ) {
       order[j + 1] = order[j];
       j--;
     }
@@ -2322,6 +2327,16 @@ function evaluateTeamByIndices(
         slot.providerIdx = i;
         slot.excludeSelf = ns.excludeSelf;
         slot.excludeElement = ns.excludeElement;
+      } else if (ns.value === S_NS_POOL[foundIdx].value) {
+        const slot = S_NS_POOL[foundIdx];
+        // If two distinct members both provide an excludeSelf team buff (e.g. 2× Eternal Xiranite),
+        // each buffs the other so all 4 members receive it (and remains slot-order symmetric).
+        if (slot.excludeSelf && ns.excludeSelf && i !== slot.providerIdx) {
+          slot.excludeSelf = false;
+        }
+        if (S_OPS[i].id < S_OPS[slot.providerIdx].id) {
+          slot.providerIdx = i;
+        }
       }
     }
   }
@@ -3847,7 +3862,9 @@ function optimizeTeamLoadoutsInternal(
     if (aCtrl !== bCtrl) return aCtrl ? -1 : 1;
     const opA = GAME_DATA.operators[opIndices[a]];
     const opB = GAME_DATA.operators[opIndices[b]];
-    return (profPriority[opB.profession] || 0) - (profPriority[opA.profession] || 0);
+    const pDiff = (profPriority[opB.profession] || 0) - (profPriority[opA.profession] || 0);
+    if (pDiff !== 0) return pDiff;
+    return opA.id < opB.id ? -1 : opA.id > opB.id ? 1 : 0;
   });
 
   const weaponsArr: WeaponRaw[] = new Array(4);
@@ -3918,16 +3935,142 @@ function optimizeTeamLoadoutsInternal(
     false
   );
 
+  // Canonical permutation-invariant optimization order:
+  // Pilot first, then AI teammates sorted Supporters/Defenders/Vanguards before sub-DPS,
+  // tie-broken by operator ID so slot ordering NEVER changes the solved loadout.
   const optOrder = [pilotIdx];
-  for (let i = 0; i < 4; i++) if (i !== pilotIdx) optOrder.push(i);
+  const aiSlots: number[] = [];
+  for (let i = 0; i < 4; i++) if (i !== pilotIdx) aiSlots.push(i);
+  aiSlots.sort((a, b) => {
+    const opA = GAME_DATA.operators[opIndices[a]];
+    const opB = GAME_DATA.operators[opIndices[b]];
+    const diff = (profPriority[opA.profession] || 0) - (profPriority[opB.profession] || 0);
+    if (diff !== 0) return diff;
+    return opA.id < opB.id ? -1 : opA.id > opB.id ? 1 : 0;
+  });
+  for (let i = 0; i < aiSlots.length; i++) optOrder.push(aiSlots[i]);
 
-  for (let pass = 0; pass < passes; pass++) {
+  // Track non-stacking team gear set eligibility (Frontiers = suit_atb01, Eternal Xiranite = suit_usp02)
+  const USP_TRIGGER_MASK =
+    STATUS_BIT.amp | STATUS_BIT.protection | STATUS_BIT.susceptibility | STATUS_BIT.weakness;
+  const isGearLocked = [
+    candidateGearByIdx[0].length <= 1,
+    candidateGearByIdx[1].length <= 1,
+    candidateGearByIdx[2].length <= 1,
+    candidateGearByIdx[3].length <= 1,
+  ];
+  const canTriggerAtb = [false, false, false, false];
+  const canTriggerUsp = [false, false, false, false];
+  const bestPersonalCand: Array<BakedGearCandidate | null> = [null, null, null, null];
+  const bestAtbCand: Array<BakedGearCandidate | null> = [null, null, null, null];
+  const bestUspCand: Array<BakedGearCandidate | null> = [null, null, null, null];
+
+  for (let i = 0; i < 4; i++) {
+    const pAdj = precomputedKits[opIndices[i]];
+    const fullInf = pAdj.battleInflictMask | pAdj.comboInflictMask | pAdj.ultInflictMask;
+    canTriggerAtb[i] = !isGearLocked[i] && (fullInf & STATUS_BIT.sp_recover) !== 0;
+    canTriggerUsp[i] = !isGearLocked[i] && (fullInf & USP_TRIGGER_MASK) !== 0;
+  }
+
+  const atbHolders: number[] = [];
+  const uspHolders: number[] = [];
+  const trialCands: BakedGearCandidate[] = new Array(4);
+  const savedPicked: BakedGearCandidate[] = new Array(4);
+  const bestAssign: BakedGearCandidate[] = new Array(4);
+
+  const runNonStackingSuitPolish = (): boolean => {
+    atbHolders.length = 0;
+    uspHolders.length = 0;
+    let uniqueMask = 0;
+    for (let o = 0; o < 4; o++) {
+      const idx = optOrder[o];
+      if (canTriggerAtb[idx] && bestAtbCand[idx]) {
+        atbHolders.push(idx);
+        uniqueMask |= 1 << idx;
+      }
+      if (canTriggerUsp[idx] && bestUspCand[idx]) {
+        uspHolders.push(idx);
+        uniqueMask |= 1 << idx;
+      }
+    }
+    // Count set bits in uniqueMask: only need joint handoff search if >= 2 distinct members can wear a team suit
+    let distinctCount = 0;
+    for (let bit = 0; bit < 4; bit++) if ((uniqueMask & (1 << bit)) !== 0) distinctCount++;
+    if (distinctCount < 2) return false;
+
+    for (let k = 0; k < 4; k++) savedPicked[k] = gearCandsPicked[k];
+    let improved = false;
+
+    const aLen = atbHolders.length + 1;
+    const uLen = uspHolders.length + 1;
+    for (let ai = 0; ai < aLen; ai++) {
+      const aChoice = ai === 0 ? -1 : atbHolders[ai - 1];
+      for (let ui = 0; ui < uLen; ui++) {
+        const uChoice = ui === 0 ? -1 : uspHolders[ui - 1];
+        if (aChoice !== -1 && aChoice === uChoice) continue;
+
+        let sameAsCurrent = true;
+        for (let k = 0; k < 4; k++) {
+          let c: BakedGearCandidate;
+          if (k === aChoice) {
+            c = bestAtbCand[k]!;
+          } else if (k === uChoice) {
+            c = bestUspCand[k]!;
+          } else {
+            const curSuitId = savedPicked[k].loadout.activeSuit?.id;
+            const curIsNsTeam =
+              (curSuitId === 'suit_atb01' && canTriggerAtb[k]) ||
+              (curSuitId === 'suit_usp02' && canTriggerUsp[k]);
+            c = curIsNsTeam && bestPersonalCand[k] ? bestPersonalCand[k]! : savedPicked[k];
+          }
+          trialCands[k] = c;
+          gearArr[k] = c.loadout;
+          gearVecArr[k] = c.gearStats;
+          if (c !== savedPicked[k]) sameAsCurrent = false;
+        }
+        if (sameAsCurrent) continue;
+
+        const sc = evaluateTeamByIndices(
+          pilotIdx,
+          opIndices[0],
+          opIndices[1],
+          opIndices[2],
+          opIndices[3],
+          weaponsArr,
+          wPotsArr,
+          gearArr,
+          gearVecArr,
+          settings,
+          precomputedKits,
+          false
+        );
+        if (sc > bestTeamDps + 1e-7) {
+          bestTeamDps = sc;
+          improved = true;
+          for (let k = 0; k < 4; k++) bestAssign[k] = trialCands[k];
+        }
+      }
+    }
+
+    const finalPick = improved ? bestAssign : savedPicked;
+    for (let k = 0; k < 4; k++) {
+      gearCandsPicked[k] = finalPick[k];
+      gearArr[k] = finalPick[k].loadout;
+      gearVecArr[k] = finalPick[k].gearStats;
+    }
+    return improved;
+  };
+
+  let maxPasses = passes;
+  for (let pass = 0; pass < maxPasses; pass++) {
     for (let o = 0; o < 4; o++) {
       const idx = optOrder[o];
       const wList = candidateWeaponsByIdx[idx];
       if (!isWeaponFixed[idx] && wList.length > 1) {
-        let bestW = weaponsArr[idx];
-        let bestWPot = wPotsArr[idx];
+        const origW = weaponsArr[idx];
+        const origWPots = [wPotsArr[0], wPotsArr[1], wPotsArr[2], wPotsArr[3]];
+        let bestW = origW;
+        let bestWPot = origWPots[idx];
         let swapPartnerIdx = -1;
         let swapPartnerNewW: WeaponRaw | null = null;
         let swapPartnerNewPot = 0;
@@ -3938,17 +4081,17 @@ function optimizeTeamLoadoutsInternal(
           const wPot = wPotList[wi];
           const cap = maxCopiesForWeapon(w, settings);
           let otherCount = 0;
-          let firstUnlockedHolder = -1;
-          for (let j = 0; j < 4; j++) {
+          const unlockedHolders: number[] = [];
+          for (let oo = 0; oo < 4; oo++) {
+            const j = optOrder[oo];
             if (j !== idx && weaponsArr[j].id === w.id) {
               otherCount++;
-              if (!isWeaponFixed[j] && firstUnlockedHolder === -1) firstUnlockedHolder = j;
+              if (!isWeaponFixed[j]) unlockedHolders.push(j);
             }
           }
 
           if (otherCount < cap) {
             weaponsArr[idx] = w;
-            const prevWPots = [wPotsArr[0], wPotsArr[1], wPotsArr[2], wPotsArr[3]];
             if (otherCount > 0 && settings.weaponCopyPotentials?.[w.id]) {
               resolveSquadWeaponPotentials(pilotIdx, weaponsArr, settings, wPotsArr);
             } else {
@@ -3968,67 +4111,79 @@ function optimizeTeamLoadoutsInternal(
               precomputedKits,
               false
             );
-            if (sc > bestTeamDps) {
+            if (sc > bestTeamDps + 1e-7) {
               bestTeamDps = sc;
               bestW = w;
               bestWPot = wPotsArr[idx];
               swapPartnerIdx = -1;
               swapPartnerNewW = null;
             }
-            wPotsArr[0] = prevWPots[0];
-            wPotsArr[1] = prevWPots[1];
-            wPotsArr[2] = prevWPots[2];
-            wPotsArr[3] = prevWPots[3];
-          } else if (firstUnlockedHolder !== -1) {
-            const holderOldW = weaponsArr[firstUnlockedHolder];
-            const holderOldPot = wPotsArr[firstUnlockedHolder];
-            const holderList = candidateWeaponsByIdx[firstUnlockedHolder];
-            const holderPots = candidateWPotsByIdx[firstUnlockedHolder];
-            let fallbackW: WeaponRaw | null = null;
-            let fbPot = 0;
-            for (let hi = 0; hi < holderList.length; hi++) {
-              const hw = holderList[hi];
-              if (hw.id === w.id) continue;
-              const hCap = maxCopiesForWeapon(hw, settings);
-              let hUsed = 0;
-              for (let j = 0; j < 4; j++) {
-                if (j !== idx && j !== firstUnlockedHolder && weaponsArr[j].id === hw.id) hUsed++;
+            weaponsArr[idx] = origW;
+            wPotsArr[0] = origWPots[0];
+            wPotsArr[1] = origWPots[1];
+            wPotsArr[2] = origWPots[2];
+            wPotsArr[3] = origWPots[3];
+          }
+
+          // Try 2-member weapon handoff whenever another unlocked member holds `w`:
+          // - Mandatory when `otherCount >= cap` (unique 6★ cap collision)
+          // - Also run when `otherCount > 0 && !fastScreen` so 5★ non-stacking team-buff
+          //   weapons (e.g. Star of Tomorrow, Detonation Unit, Wild Wanderer) can swap to the optimal carrier!
+          // Test ALL available fallback weapons for the holder (not just holderList[0]).
+          if (unlockedHolders.length > 0 && (otherCount >= cap || !fastScreen)) {
+            for (let uhi = 0; uhi < unlockedHolders.length; uhi++) {
+              const holder = unlockedHolders[uhi];
+              const holderOldW = weaponsArr[holder];
+              const holderOldPot = wPotsArr[holder];
+              const holderList = candidateWeaponsByIdx[holder];
+              const holderPots = candidateWPotsByIdx[holder];
+              for (let hi = 0; hi < holderList.length; hi++) {
+                const hw = holderList[hi];
+                if (hw.id === w.id) continue;
+                const hCap = maxCopiesForWeapon(hw, settings);
+                let hUsed = 0;
+                for (let j = 0; j < 4; j++) {
+                  if (j !== idx && j !== holder && weaponsArr[j].id === hw.id) hUsed++;
+                }
+                if (hUsed >= hCap) continue;
+
+                weaponsArr[idx] = w;
+                wPotsArr[idx] = wPot;
+                weaponsArr[holder] = hw;
+                wPotsArr[holder] = holderPots[hi];
+                if (hUsed > 0 && settings.weaponCopyPotentials?.[hw.id]) {
+                  resolveSquadWeaponPotentials(pilotIdx, weaponsArr, settings, wPotsArr);
+                }
+                const sc = evaluateTeamByIndices(
+                  pilotIdx,
+                  opIndices[0],
+                  opIndices[1],
+                  opIndices[2],
+                  opIndices[3],
+                  weaponsArr,
+                  wPotsArr,
+                  gearArr,
+                  gearVecArr,
+                  settings,
+                  precomputedKits,
+                  false
+                );
+                if (sc > bestTeamDps + 1e-7) {
+                  bestTeamDps = sc;
+                  bestW = w;
+                  bestWPot = wPotsArr[idx];
+                  swapPartnerIdx = holder;
+                  swapPartnerNewW = hw;
+                  swapPartnerNewPot = wPotsArr[holder];
+                }
+                weaponsArr[idx] = origW;
+                weaponsArr[holder] = holderOldW;
+                wPotsArr[0] = origWPots[0];
+                wPotsArr[1] = origWPots[1];
+                wPotsArr[2] = origWPots[2];
+                wPotsArr[3] = origWPots[3];
+                wPotsArr[holder] = holderOldPot;
               }
-              if (hUsed < hCap) {
-                fallbackW = hw;
-                fbPot = holderPots[hi];
-                break;
-              }
-            }
-            if (fallbackW) {
-              weaponsArr[idx] = w;
-              wPotsArr[idx] = wPot;
-              weaponsArr[firstUnlockedHolder] = fallbackW;
-              wPotsArr[firstUnlockedHolder] = fbPot;
-              const sc = evaluateTeamByIndices(
-                pilotIdx,
-                opIndices[0],
-                opIndices[1],
-                opIndices[2],
-                opIndices[3],
-                weaponsArr,
-                wPotsArr,
-                gearArr,
-                gearVecArr,
-                settings,
-                precomputedKits,
-                false
-              );
-              if (sc > bestTeamDps) {
-                bestTeamDps = sc;
-                bestW = w;
-                bestWPot = wPot;
-                swapPartnerIdx = firstUnlockedHolder;
-                swapPartnerNewW = fallbackW;
-                swapPartnerNewPot = fbPot;
-              }
-              weaponsArr[firstUnlockedHolder] = holderOldW;
-              wPotsArr[firstUnlockedHolder] = holderOldPot;
             }
           }
         }
@@ -4045,6 +4200,9 @@ function optimizeTeamLoadoutsInternal(
       const gList = candidateGearByIdx[idx];
       if (gList.length > 1) {
         let bestCand = gearCandsPicked[idx];
+        let bestPersSc = -1;
+        let bestAtbSc = -1;
+        let bestUspSc = -1;
         for (let gi = 0; gi < gList.length; gi++) {
           const cand = gList[gi];
           gearArr[idx] = cand.loadout;
@@ -4063,15 +4221,39 @@ function optimizeTeamLoadoutsInternal(
             precomputedKits,
             false
           );
-          if (sc > bestTeamDps) {
+          if (sc > bestTeamDps + 1e-7) {
             bestTeamDps = sc;
             bestCand = cand;
+          }
+          const sid = cand.loadout.activeSuit?.id;
+          if (sid === 'suit_atb01') {
+            if (sc > bestAtbSc + 1e-7) {
+              bestAtbSc = sc;
+              bestAtbCand[idx] = cand;
+            }
+          } else if (sid === 'suit_usp02') {
+            if (sc > bestUspSc + 1e-7) {
+              bestUspSc = sc;
+              bestUspCand[idx] = cand;
+            }
+          } else {
+            if (sc > bestPersSc + 1e-7) {
+              bestPersSc = sc;
+              bestPersonalCand[idx] = cand;
+            }
           }
         }
         gearCandsPicked[idx] = bestCand;
         gearArr[idx] = bestCand.loadout;
         gearVecArr[idx] = bestCand.gearStats;
       }
+    }
+
+    const suitPolishImproved = runNonStackingSuitPolish();
+    // If the final full pass still discovered a better Frontiers/Xiranite assignment,
+    // allow 1 follow-up cleanup pass so weapons & 3+1 pieces settle at the true global optimum.
+    if (suitPolishImproved && !fastScreen && pass === maxPasses - 1 && maxPasses < passes + 1) {
+      maxPasses = passes + 1;
     }
   }
 

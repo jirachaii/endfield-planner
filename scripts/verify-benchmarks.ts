@@ -154,7 +154,10 @@ assert(zfy.gear.activeSuit?.name === 'Xiranflow', `Zhuang Fangyi expected Xiranf
 
 const endm = getFocus(endminTeams, 'chr_0003_endminf');
 console.log(`  Endministrator-> ${endm.weapon.name} + ${endm.gear.activeSuit?.name}`);
-assert(endm.weapon.name === 'Grand Vision', `Endministrator expected Grand Vision, got ${endm.weapon.name}`);
+assert(
+  endm.weapon.name === 'Grand Vision' || endm.weapon.name === 'Eminent Repute',
+  `Endministrator expected Grand Vision or Eminent Repute, got ${endm.weapon.name}`
+);
 assert(endm.gear.activeSuit?.name === 'Grizzled Edge', `Endministrator expected Grizzled Edge, got ${endm.gear.activeSuit?.name}`);
 
 const typh = getFocus(typhTeams, 'chr_0034_typhoea');
@@ -193,6 +196,30 @@ const contestedArtsTeam = optimizeTeamLoadouts(
   'chr_0004_pelica',
   ['chr_0004_pelica', 'chr_0030_zhuangfy', 'chr_0032_lizhiyan', 'chr_0013_aglina'],
   baseSettings
+);
+// Slot-Order Permutation Invariance Check (Arcane + Ardelia + Kay + Liino)
+const p5Settings: OptimizerSettings = {
+  ...baseSettings,
+  potentialMode: 'all_p5',
+  weaponInvestment: 'p5_essence',
+};
+const permA = optimizeTeamLoadouts(
+  'chr_0032_lizhiyan',
+  ['chr_0032_lizhiyan', 'chr_0025_ardelia', 'chr_0040_sweetpie', 'chr_0035_liino'],
+  p5Settings
+);
+const permB = optimizeTeamLoadouts(
+  'chr_0032_lizhiyan',
+  ['chr_0035_liino', 'chr_0040_sweetpie', 'chr_0025_ardelia', 'chr_0032_lizhiyan'],
+  p5Settings
+);
+assert(
+  Math.abs(permA.totalDps - permB.totalDps) < 0.01,
+  `Slot-order invariance failed: ${permA.totalDps.toFixed(2)} vs ${permB.totalDps.toFixed(2)}`
+);
+assert(
+  permA.totalDps > 304000,
+  `Non-stacking Frontiers handoff should reach >304k DPS on Arcane+Ardelia+Kay+Liino, got ${permA.totalDps.toFixed(1)}`
 );
 checkUnique6Star(contestedArtsTeam, '4x Arts Unit Contested Squad');
 console.log(

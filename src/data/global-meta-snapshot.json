@@ -1,6 +1,6 @@
 {
   "meta": {
-    "compiledAt": "2027-01-01T04:31:52.996Z",
+    "compiledAt": "2027-01-01T06:32:07.475Z",
     "gameDataCompiledAt": "2027-01-01T03:35:49.128Z",
     "operatorCount": 36
   },
@@ -136,6 +136,48 @@
           "dps": 114481.7
         },
         {
+          "controlledId": "chr_0028_wulfa",
+          "memberIds": [
+            "chr_0035_liino",
+            "chr_0029_pograni",
+            "chr_0028_wulfa",
+            "chr_0030_zhuangfy"
+          ],
+          "weaponIds": [
+            "wpn_lance_0014",
+            "wpn_sword_0012",
+            "wpn_sword_0022",
+            "wpn_funnel_0015"
+          ],
+          "gearIds": [
+            [
+              "item_equip_t4_suit_usp02_body_03",
+              "item_equip_t4_parts_wuling02_hand_03",
+              "item_equip_t4_suit_usp02_edc_05",
+              "item_equip_t4_suit_usp02_edc_05"
+            ],
+            [
+              "item_equip_t4_suit_atb01_body_07",
+              "item_equip_t4_suit_atb01_hand_05",
+              "item_equip_t4_suit_atb01_edc_08",
+              "item_equip_t4_suit_atb01_edc_08"
+            ],
+            [
+              "item_equip_t4_suit_atb01_body_03",
+              "item_equip_t4_suit_combo_cd01_hand_01",
+              "item_equip_t4_suit_combo_cd01_edc_04",
+              "item_equip_t4_suit_combo_cd01_edc_04"
+            ],
+            [
+              "item_equip_t4_suit_expend_spell01_body_02",
+              "item_equip_t4_suit_expend_spell01_hand_02",
+              "item_equip_t4_suit_expend_spell01_edc_02",
+              "item_equip_t4_suit_fire_natr01_edc_03"
+            ]
+          ],
+          "dps": 114381.5
+        },
+        {
           "controlledId": "chr_0030_zhuangfy",
           "memberIds": [
             "chr_0032_lizhiyan",
@@ -193,22 +235,22 @@
           ],
           "gearIds": [
             [
-              "item_equip_t4_parts_wuling02_body_04",
-              "item_equip_t4_suit_burst01_hand_02",
-              "item_equip_t4_suit_burst01_edc_03",
-              "item_equip_t4_suit_burst01_edc_03"
+              "item_equip_t4_suit_atb01_body_05",
+              "item_equip_t4_suit_atb01_hand_03",
+              "item_equip_t4_suit_atb01_edc_03",
+              "item_equip_t4_suit_fire_natr01_edc_04"
             ],
             [
-              "item_equip_t4_suit_usp02_body_01",
-              "item_equip_t4_suit_usp02_hand_02",
-              "item_equip_t4_suit_combo_cd01_edc_03",
-              "item_equip_t4_suit_usp02_edc_03"
+              "item_equip_t4_suit_pulse_cryst01_body_01",
+              "item_equip_t4_suit_fire_natr01_hand_04",
+              "item_equip_t4_suit_fire_natr01_edc_03",
+              "item_equip_t4_suit_fire_natr01_edc_03"
             ],
             [
-              "item_equip_t4_suit_atb01_body_07",
-              "item_equip_t4_suit_atb01_hand_05",
+              "item_equip_t4_suit_usp02_body_03",
+              "item_equip_t4_suit_usp02_hand_04",
               "item_equip_t4_suit_atb01_edc_08",
-              "item_equip_t4_suit_atb01_edc_08"
+              "item_equip_t4_suit_usp02_edc_05"
             ],
             [
               "item_equip_t4_suit_atb01_body_03",
@@ -217,7 +259,7 @@
               "item_equip_t4_suit_poise01_edc_03"
             ]
           ],
-          "dps": 112858.7
+          "dps": 113344.7
         },
         {
           "controlledId": "chr_0016_laevat",
@@ -260,48 +302,6 @@
             ]
           ],
           "dps": 112441.2
-        },
-        {
-          "controlledId": "chr_0028_wulfa",
-          "memberIds": [
-            "chr_0035_liino",
-            "chr_0029_pograni",
-            "chr_0028_wulfa",
-            "chr_0030_zhuangfy"
-          ],
-          "weaponIds": [
-            "wpn_lance_0014",
-            "wpn_sword_0012",
-            "wpn_sword_0022",
-            "wpn_funnel_0015"
-          ],
-          "gearIds": [
-            [
-              "item_equip_t4_suit_atb01_body_07",
-              "item_equip_t4_suit_atb01_hand_05",
-              "item_equip_t4_suit_atb01_edc_08",
-              "item_equip_t4_suit_pulse_cryst01_edc_03"
-            ],
-            [
-              "item_equip_t4_suit_usp02_body_03",
-              "item_equip_t4_suit_usp02_hand_04",
-              "item_equip_t4_suit_atb01_edc_08",
-              "item_equip_t4_suit_usp02_edc_05"
-            ],
-            [
-              "item_equip_t4_suit_atb01_body_03",
-              "item_equip_t4_suit_combo_cd01_hand_01",
-              "item_equip_t4_suit_combo_cd01_edc_04",
-              "item_equip_t4_suit_combo_cd01_edc_04"
-            ],
-            [
-              "item_equip_t4_suit_expend_spell01_body_02",
-              "item_equip_t4_suit_expend_spell01_hand_02",
-              "item_equip_t4_suit_expend_spell01_edc_02",
-              "item_equip_t4_suit_fire_natr01_edc_03"
-            ]
-          ],
-          "dps": 112185.2
         },
         {
           "controlledId": "chr_0028_wulfa",
@@ -516,44 +516,44 @@
         {
           "controlledId": "chr_0028_wulfa",
           "memberIds": [
-            "chr_0037_minghe",
+            "chr_0025_ardelia",
+            "chr_0033_camille",
             "chr_0029_pograni",
-            "chr_0028_wulfa",
-            "chr_0036_jsspsi"
+            "chr_0028_wulfa"
           ],
           "weaponIds": [
-            "wpn_sword_0025",
+            "wpn_funnel_0010",
+            "wpn_lance_0014",
             "wpn_sword_0012",
-            "wpn_sword_0022",
-            "wpn_claym_0018"
+            "wpn_sword_0022"
           ],
           "gearIds": [
             [
-              "item_equip_t4_suit_pulse_cryst01_body_02",
-              "item_equip_t4_suit_pulse_cryst01_hand_02",
-              "item_equip_t4_suit_atb01_edc_08",
-              "item_equip_t4_suit_pulse_cryst01_edc_03"
+              "item_equip_t4_suit_combo_cd01_body_02",
+              "item_equip_t4_suit_burst01_hand_02",
+              "item_equip_t4_suit_combo_cd01_edc_03",
+              "item_equip_t4_suit_combo_cd01_edc_03"
+            ],
+            [
+              "item_equip_t4_suit_atb01_body_03",
+              "item_equip_t4_suit_usp02_hand_04",
+              "item_equip_t4_suit_usp02_edc_05",
+              "item_equip_t4_suit_usp02_edc_05"
             ],
             [
               "item_equip_t4_suit_atb01_body_07",
-              "item_equip_t4_suit_atb01_hand_05",
+              "item_equip_t4_suit_poise01_hand_02",
               "item_equip_t4_suit_atb01_edc_08",
               "item_equip_t4_suit_atb01_edc_08"
             ],
             [
               "item_equip_t4_suit_atb01_body_03",
-              "item_equip_t4_suit_combo_cd01_hand_01",
-              "item_equip_t4_suit_combo_cd01_edc_04",
-              "item_equip_t4_suit_combo_cd01_edc_04"
-            ],
-            [
-              "item_equip_t4_suit_usp02_body_05",
-              "item_equip_t4_suit_usp02_hand_01",
-              "item_equip_t4_suit_atk02_edc_05",
-              "item_equip_t4_suit_usp02_edc_01"
+              "item_equip_t4_suit_poise01_hand_02",
+              "item_equip_t4_suit_poise01_edc_03",
+              "item_equip_t4_suit_poise01_edc_03"
             ]
           ],
-          "dps": 109853.9
+          "dps": 110014.4
         },
         {
           "controlledId": "chr_0028_wulfa",
@@ -565,9 +565,9 @@
           ],
           "weaponIds": [
             "wpn_funnel_0010",
-            "wpn_sword_0012",
+            "wpn_sword_0016",
             "wpn_sword_0022",
-            "wpn_sword_0016"
+            "wpn_sword_0012"
           ],
           "gearIds": [
             [
@@ -595,54 +595,54 @@
               "item_equip_t4_suit_atk02_edc_05"
             ]
           ],
-          "dps": 108857.5
+          "dps": 109357.7
         },
         {
-          "controlledId": "chr_0030_zhuangfy",
+          "controlledId": "chr_0028_wulfa",
           "memberIds": [
-            "chr_0032_lizhiyan",
-            "chr_0025_ardelia",
-            "chr_0035_liino",
-            "chr_0030_zhuangfy"
+            "chr_0015_lifeng",
+            "chr_0029_pograni",
+            "chr_0028_wulfa",
+            "chr_0036_jsspsi"
           ],
           "weaponIds": [
-            "wpn_funnel_0016",
-            "wpn_funnel_0013",
-            "wpn_lance_0014",
-            "wpn_funnel_0015"
+            "wpn_lance_0012",
+            "wpn_sword_0012",
+            "wpn_sword_0022",
+            "wpn_claym_0018"
           ],
           "gearIds": [
             [
-              "item_equip_t4_suit_atb01_body_05",
-              "item_equip_t4_suit_atb01_hand_03",
-              "item_equip_t4_suit_atb01_edc_03",
+              "item_equip_t4_suit_combo_cd01_body_01",
+              "item_equip_t4_suit_combo_cd01_hand_01",
+              "item_equip_t4_suit_combo_cd01_edc_04",
               "item_equip_t4_suit_fire_natr01_edc_04"
             ],
             [
-              "item_equip_t4_suit_pulse_cryst01_body_01",
-              "item_equip_t4_suit_fire_natr01_hand_04",
-              "item_equip_t4_suit_fire_natr01_edc_03",
-              "item_equip_t4_suit_fire_natr01_edc_03"
+              "item_equip_t4_suit_atb01_body_07",
+              "item_equip_t4_suit_atb01_hand_05",
+              "item_equip_t4_suit_atb01_edc_08",
+              "item_equip_t4_suit_atb01_edc_08"
             ],
             [
-              "item_equip_t4_suit_usp02_body_03",
-              "item_equip_t4_parts_wuling02_hand_03",
-              "item_equip_t4_suit_usp02_edc_05",
-              "item_equip_t4_suit_usp02_edc_05"
+              "item_equip_t4_suit_atb01_body_03",
+              "item_equip_t4_suit_poise01_hand_02",
+              "item_equip_t4_suit_poise01_edc_03",
+              "item_equip_t4_suit_poise01_edc_03"
             ],
             [
-              "item_equip_t4_suit_expend_spell01_body_02",
-              "item_equip_t4_suit_expend_spell01_hand_02",
-              "item_equip_t4_suit_expend_spell01_edc_02",
-              "item_equip_t4_suit_fire_natr01_edc_03"
+              "item_equip_t4_suit_usp02_body_05",
+              "item_equip_t4_suit_usp02_hand_01",
+              "item_equip_t4_suit_atk02_edc_05",
+              "item_equip_t4_suit_usp02_edc_01"
             ]
           ],
-          "dps": 108603.7
+          "dps": 109111.4
         }
       ],
       "worstTeams": [
         {
-          "controlledId": "chr_0029_pograni",
+          "controlledId": "chr_0034_typhoea",
           "memberIds": [
             "chr_0003_endminf",
             "chr_0029_pograni",
@@ -651,7 +651,7 @@
           ],
           "weaponIds": [
             "wpn_sword_0022",
-            "wpn_sword_0016",
+            "wpn_sword_0012",
             "wpn_funnel_0019",
             "wpn_funnel_0010"
           ],
@@ -663,10 +663,10 @@
               "item_equip_t4_suit_phy01_edc_03"
             ],
             [
-              "item_equip_t4_parts_wuling02_body_06",
-              "item_equip_t4_suit_atk02_hand_02",
-              "item_equip_t4_suit_atk02_edc_01",
-              "item_equip_t4_suit_atk02_edc_01"
+              "item_equip_t4_suit_atb01_body_07",
+              "item_equip_t4_suit_poise01_hand_02",
+              "item_equip_t4_suit_atb01_edc_08",
+              "item_equip_t4_suit_atb01_edc_08"
             ],
             [
               "item_equip_t4_suit_spellburst_body_01",
@@ -681,7 +681,7 @@
               "item_equip_t4_suit_usp02_edc_01"
             ]
           ],
-          "dps": 17909.9
+          "dps": 18286.1
         },
         {
           "controlledId": "chr_0034_typhoea",
@@ -894,48 +894,6 @@
           "dps": 19198.2
         },
         {
-          "controlledId": "chr_0026_lastrite",
-          "memberIds": [
-            "chr_0026_lastrite",
-            "chr_0029_pograni",
-            "chr_0034_typhoea",
-            "chr_0023_antal"
-          ],
-          "weaponIds": [
-            "wpn_claym_0013",
-            "wpn_sword_0012",
-            "wpn_funnel_0008",
-            "wpn_funnel_0016"
-          ],
-          "gearIds": [
-            [
-              "item_equip_t4_suit_burst01_body_03",
-              "item_equip_t4_parts_wuling01_hand_02",
-              "item_equip_t4_suit_burst01_edc_01",
-              "item_equip_t4_suit_burst01_edc_01"
-            ],
-            [
-              "item_equip_t4_suit_usp02_body_03",
-              "item_equip_t4_suit_poise01_hand_02",
-              "item_equip_t4_suit_usp02_edc_05",
-              "item_equip_t4_suit_usp02_edc_05"
-            ],
-            [
-              "item_equip_t4_suit_spellburst_body_01",
-              "item_equip_t4_parts_wuling02_hand_06",
-              "item_equip_t4_suit_spellburst_edc_01",
-              "item_equip_t4_suit_spellburst_edc_01"
-            ],
-            [
-              "item_equip_t4_suit_atk02_body_05",
-              "item_equip_t4_suit_atk02_hand_03",
-              "item_equip_t4_suit_atk02_edc_05",
-              "item_equip_t4_suit_atk02_edc_05"
-            ]
-          ],
-          "dps": 19301
-        },
-        {
           "controlledId": "chr_0031_mifu",
           "memberIds": [
             "chr_0003_endminf",
@@ -976,6 +934,48 @@
             ]
           ],
           "dps": 19360.3
+        },
+        {
+          "controlledId": "chr_0026_lastrite",
+          "memberIds": [
+            "chr_0026_lastrite",
+            "chr_0029_pograni",
+            "chr_0034_typhoea",
+            "chr_0023_antal"
+          ],
+          "weaponIds": [
+            "wpn_claym_0013",
+            "wpn_sword_0012",
+            "wpn_funnel_0016",
+            "wpn_funnel_0010"
+          ],
+          "gearIds": [
+            [
+              "item_equip_t4_suit_burst01_body_03",
+              "item_equip_t4_parts_wuling01_hand_02",
+              "item_equip_t4_suit_burst01_edc_01",
+              "item_equip_t4_suit_burst01_edc_01"
+            ],
+            [
+              "item_equip_t4_suit_atb01_body_07",
+              "item_equip_t4_suit_poise01_hand_02",
+              "item_equip_t4_suit_atb01_edc_08",
+              "item_equip_t4_suit_atb01_edc_08"
+            ],
+            [
+              "item_equip_t4_suit_attri01_body_04",
+              "item_equip_t4_suit_attri01_hand_01",
+              "item_equip_t4_suit_attri01_edc_03",
+              "item_equip_t4_suit_spellburst_edc_01"
+            ],
+            [
+              "item_equip_t4_suit_usp02_body_05",
+              "item_equip_t4_suit_usp02_hand_01",
+              "item_equip_t4_suit_atk02_edc_05",
+              "item_equip_t4_suit_usp02_edc_01"
+            ]
+          ],
+          "dps": 19408.4
         },
         {
           "controlledId": "chr_0020_meurs",
@@ -1188,6 +1188,48 @@
           "dps": 20149.5
         },
         {
+          "controlledId": "chr_0026_lastrite",
+          "memberIds": [
+            "chr_0003_endminf",
+            "chr_0026_lastrite",
+            "chr_0034_typhoea",
+            "chr_0023_antal"
+          ],
+          "weaponIds": [
+            "wpn_sword_0021",
+            "wpn_claym_0013",
+            "wpn_funnel_0016",
+            "wpn_funnel_0010"
+          ],
+          "gearIds": [
+            [
+              "item_equip_t4_suit_phy01_body_03",
+              "item_equip_t4_suit_poise01_hand_01",
+              "item_equip_t4_suit_phy01_edc_03",
+              "item_equip_t4_suit_phy01_edc_03"
+            ],
+            [
+              "item_equip_t4_suit_burst01_body_03",
+              "item_equip_t4_parts_wuling01_hand_02",
+              "item_equip_t4_suit_burst01_edc_01",
+              "item_equip_t4_suit_burst01_edc_01"
+            ],
+            [
+              "item_equip_t4_suit_attri01_body_04",
+              "item_equip_t4_suit_attri01_hand_01",
+              "item_equip_t4_suit_attri01_edc_03",
+              "item_equip_t4_suit_spellburst_edc_01"
+            ],
+            [
+              "item_equip_t4_suit_usp02_body_05",
+              "item_equip_t4_suit_usp02_hand_01",
+              "item_equip_t4_suit_atk02_edc_05",
+              "item_equip_t4_suit_usp02_edc_01"
+            ]
+          ],
+          "dps": 20328.4
+        },
+        {
           "controlledId": "chr_0011_seraph",
           "memberIds": [
             "chr_0007_ikut",
@@ -1228,48 +1270,6 @@
             ]
           ],
           "dps": 20394.6
-        },
-        {
-          "controlledId": "chr_0034_typhoea",
-          "memberIds": [
-            "chr_0033_camille",
-            "chr_0003_endminf",
-            "chr_0029_pograni",
-            "chr_0034_typhoea"
-          ],
-          "weaponIds": [
-            "wpn_lance_0015",
-            "wpn_sword_0022",
-            "wpn_sword_0012",
-            "wpn_funnel_0019"
-          ],
-          "gearIds": [
-            [
-              "item_equip_t4_suit_atb01_body_03",
-              "item_equip_t4_parts_wuling02_hand_06",
-              "item_equip_t4_suit_atb01_edc_04",
-              "item_equip_t4_suit_atb01_edc_04"
-            ],
-            [
-              "item_equip_t4_suit_phy01_body_03",
-              "item_equip_t4_suit_poise01_hand_01",
-              "item_equip_t4_suit_phy01_edc_03",
-              "item_equip_t4_suit_phy01_edc_03"
-            ],
-            [
-              "item_equip_t4_suit_usp02_body_03",
-              "item_equip_t4_suit_poise01_hand_02",
-              "item_equip_t4_suit_usp02_edc_05",
-              "item_equip_t4_suit_usp02_edc_05"
-            ],
-            [
-              "item_equip_t4_suit_spellburst_body_01",
-              "item_equip_t4_parts_wuling02_hand_06",
-              "item_equip_t4_suit_spellburst_edc_01",
-              "item_equip_t4_suit_spellburst_edc_01"
-            ]
-          ],
-          "dps": 20585.8
         }
       ],
       "bestUniquePilots": [
@@ -1484,90 +1484,6 @@
           "dps": 111156.6
         },
         {
-          "controlledId": "chr_0015_lifeng",
-          "memberIds": [
-            "chr_0015_lifeng",
-            "chr_0029_pograni",
-            "chr_0028_wulfa",
-            "chr_0036_jsspsi"
-          ],
-          "weaponIds": [
-            "wpn_lance_0012",
-            "wpn_sword_0012",
-            "wpn_sword_0022",
-            "wpn_claym_0018"
-          ],
-          "gearIds": [
-            [
-              "item_equip_t4_suit_atb01_body_03",
-              "item_equip_t4_suit_poise01_hand_02",
-              "item_equip_t4_suit_poise01_edc_03",
-              "item_equip_t4_suit_poise01_edc_03"
-            ],
-            [
-              "item_equip_t4_suit_atb01_body_07",
-              "item_equip_t4_suit_atb01_hand_05",
-              "item_equip_t4_suit_atb01_edc_08",
-              "item_equip_t4_suit_atb01_edc_08"
-            ],
-            [
-              "item_equip_t4_suit_atb01_body_03",
-              "item_equip_t4_suit_combo_cd01_hand_01",
-              "item_equip_t4_suit_combo_cd01_edc_04",
-              "item_equip_t4_suit_combo_cd01_edc_04"
-            ],
-            [
-              "item_equip_t4_suit_usp02_body_05",
-              "item_equip_t4_suit_usp02_hand_01",
-              "item_equip_t4_suit_atk02_edc_05",
-              "item_equip_t4_suit_usp02_edc_01"
-            ]
-          ],
-          "dps": 108515.4
-        },
-        {
-          "controlledId": "chr_0026_lastrite",
-          "memberIds": [
-            "chr_0025_ardelia",
-            "chr_0026_lastrite",
-            "chr_0036_jsspsi",
-            "chr_0011_seraph"
-          ],
-          "weaponIds": [
-            "wpn_funnel_0013",
-            "wpn_claym_0013",
-            "wpn_claym_0018",
-            "wpn_funnel_0010"
-          ],
-          "gearIds": [
-            [
-              "item_equip_t4_suit_combo_cd01_body_02",
-              "item_equip_t4_suit_burst01_hand_02",
-              "item_equip_t4_suit_combo_cd01_edc_03",
-              "item_equip_t4_suit_combo_cd01_edc_03"
-            ],
-            [
-              "item_equip_t4_suit_burst01_body_03",
-              "item_equip_t4_parts_wuling01_hand_02",
-              "item_equip_t4_suit_burst01_edc_01",
-              "item_equip_t4_suit_burst01_edc_01"
-            ],
-            [
-              "item_equip_t4_suit_atk02_body_05",
-              "item_equip_t4_parts_wuling02_hand_01",
-              "item_equip_t4_suit_atk02_edc_05",
-              "item_equip_t4_suit_atk02_edc_05"
-            ],
-            [
-              "item_equip_t4_suit_usp02_body_04",
-              "item_equip_t4_suit_burst01_hand_02",
-              "item_equip_t4_suit_usp02_edc_03",
-              "item_equip_t4_suit_usp02_edc_03"
-            ]
-          ],
-          "dps": 108377.6
-        },
-        {
           "controlledId": "chr_0035_liino",
           "memberIds": [
             "chr_0037_minghe",
@@ -1610,6 +1526,90 @@
           "dps": 104102.6
         },
         {
+          "controlledId": "chr_0026_lastrite",
+          "memberIds": [
+            "chr_0026_lastrite",
+            "chr_0036_jsspsi",
+            "chr_0027_tangtang",
+            "chr_0011_seraph"
+          ],
+          "weaponIds": [
+            "wpn_claym_0013",
+            "wpn_claym_0018",
+            "wpn_pistol_0011",
+            "wpn_funnel_0010"
+          ],
+          "gearIds": [
+            [
+              "item_equip_t4_suit_burst01_body_03",
+              "item_equip_t4_parts_wuling01_hand_02",
+              "item_equip_t4_suit_burst01_edc_01",
+              "item_equip_t4_suit_burst01_edc_01"
+            ],
+            [
+              "item_equip_t4_suit_atk02_body_05",
+              "item_equip_t4_parts_wuling02_hand_01",
+              "item_equip_t4_suit_atk02_edc_05",
+              "item_equip_t4_suit_atk02_edc_05"
+            ],
+            [
+              "item_equip_t4_suit_atb01_body_06",
+              "item_equip_t4_suit_combo_cd01_hand_01",
+              "item_equip_t4_suit_atb01_edc_03",
+              "item_equip_t4_suit_atb01_edc_03"
+            ],
+            [
+              "item_equip_t4_suit_usp02_body_04",
+              "item_equip_t4_suit_burst01_hand_02",
+              "item_equip_t4_suit_usp02_edc_03",
+              "item_equip_t4_suit_usp02_edc_03"
+            ]
+          ],
+          "dps": 103862.4
+        },
+        {
+          "controlledId": "chr_0015_lifeng",
+          "memberIds": [
+            "chr_0015_lifeng",
+            "chr_0029_pograni",
+            "chr_0028_wulfa",
+            "chr_0019_karin"
+          ],
+          "weaponIds": [
+            "wpn_lance_0012",
+            "wpn_sword_0016",
+            "wpn_sword_0022",
+            "wpn_sword_0012"
+          ],
+          "gearIds": [
+            [
+              "item_equip_t4_suit_atb01_body_03",
+              "item_equip_t4_suit_poise01_hand_02",
+              "item_equip_t4_suit_poise01_edc_03",
+              "item_equip_t4_suit_poise01_edc_03"
+            ],
+            [
+              "item_equip_t4_suit_usp02_body_03",
+              "item_equip_t4_suit_usp02_hand_04",
+              "item_equip_t4_suit_atb01_edc_08",
+              "item_equip_t4_suit_usp02_edc_05"
+            ],
+            [
+              "item_equip_t4_suit_atb01_body_03",
+              "item_equip_t4_suit_combo_cd01_hand_01",
+              "item_equip_t4_suit_combo_cd01_edc_04",
+              "item_equip_t4_suit_combo_cd01_edc_04"
+            ],
+            [
+              "item_equip_t4_suit_atb01_body_03",
+              "item_equip_t4_suit_atb01_hand_01",
+              "item_equip_t4_parts_wuling02_edc_02",
+              "item_equip_t4_suit_atb01_edc_04"
+            ]
+          ],
+          "dps": 103012.5
+        },
+        {
           "controlledId": "chr_0034_typhoea",
           "memberIds": [
             "chr_0037_minghe",
@@ -1650,48 +1650,6 @@
             ]
           ],
           "dps": 99646.7
-        },
-        {
-          "controlledId": "chr_0027_tangtang",
-          "memberIds": [
-            "chr_0032_lizhiyan",
-            "chr_0025_ardelia",
-            "chr_0035_liino",
-            "chr_0027_tangtang"
-          ],
-          "weaponIds": [
-            "wpn_funnel_0016",
-            "wpn_funnel_0013",
-            "wpn_lance_0014",
-            "wpn_pistol_0011"
-          ],
-          "gearIds": [
-            [
-              "item_equip_t4_suit_atb01_body_05",
-              "item_equip_t4_suit_atb01_hand_03",
-              "item_equip_t4_suit_atb01_edc_03",
-              "item_equip_t4_suit_fire_natr01_edc_04"
-            ],
-            [
-              "item_equip_t4_suit_pulse_cryst01_body_01",
-              "item_equip_t4_suit_fire_natr01_hand_04",
-              "item_equip_t4_suit_fire_natr01_edc_03",
-              "item_equip_t4_suit_fire_natr01_edc_03"
-            ],
-            [
-              "item_equip_t4_suit_usp02_body_03",
-              "item_equip_t4_parts_wuling02_hand_03",
-              "item_equip_t4_suit_usp02_edc_05",
-              "item_equip_t4_suit_usp02_edc_05"
-            ],
-            [
-              "item_equip_t4_suit_attri01_body_05",
-              "item_equip_t4_suit_attri01_hand_02",
-              "item_equip_t4_suit_attri01_edc_07",
-              "item_equip_t4_suit_attri01_edc_07"
-            ]
-          ],
-          "dps": 91994.2
         },
         {
           "controlledId": "chr_0017_yvonne",
@@ -1778,6 +1736,90 @@
           "dps": 88882.3
         },
         {
+          "controlledId": "chr_0027_tangtang",
+          "memberIds": [
+            "chr_0032_lizhiyan",
+            "chr_0013_aglina",
+            "chr_0035_liino",
+            "chr_0027_tangtang"
+          ],
+          "weaponIds": [
+            "wpn_funnel_0016",
+            "wpn_funnel_0011",
+            "wpn_lance_0014",
+            "wpn_pistol_0011"
+          ],
+          "gearIds": [
+            [
+              "item_equip_t4_suit_atb01_body_05",
+              "item_equip_t4_suit_atb01_hand_03",
+              "item_equip_t4_suit_atb01_edc_03",
+              "item_equip_t4_suit_fire_natr01_edc_04"
+            ],
+            [
+              "item_equip_t4_parts_wuling02_body_06",
+              "item_equip_t4_suit_combo_cd01_hand_02",
+              "item_equip_t4_suit_combo_cd01_edc_03",
+              "item_equip_t4_suit_combo_cd01_edc_03"
+            ],
+            [
+              "item_equip_t4_suit_usp02_body_03",
+              "item_equip_t4_parts_wuling02_hand_03",
+              "item_equip_t4_suit_usp02_edc_05",
+              "item_equip_t4_suit_usp02_edc_05"
+            ],
+            [
+              "item_equip_t4_suit_attri01_body_05",
+              "item_equip_t4_suit_attri01_hand_02",
+              "item_equip_t4_suit_attri01_edc_07",
+              "item_equip_t4_suit_attri01_edc_07"
+            ]
+          ],
+          "dps": 87146.7
+        },
+        {
+          "controlledId": "chr_0040_sweetpie",
+          "memberIds": [
+            "chr_0037_minghe",
+            "chr_0040_sweetpie",
+            "chr_0035_liino",
+            "chr_0024_deepfin"
+          ],
+          "weaponIds": [
+            "wpn_sword_0025",
+            "wpn_lance_0011",
+            "wpn_lance_0014",
+            "wpn_sword_0012"
+          ],
+          "gearIds": [
+            [
+              "item_equip_t4_suit_pulse_cryst01_body_02",
+              "item_equip_t4_suit_pulse_cryst01_hand_02",
+              "item_equip_t4_suit_atb01_edc_08",
+              "item_equip_t4_suit_pulse_cryst01_edc_03"
+            ],
+            [
+              "item_equip_t4_suit_fire_natr01_body_01",
+              "item_equip_t4_suit_fire_natr01_hand_01",
+              "item_equip_t4_suit_fire_natr01_edc_01",
+              "item_equip_t4_suit_fire_natr01_edc_01"
+            ],
+            [
+              "item_equip_t4_suit_usp02_body_03",
+              "item_equip_t4_parts_wuling02_hand_03",
+              "item_equip_t4_suit_usp02_edc_05",
+              "item_equip_t4_suit_usp02_edc_05"
+            ],
+            [
+              "item_equip_t4_suit_atb01_body_01",
+              "item_equip_t4_parts_wuling01_hand_02",
+              "item_equip_t4_suit_atb01_edc_02",
+              "item_equip_t4_suit_atb01_edc_02"
+            ]
+          ],
+          "dps": 87076
+        },
+        {
           "controlledId": "chr_0022_bounda",
           "memberIds": [
             "chr_0025_ardelia",
@@ -1841,72 +1883,30 @@
               "item_equip_t4_suit_fire_natr01_edc_03"
             ],
             [
-              "item_equip_t4_suit_atb01_body_07",
-              "item_equip_t4_suit_atb01_hand_05",
-              "item_equip_t4_suit_atb01_edc_08",
-              "item_equip_t4_suit_pulse_cryst01_edc_03"
+              "item_equip_t4_suit_usp02_body_03",
+              "item_equip_t4_parts_wuling02_hand_03",
+              "item_equip_t4_suit_usp02_edc_05",
+              "item_equip_t4_suit_usp02_edc_05"
             ],
             [
               "item_equip_t4_suit_atk02_body_05",
-              "item_equip_t4_suit_atk02_hand_03",
+              "item_equip_t4_parts_wuling02_hand_01",
               "item_equip_t4_suit_atk02_edc_05",
               "item_equip_t4_suit_atk02_edc_05"
             ],
             [
-              "item_equip_t4_suit_atk02_body_05",
+              "item_equip_t4_suit_atb01_body_01",
               "item_equip_t4_parts_wuling01_hand_02",
-              "item_equip_t4_suit_atk02_edc_05",
-              "item_equip_t4_suit_atk02_edc_05"
+              "item_equip_t4_suit_atb01_edc_02",
+              "item_equip_t4_suit_atb01_edc_02"
             ]
           ],
-          "dps": 84832
-        },
-        {
-          "controlledId": "chr_0009_azrila",
-          "memberIds": [
-            "chr_0025_ardelia",
-            "chr_0009_azrila",
-            "chr_0015_lifeng",
-            "chr_0029_pograni"
-          ],
-          "weaponIds": [
-            "wpn_funnel_0010",
-            "wpn_claym_0004",
-            "wpn_lance_0012",
-            "wpn_sword_0016"
-          ],
-          "gearIds": [
-            [
-              "item_equip_t4_suit_usp02_body_01",
-              "item_equip_t4_suit_usp02_hand_02",
-              "item_equip_t4_suit_combo_cd01_edc_03",
-              "item_equip_t4_suit_usp02_edc_03"
-            ],
-            [
-              "item_equip_t4_suit_crush_fracture_body_01",
-              "item_equip_t4_parts_wuling01_hand_02",
-              "item_equip_t4_suit_crush_fracture_edc_01",
-              "item_equip_t4_suit_crush_fracture_edc_01"
-            ],
-            [
-              "item_equip_t4_suit_combo_cd01_body_01",
-              "item_equip_t4_suit_combo_cd01_hand_01",
-              "item_equip_t4_suit_combo_cd01_edc_04",
-              "item_equip_t4_suit_fire_natr01_edc_04"
-            ],
-            [
-              "item_equip_t4_suit_atb01_body_07",
-              "item_equip_t4_suit_atb01_hand_05",
-              "item_equip_t4_suit_atb01_edc_08",
-              "item_equip_t4_suit_atb01_edc_08"
-            ]
-          ],
-          "dps": 84746.7
+          "dps": 85996.6
         }
       ],
       "worstUniquePilots": [
         {
-          "controlledId": "chr_0029_pograni",
+          "controlledId": "chr_0034_typhoea",
           "memberIds": [
             "chr_0003_endminf",
             "chr_0029_pograni",
@@ -1915,7 +1915,7 @@
           ],
           "weaponIds": [
             "wpn_sword_0022",
-            "wpn_sword_0016",
+            "wpn_sword_0012",
             "wpn_funnel_0019",
             "wpn_funnel_0010"
           ],
@@ -1927,10 +1927,10 @@
               "item_equip_t4_suit_phy01_edc_03"
             ],
             [
-              "item_equip_t4_parts_wuling02_body_06",
-              "item_equip_t4_suit_atk02_hand_02",
-              "item_equip_t4_suit_atk02_edc_01",
-              "item_equip_t4_suit_atk02_edc_01"
+              "item_equip_t4_suit_atb01_body_07",
+              "item_equip_t4_suit_poise01_hand_02",
+              "item_equip_t4_suit_atb01_edc_08",
+              "item_equip_t4_suit_atb01_edc_08"
             ],
             [
               "item_equip_t4_suit_spellburst_body_01",
@@ -1945,49 +1945,7 @@
               "item_equip_t4_suit_usp02_edc_01"
             ]
           ],
-          "dps": 17909.9
-        },
-        {
-          "controlledId": "chr_0034_typhoea",
-          "memberIds": [
-            "chr_0034_typhoea",
-            "chr_0039_mimino",
-            "chr_0023_antal",
-            "chr_0021_whiten"
-          ],
-          "weaponIds": [
-            "wpn_funnel_0019",
-            "wpn_pistol_0011",
-            "wpn_funnel_0010",
-            "wpn_lance_0011"
-          ],
-          "gearIds": [
-            [
-              "item_equip_t4_suit_spellburst_body_01",
-              "item_equip_t4_parts_wuling02_hand_06",
-              "item_equip_t4_suit_spellburst_edc_01",
-              "item_equip_t4_suit_spellburst_edc_01"
-            ],
-            [
-              "item_equip_t4_suit_atk02_body_01",
-              "item_equip_t4_suit_atb01_hand_02",
-              "item_equip_t4_suit_atk02_edc_01",
-              "item_equip_t4_suit_atk02_edc_01"
-            ],
-            [
-              "item_equip_t4_suit_usp02_body_05",
-              "item_equip_t4_suit_usp02_hand_01",
-              "item_equip_t4_suit_atk02_edc_05",
-              "item_equip_t4_suit_usp02_edc_01"
-            ],
-            [
-              "item_equip_t4_suit_atk02_body_04",
-              "item_equip_t4_suit_atb01_hand_02",
-              "item_equip_t4_suit_atk02_edc_05",
-              "item_equip_t4_suit_atk02_edc_05"
-            ]
-          ],
-          "dps": 18435
+          "dps": 18286.1
         },
         {
           "controlledId": "chr_0031_mifu",
@@ -2114,6 +2072,48 @@
             ]
           ],
           "dps": 19572.6
+        },
+        {
+          "controlledId": "chr_0029_pograni",
+          "memberIds": [
+            "chr_0029_pograni",
+            "chr_0034_typhoea",
+            "chr_0023_antal",
+            "chr_0021_whiten"
+          ],
+          "weaponIds": [
+            "wpn_sword_0016",
+            "wpn_funnel_0019",
+            "wpn_funnel_0010",
+            "wpn_lance_0011"
+          ],
+          "gearIds": [
+            [
+              "item_equip_t4_parts_wuling02_body_06",
+              "item_equip_t4_suit_atk02_hand_02",
+              "item_equip_t4_suit_atk02_edc_01",
+              "item_equip_t4_suit_atk02_edc_01"
+            ],
+            [
+              "item_equip_t4_suit_spellburst_body_01",
+              "item_equip_t4_parts_wuling02_hand_06",
+              "item_equip_t4_suit_spellburst_edc_01",
+              "item_equip_t4_suit_spellburst_edc_01"
+            ],
+            [
+              "item_equip_t4_suit_usp02_body_05",
+              "item_equip_t4_suit_usp02_hand_01",
+              "item_equip_t4_suit_atk02_edc_05",
+              "item_equip_t4_suit_usp02_edc_01"
+            ],
+            [
+              "item_equip_t4_suit_atk02_body_04",
+              "item_equip_t4_suit_atb01_hand_02",
+              "item_equip_t4_suit_atk02_edc_05",
+              "item_equip_t4_suit_atk02_edc_05"
+            ]
+          ],
+          "dps": 19768.6
         },
         {
           "controlledId": "chr_0013_aglina",
@@ -2284,90 +2284,6 @@
           "dps": 20794.1
         },
         {
-          "controlledId": "chr_0005_chen",
-          "memberIds": [
-            "chr_0013_aglina",
-            "chr_0005_chen",
-            "chr_0023_antal",
-            "chr_0021_whiten"
-          ],
-          "weaponIds": [
-            "wpn_funnel_0019",
-            "wpn_sword_0022",
-            "wpn_funnel_0010",
-            "wpn_lance_0011"
-          ],
-          "gearIds": [
-            [
-              "item_equip_t4_suit_usp02_body_03",
-              "item_equip_t4_suit_usp02_hand_03",
-              "item_equip_t4_suit_criti01_edc_04",
-              "item_equip_t4_suit_usp02_edc_03"
-            ],
-            [
-              "item_equip_t4_suit_phy01_body_03",
-              "item_equip_t4_suit_combo_cd01_hand_01",
-              "item_equip_t4_suit_phy01_edc_03",
-              "item_equip_t4_suit_phy01_edc_03"
-            ],
-            [
-              "item_equip_t4_suit_atb01_body_01",
-              "item_equip_t4_parts_wuling02_hand_01",
-              "item_equip_t4_suit_atb01_edc_02",
-              "item_equip_t4_suit_atb01_edc_02"
-            ],
-            [
-              "item_equip_t4_suit_usp02_body_03",
-              "item_equip_t4_suit_usp02_hand_06",
-              "item_equip_t4_suit_pulse_cryst01_edc_03",
-              "item_equip_t4_suit_usp02_edc_06"
-            ]
-          ],
-          "dps": 21895.8
-        },
-        {
-          "controlledId": "chr_0022_bounda",
-          "memberIds": [
-            "chr_0039_mimino",
-            "chr_0023_antal",
-            "chr_0021_whiten",
-            "chr_0022_bounda"
-          ],
-          "weaponIds": [
-            "wpn_pistol_0013",
-            "wpn_funnel_0010",
-            "wpn_lance_0011",
-            "wpn_pistol_0011"
-          ],
-          "gearIds": [
-            [
-              "item_equip_t4_suit_atk02_body_01",
-              "item_equip_t4_suit_atb01_hand_02",
-              "item_equip_t4_suit_atk02_edc_01",
-              "item_equip_t4_suit_atk02_edc_01"
-            ],
-            [
-              "item_equip_t4_suit_usp02_body_05",
-              "item_equip_t4_suit_usp02_hand_01",
-              "item_equip_t4_suit_atk02_edc_05",
-              "item_equip_t4_suit_usp02_edc_01"
-            ],
-            [
-              "item_equip_t4_suit_usp02_body_03",
-              "item_equip_t4_suit_usp02_hand_06",
-              "item_equip_t4_suit_pulse_cryst01_edc_03",
-              "item_equip_t4_suit_usp02_edc_06"
-            ],
-            [
-              "item_equip_t4_suit_atb01_body_03",
-              "item_equip_t4_parts_wuling02_hand_06",
-              "item_equip_t4_suit_atb01_edc_04",
-              "item_equip_t4_suit_atb01_edc_04"
-            ]
-          ],
-          "dps": 21992
-        },
-        {
           "controlledId": "chr_0006_wolfgd",
           "memberIds": [
             "chr_0003_endminf",
@@ -2410,46 +2326,46 @@
           "dps": 22012.4
         },
         {
-          "controlledId": "chr_0038_purrche",
+          "controlledId": "chr_0022_bounda",
           "memberIds": [
             "chr_0039_mimino",
-            "chr_0038_purrche",
             "chr_0023_antal",
-            "chr_0021_whiten"
+            "chr_0021_whiten",
+            "chr_0022_bounda"
           ],
           "weaponIds": [
-            "wpn_pistol_0013",
-            "wpn_sword_0016",
+            "wpn_pistol_0011",
             "wpn_funnel_0010",
-            "wpn_lance_0011"
+            "wpn_lance_0011",
+            "wpn_pistol_0009"
           ],
           "gearIds": [
             [
-              "item_equip_t4_suit_atk02_body_04",
-              "item_equip_t4_suit_usp02_hand_06",
-              "item_equip_t4_suit_usp02_edc_06",
-              "item_equip_t4_suit_usp02_edc_06"
-            ],
-            [
               "item_equip_t4_suit_atk02_body_01",
-              "item_equip_t4_parts_wuling01_hand_02",
+              "item_equip_t4_suit_atb01_hand_02",
               "item_equip_t4_suit_atk02_edc_01",
               "item_equip_t4_suit_atk02_edc_01"
             ],
             [
-              "item_equip_t4_suit_atk02_body_05",
-              "item_equip_t4_suit_atk02_hand_03",
+              "item_equip_t4_suit_usp02_body_05",
+              "item_equip_t4_suit_usp02_hand_01",
               "item_equip_t4_suit_atk02_edc_05",
-              "item_equip_t4_suit_atk02_edc_05"
+              "item_equip_t4_suit_usp02_edc_01"
             ],
             [
               "item_equip_t4_suit_usp02_body_03",
               "item_equip_t4_suit_usp02_hand_06",
               "item_equip_t4_suit_pulse_cryst01_edc_03",
               "item_equip_t4_suit_usp02_edc_06"
+            ],
+            [
+              "item_equip_t4_suit_atb01_body_03",
+              "item_equip_t4_parts_wuling02_hand_06",
+              "item_equip_t4_suit_atb01_edc_04",
+              "item_equip_t4_suit_atb01_edc_04"
             ]
           ],
-          "dps": 22064.3
+          "dps": 22197.8
         },
         {
           "controlledId": "chr_0004_pelica",
@@ -2534,21 +2450,105 @@
             ]
           ],
           "dps": 22275
+        },
+        {
+          "controlledId": "chr_0005_chen",
+          "memberIds": [
+            "chr_0013_aglina",
+            "chr_0005_chen",
+            "chr_0023_antal",
+            "chr_0021_whiten"
+          ],
+          "weaponIds": [
+            "wpn_funnel_0010",
+            "wpn_sword_0022",
+            "wpn_funnel_0016",
+            "wpn_lance_0011"
+          ],
+          "gearIds": [
+            [
+              "item_equip_t4_suit_usp02_body_03",
+              "item_equip_t4_suit_usp02_hand_03",
+              "item_equip_t4_suit_criti01_edc_04",
+              "item_equip_t4_suit_usp02_edc_03"
+            ],
+            [
+              "item_equip_t4_suit_phy01_body_03",
+              "item_equip_t4_suit_combo_cd01_hand_01",
+              "item_equip_t4_suit_phy01_edc_03",
+              "item_equip_t4_suit_phy01_edc_03"
+            ],
+            [
+              "item_equip_t4_suit_atb01_body_01",
+              "item_equip_t4_parts_wuling02_hand_01",
+              "item_equip_t4_suit_atb01_edc_02",
+              "item_equip_t4_suit_atb01_edc_02"
+            ],
+            [
+              "item_equip_t4_suit_usp02_body_03",
+              "item_equip_t4_suit_usp02_hand_06",
+              "item_equip_t4_suit_pulse_cryst01_edc_03",
+              "item_equip_t4_suit_usp02_edc_06"
+            ]
+          ],
+          "dps": 22313.8
+        },
+        {
+          "controlledId": "chr_0003_endminf",
+          "memberIds": [
+            "chr_0003_endminf",
+            "chr_0011_seraph",
+            "chr_0023_antal",
+            "chr_0021_whiten"
+          ],
+          "weaponIds": [
+            "wpn_sword_0021",
+            "wpn_funnel_0016",
+            "wpn_funnel_0010",
+            "wpn_lance_0011"
+          ],
+          "gearIds": [
+            [
+              "item_equip_t4_suit_phy01_body_03",
+              "item_equip_t4_suit_poise01_hand_01",
+              "item_equip_t4_suit_phy01_edc_03",
+              "item_equip_t4_suit_phy01_edc_03"
+            ],
+            [
+              "item_equip_t4_suit_pulse_cryst01_body_01",
+              "item_equip_t4_suit_burst01_hand_02",
+              "item_equip_t4_suit_burst01_edc_01",
+              "item_equip_t4_suit_burst01_edc_01"
+            ],
+            [
+              "item_equip_t4_suit_usp02_body_05",
+              "item_equip_t4_suit_usp02_hand_01",
+              "item_equip_t4_suit_atk02_edc_05",
+              "item_equip_t4_suit_usp02_edc_01"
+            ],
+            [
+              "item_equip_t4_suit_usp02_body_03",
+              "item_equip_t4_suit_usp02_hand_06",
+              "item_equip_t4_suit_pulse_cryst01_edc_03",
+              "item_equip_t4_suit_usp02_edc_06"
+            ]
+          ],
+          "dps": 22528.4
         }
       ],
       "analytics": {
         "bellCurve": {
-          "min": 17910,
-          "p01": 26213,
-          "p05": 30711,
-          "p10": 33648,
-          "p25": 39259,
-          "median": 46994,
-          "mean": 48661,
-          "p75": 56230,
-          "p90": 65962,
-          "p95": 72522,
-          "p99": 85592,
+          "min": 18286,
+          "p01": 26353,
+          "p05": 30907,
+          "p10": 33814,
+          "p25": 39368,
+          "median": 47048,
+          "mean": 48762,
+          "p75": 56232,
+          "p90": 66068,
+          "p95": 72759,
+          "p99": 86014,
           "max": 116717,
           "histogram": [
             {
@@ -2559,52 +2559,52 @@
             {
               "min": 20000,
               "max": 30000,
-              "count": 2421
+              "count": 2293
             },
             {
               "min": 30000,
               "max": 40000,
-              "count": 13606
+              "count": 13548
             },
             {
               "min": 40000,
               "max": 50000,
-              "count": 18863
+              "count": 18965
             },
             {
               "min": 50000,
               "max": 60000,
-              "count": 13470
+              "count": 13539
             },
             {
               "min": 60000,
               "max": 70000,
-              "count": 6689
+              "count": 6610
             },
             {
               "min": 70000,
               "max": 80000,
-              "count": 2612
+              "count": 2664
             },
             {
               "min": 80000,
               "max": 90000,
-              "count": 915
+              "count": 925
             },
             {
               "min": 90000,
               "max": 100000,
-              "count": 255
+              "count": 278
             },
             {
               "min": 100000,
               "max": 110000,
-              "count": 50
+              "count": 58
             },
             {
               "min": 110000,
               "max": 120000,
-              "count": 12
+              "count": 13
             }
           ]
         },
@@ -2614,10 +2614,10 @@
             "name": "Rossi",
             "rarity": 6,
             "element": "Physical",
-            "avgDps": 60676,
+            "avgDps": 60718,
             "bestDps": 116717,
             "worstDps": 27744,
-            "pilotPct": 75.2,
+            "pilotPct": 74.8,
             "top100Count": 51,
             "bottom100Count": 0
           },
@@ -2626,23 +2626,11 @@
             "name": "Argent Flow",
             "rarity": 6,
             "element": "Electric",
-            "avgDps": 58559,
+            "avgDps": 58380,
             "bestDps": 116717,
             "worstDps": 31078,
-            "pilotPct": 42.1,
+            "pilotPct": 49,
             "top100Count": 36,
-            "bottom100Count": 0
-          },
-          {
-            "id": "chr_0016_laevat",
-            "name": "Laevatain",
-            "rarity": 6,
-            "element": "Heat",
-            "avgDps": 56532,
-            "bestDps": 112441,
-            "worstDps": 30663,
-            "pilotPct": 96.5,
-            "top100Count": 14,
             "bottom100Count": 0
           },
           {
@@ -2650,11 +2638,23 @@
             "name": "Liino",
             "rarity": 6,
             "element": "Electric",
-            "avgDps": 56431,
+            "avgDps": 56909,
             "bestDps": 115580,
             "worstDps": 23370,
-            "pilotPct": 17.5,
-            "top100Count": 51,
+            "pilotPct": 17,
+            "top100Count": 52,
+            "bottom100Count": 0
+          },
+          {
+            "id": "chr_0016_laevat",
+            "name": "Laevatain",
+            "rarity": 6,
+            "element": "Heat",
+            "avgDps": 56483,
+            "bestDps": 112441,
+            "worstDps": 30663,
+            "pilotPct": 95.9,
+            "top100Count": 12,
             "bottom100Count": 0
           },
           {
@@ -2662,11 +2662,11 @@
             "name": "Ardelia",
             "rarity": 6,
             "element": "Nature",
-            "avgDps": 55353,
+            "avgDps": 55037,
             "bestDps": 116717,
             "worstDps": 26103,
-            "pilotPct": 13.9,
-            "top100Count": 40,
+            "pilotPct": 19.7,
+            "top100Count": 39,
             "bottom100Count": 0
           },
           {
@@ -2674,11 +2674,11 @@
             "name": "Zhuang Fangyi",
             "rarity": 6,
             "element": "Electric",
-            "avgDps": 54670,
+            "avgDps": 54775,
             "bestDps": 115580,
             "worstDps": 27655,
-            "pilotPct": 47.2,
-            "top100Count": 19,
+            "pilotPct": 47.1,
+            "top100Count": 22,
             "bottom100Count": 0
           },
           {
@@ -2686,11 +2686,11 @@
             "name": "Arcane",
             "rarity": 6,
             "element": "Nature",
-            "avgDps": 53610,
+            "avgDps": 53700,
             "bestDps": 113568,
-            "worstDps": 26146,
-            "pilotPct": 20.8,
-            "top100Count": 21,
+            "worstDps": 27078,
+            "pilotPct": 19.9,
+            "top100Count": 22,
             "bottom100Count": 0
           },
           {
@@ -2698,10 +2698,10 @@
             "name": "Si",
             "rarity": 6,
             "element": "Cryo",
-            "avgDps": 53014,
+            "avgDps": 52877,
             "bestDps": 112078,
             "worstDps": 24121,
-            "pilotPct": 11.9,
+            "pilotPct": 12.5,
             "top100Count": 19,
             "bottom100Count": 0
           },
@@ -2710,11 +2710,23 @@
             "name": "Lifeng",
             "rarity": 6,
             "element": "Physical",
-            "avgDps": 52391,
-            "bestDps": 108515,
+            "avgDps": 52381,
+            "bestDps": 109111,
             "worstDps": 28615,
-            "pilotPct": 56.3,
-            "top100Count": 7,
+            "pilotPct": 55.6,
+            "top100Count": 9,
+            "bottom100Count": 0
+          },
+          {
+            "id": "chr_0024_deepfin",
+            "name": "Alesh",
+            "rarity": 5,
+            "element": "Cryo",
+            "avgDps": 52159,
+            "bestDps": 109358,
+            "worstDps": 24099,
+            "pilotPct": 0.8,
+            "top100Count": 9,
             "bottom100Count": 0
           },
           {
@@ -2722,35 +2734,23 @@
             "name": "Kay",
             "rarity": 6,
             "element": "Nature",
-            "avgDps": 51938,
+            "avgDps": 52103,
             "bestDps": 113568,
             "worstDps": 21880,
-            "pilotPct": 2.1,
-            "top100Count": 20,
+            "pilotPct": 2.2,
+            "top100Count": 17,
             "bottom100Count": 1
-          },
-          {
-            "id": "chr_0024_deepfin",
-            "name": "Alesh",
-            "rarity": 5,
-            "element": "Cryo",
-            "avgDps": 51749,
-            "bestDps": 108857,
-            "worstDps": 23929,
-            "pilotPct": 0.8,
-            "top100Count": 9,
-            "bottom100Count": 0
           },
           {
             "id": "chr_0027_tangtang",
             "name": "Tangtang",
             "rarity": 6,
             "element": "Cryo",
-            "avgDps": 51527,
+            "avgDps": 51734,
             "bestDps": 103862,
             "worstDps": 24454,
-            "pilotPct": 31.5,
-            "top100Count": 5,
+            "pilotPct": 29,
+            "top100Count": 4,
             "bottom100Count": 0
           },
           {
@@ -2758,23 +2758,23 @@
             "name": "Pogranichnik",
             "rarity": 6,
             "element": "Physical",
-            "avgDps": 50875,
+            "avgDps": 51256,
             "bestDps": 116717,
-            "worstDps": 17910,
-            "pilotPct": 9.8,
-            "top100Count": 44,
-            "bottom100Count": 13
+            "worstDps": 18286,
+            "pilotPct": 8.1,
+            "top100Count": 46,
+            "bottom100Count": 12
           },
           {
             "id": "chr_0033_camille",
             "name": "Camille",
             "rarity": 6,
             "element": "Heat",
-            "avgDps": 50863,
+            "avgDps": 51057,
             "bestDps": 112441,
-            "worstDps": 20586,
-            "pilotPct": 16.6,
-            "top100Count": 16,
+            "worstDps": 20789,
+            "pilotPct": 16.9,
+            "top100Count": 15,
             "bottom100Count": 2
           },
           {
@@ -2782,83 +2782,83 @@
             "name": "Xaihi",
             "rarity": 5,
             "element": "Cryo",
-            "avgDps": 49568,
-            "bestDps": 108378,
+            "avgDps": 49531,
+            "bestDps": 106977,
             "worstDps": 20395,
-            "pilotPct": 0.5,
-            "top100Count": 10,
-            "bottom100Count": 10
+            "pilotPct": 0.4,
+            "top100Count": 9,
+            "bottom100Count": 13
           },
           {
             "id": "chr_0013_aglina",
             "name": "Gilberta",
             "rarity": 6,
             "element": "Nature",
-            "avgDps": 48701,
-            "bestDps": 105605,
+            "avgDps": 48899,
+            "bestDps": 106028,
             "worstDps": 19836,
-            "pilotPct": 3.9,
+            "pilotPct": 3.5,
             "top100Count": 6,
-            "bottom100Count": 6
-          },
-          {
-            "id": "chr_0026_lastrite",
-            "name": "Last Rite",
-            "rarity": 6,
-            "element": "Cryo",
-            "avgDps": 48169,
-            "bestDps": 108378,
-            "worstDps": 19198,
-            "pilotPct": 68.7,
-            "top100Count": 9,
-            "bottom100Count": 15
+            "bottom100Count": 7
           },
           {
             "id": "chr_0012_avywen",
             "name": "Avywenna",
             "rarity": 5,
             "element": "Electric",
-            "avgDps": 48055,
-            "bestDps": 102367,
-            "worstDps": 23288,
+            "avgDps": 48266,
+            "bestDps": 102836,
+            "worstDps": 23737,
             "pilotPct": 0.1,
-            "top100Count": 3,
+            "top100Count": 2,
             "bottom100Count": 0
           },
           {
-            "id": "chr_0017_yvonne",
-            "name": "Yvonne",
+            "id": "chr_0026_lastrite",
+            "name": "Last Rite",
             "rarity": 6,
             "element": "Cryo",
-            "avgDps": 47873,
-            "bestDps": 89834,
-            "worstDps": 24257,
-            "pilotPct": 70.3,
-            "top100Count": 0,
-            "bottom100Count": 0
+            "avgDps": 48252,
+            "bestDps": 103862,
+            "worstDps": 19198,
+            "pilotPct": 68.4,
+            "top100Count": 7,
+            "bottom100Count": 16
           },
           {
             "id": "chr_0019_karin",
             "name": "Akekuri",
             "rarity": 4,
             "element": "Heat",
-            "avgDps": 47692,
+            "avgDps": 48156,
             "bestDps": 106002,
             "worstDps": 20706,
-            "pilotPct": 0.8,
-            "top100Count": 2,
-            "bottom100Count": 10
+            "pilotPct": 0.7,
+            "top100Count": 7,
+            "bottom100Count": 8
+          },
+          {
+            "id": "chr_0017_yvonne",
+            "name": "Yvonne",
+            "rarity": 6,
+            "element": "Cryo",
+            "avgDps": 47840,
+            "bestDps": 89834,
+            "worstDps": 24257,
+            "pilotPct": 68.8,
+            "top100Count": 0,
+            "bottom100Count": 0
           },
           {
             "id": "chr_0007_ikut",
             "name": "Arclight",
             "rarity": 5,
             "element": "Electric",
-            "avgDps": 46442,
+            "avgDps": 46764,
             "bestDps": 115580,
             "worstDps": 19836,
             "pilotPct": 0,
-            "top100Count": 12,
+            "top100Count": 11,
             "bottom100Count": 24
           },
           {
@@ -2866,142 +2866,142 @@
             "name": "Fluorite",
             "rarity": 4,
             "element": "Nature",
-            "avgDps": 45235,
+            "avgDps": 45475,
             "bestDps": 97990,
-            "worstDps": 21992,
-            "pilotPct": 21.7,
-            "top100Count": 1,
-            "bottom100Count": 5
+            "worstDps": 22198,
+            "pilotPct": 21.5,
+            "top100Count": 0,
+            "bottom100Count": 2
           },
           {
             "id": "chr_0038_purrche",
             "name": "Purrchena",
             "rarity": 5,
             "element": "Physical",
-            "avgDps": 44904,
-            "bestDps": 97846,
-            "worstDps": 22064,
-            "pilotPct": 25.6,
+            "avgDps": 45115,
+            "bestDps": 101643,
+            "worstDps": 22707,
+            "pilotPct": 25,
             "top100Count": 1,
-            "bottom100Count": 2
+            "bottom100Count": 3
           },
           {
             "id": "chr_0005_chen",
             "name": "Chen Qianyu",
             "rarity": 5,
             "element": "Physical",
-            "avgDps": 44818,
+            "avgDps": 44622,
             "bestDps": 95216,
             "worstDps": 20819,
-            "pilotPct": 9.7,
+            "pilotPct": 10.2,
             "top100Count": 0,
-            "bottom100Count": 9
+            "bottom100Count": 7
           },
           {
             "id": "chr_0039_mimino",
             "name": "Mimino",
             "rarity": 5,
             "element": "Physical",
-            "avgDps": 44443,
+            "avgDps": 44607,
             "bestDps": 103421,
             "worstDps": 18435,
             "pilotPct": 0.2,
-            "top100Count": 1,
-            "bottom100Count": 30
-          },
-          {
-            "id": "chr_0006_wolfgd",
-            "name": "Wulfgard",
-            "rarity": 5,
-            "element": "Heat",
-            "avgDps": 44368,
-            "bestDps": 92249,
-            "worstDps": 20704,
-            "pilotPct": 12.1,
-            "top100Count": 0,
-            "bottom100Count": 13
+            "top100Count": 3,
+            "bottom100Count": 28
           },
           {
             "id": "chr_0014_aurora",
             "name": "Snowshine",
             "rarity": 5,
             "element": "Cryo",
-            "avgDps": 44248,
-            "bestDps": 94845,
-            "worstDps": 21132,
-            "pilotPct": 2.7,
+            "avgDps": 44484,
+            "bestDps": 97344,
+            "worstDps": 21526,
+            "pilotPct": 2.6,
             "top100Count": 0,
             "bottom100Count": 2
+          },
+          {
+            "id": "chr_0006_wolfgd",
+            "name": "Wulfgard",
+            "rarity": 5,
+            "element": "Heat",
+            "avgDps": 44402,
+            "bestDps": 92249,
+            "worstDps": 20704,
+            "pilotPct": 11.5,
+            "top100Count": 0,
+            "bottom100Count": 16
           },
           {
             "id": "chr_0031_mifu",
             "name": "Mi Fu",
             "rarity": 6,
             "element": "Physical",
-            "avgDps": 44175,
+            "avgDps": 44269,
             "bestDps": 85795,
             "worstDps": 18646,
-            "pilotPct": 61.5,
+            "pilotPct": 61.8,
             "top100Count": 0,
-            "bottom100Count": 13
+            "bottom100Count": 14
           },
           {
             "id": "chr_0004_pelica",
             "name": "Perlica",
             "rarity": 5,
             "element": "Electric",
-            "avgDps": 44159,
+            "avgDps": 44081,
             "bestDps": 92893,
             "worstDps": 21097,
-            "pilotPct": 2.6,
+            "pilotPct": 2.8,
             "top100Count": 0,
-            "bottom100Count": 13
-          },
-          {
-            "id": "chr_0018_dapan",
-            "name": "Da Pan",
-            "rarity": 5,
-            "element": "Physical",
-            "avgDps": 43928,
-            "bestDps": 90297,
-            "worstDps": 22275,
-            "pilotPct": 33.8,
-            "top100Count": 0,
-            "bottom100Count": 1
+            "bottom100Count": 11
           },
           {
             "id": "chr_0003_endminf",
             "name": "Endministrator",
             "rarity": 6,
             "element": "Physical",
-            "avgDps": 43811,
-            "bestDps": 85122,
-            "worstDps": 17910,
+            "avgDps": 43836,
+            "bestDps": 85107,
+            "worstDps": 18286,
             "pilotPct": 10.9,
             "top100Count": 0,
             "bottom100Count": 18
+          },
+          {
+            "id": "chr_0018_dapan",
+            "name": "Da Pan",
+            "rarity": 5,
+            "element": "Physical",
+            "avgDps": 43799,
+            "bestDps": 90297,
+            "worstDps": 22275,
+            "pilotPct": 34.7,
+            "top100Count": 0,
+            "bottom100Count": 2
           },
           {
             "id": "chr_0020_meurs",
             "name": "Catcher",
             "rarity": 4,
             "element": "Physical",
-            "avgDps": 43443,
+            "avgDps": 43455,
             "bestDps": 95386,
             "worstDps": 19573,
-            "pilotPct": 29.6,
+            "pilotPct": 28.9,
             "top100Count": 0,
-            "bottom100Count": 13
+            "bottom100Count": 14
           },
           {
             "id": "chr_0009_azrila",
             "name": "Ember",
             "rarity": 6,
             "element": "Heat",
-            "avgDps": 42968,
+            "avgDps": 43099,
             "bestDps": 90185,
             "worstDps": 20794,
-            "pilotPct": 63.2,
+            "pilotPct": 59.9,
             "top100Count": 0,
             "bottom100Count": 9
           },
@@ -3010,36 +3010,36 @@
             "name": "Antal",
             "rarity": 4,
             "element": "Electric",
-            "avgDps": 42824,
-            "bestDps": 93905,
-            "worstDps": 17910,
-            "pilotPct": 2.7,
+            "avgDps": 42980,
+            "bestDps": 94501,
+            "worstDps": 18286,
+            "pilotPct": 2.1,
             "top100Count": 0,
-            "bottom100Count": 53
+            "bottom100Count": 49
           },
           {
             "id": "chr_0034_typhoea",
             "name": "Typhoeus",
             "rarity": 6,
             "element": "Nature",
-            "avgDps": 42260,
+            "avgDps": 42295,
             "bestDps": 99647,
-            "worstDps": 17910,
-            "pilotPct": 37,
-            "top100Count": 3,
-            "bottom100Count": 70
+            "worstDps": 18286,
+            "pilotPct": 36.9,
+            "top100Count": 1,
+            "bottom100Count": 71
           },
           {
             "id": "chr_0021_whiten",
             "name": "Estella",
             "rarity": 4,
             "element": "Cryo",
-            "avgDps": 41513,
-            "bestDps": 91225,
+            "avgDps": 41634,
+            "bestDps": 92217,
             "worstDps": 18435,
             "pilotPct": 0.5,
             "top100Count": 0,
-            "bottom100Count": 68
+            "bottom100Count": 71
           }
         ],
         "topDuos": [
@@ -3048,17 +3048,17 @@
             "bId": "chr_0011_seraph",
             "aName": "Last Rite",
             "bName": "Xaihi",
-            "pairAvgDps": 67132,
-            "synergyLift": 18056,
-            "bestDps": 108378
+            "pairAvgDps": 67045,
+            "synergyLift": 18024,
+            "bestDps": 103862
           },
           {
             "aId": "chr_0029_pograni",
             "bId": "chr_0028_wulfa",
             "aName": "Pogranichnik",
             "bName": "Rossi",
-            "pairAvgDps": 79606,
-            "synergyLift": 16715,
+            "pairAvgDps": 80162,
+            "synergyLift": 16949,
             "bestDps": 116717
           },
           {
@@ -3066,53 +3066,53 @@
             "bId": "chr_0029_pograni",
             "aName": "Lifeng",
             "bName": "Pogranichnik",
-            "pairAvgDps": 67934,
-            "synergyLift": 13328,
-            "bestDps": 108515
+            "pairAvgDps": 68405,
+            "synergyLift": 13529,
+            "bestDps": 109111
           },
           {
             "aId": "chr_0026_lastrite",
             "bId": "chr_0036_jsspsi",
             "aName": "Last Rite",
             "bName": "Si",
-            "pairAvgDps": 63337,
-            "synergyLift": 10815,
-            "bestDps": 108378
+            "pairAvgDps": 63049,
+            "synergyLift": 10681,
+            "bestDps": 103862
           },
           {
             "aId": "chr_0026_lastrite",
             "bId": "chr_0027_tangtang",
             "aName": "Last Rite",
             "bName": "Tangtang",
-            "pairAvgDps": 61441,
-            "synergyLift": 10406,
+            "pairAvgDps": 61791,
+            "synergyLift": 10566,
             "bestDps": 103862
-          },
-          {
-            "aId": "chr_0017_yvonne",
-            "bId": "chr_0011_seraph",
-            "aName": "Yvonne",
-            "bName": "Xaihi",
-            "pairAvgDps": 58556,
-            "synergyLift": 9775,
-            "bestDps": 89834
           },
           {
             "aId": "chr_0029_pograni",
             "bId": "chr_0005_chen",
             "aName": "Pogranichnik",
             "bName": "Chen Qianyu",
-            "pairAvgDps": 56766,
-            "synergyLift": 9733,
+            "pairAvgDps": 57015,
+            "synergyLift": 9899,
             "bestDps": 95216
+          },
+          {
+            "aId": "chr_0017_yvonne",
+            "bId": "chr_0011_seraph",
+            "aName": "Yvonne",
+            "bName": "Xaihi",
+            "pairAvgDps": 58194,
+            "synergyLift": 9584,
+            "bestDps": 89834
           },
           {
             "aId": "chr_0029_pograni",
             "bId": "chr_0039_mimino",
             "aName": "Pogranichnik",
             "bName": "Mimino",
-            "pairAvgDps": 55971,
-            "synergyLift": 9314,
+            "pairAvgDps": 56360,
+            "synergyLift": 9260,
             "bestDps": 103421
           },
           {
@@ -3120,26 +3120,26 @@
             "bId": "chr_0016_laevat",
             "aName": "Camille",
             "bName": "Laevatain",
-            "pairAvgDps": 67641,
-            "synergyLift": 8907,
+            "pairAvgDps": 67788,
+            "synergyLift": 9010,
             "bestDps": 112441
-          },
-          {
-            "aId": "chr_0035_liino",
-            "bId": "chr_0007_ikut",
-            "aName": "Liino",
-            "bName": "Arclight",
-            "pairAvgDps": 62906,
-            "synergyLift": 8694,
-            "bestDps": 115580
           },
           {
             "aId": "chr_0037_minghe",
             "bId": "chr_0007_ikut",
             "aName": "Argent Flow",
             "bName": "Arclight",
-            "pairAvgDps": 64983,
-            "synergyLift": 8643,
+            "pairAvgDps": 65267,
+            "synergyLift": 8886,
+            "bestDps": 115580
+          },
+          {
+            "aId": "chr_0035_liino",
+            "bId": "chr_0007_ikut",
+            "aName": "Liino",
+            "bName": "Arclight",
+            "pairAvgDps": 63619,
+            "synergyLift": 8708,
             "bestDps": 115580
           },
           {
@@ -3147,8 +3147,8 @@
             "bId": "chr_0030_zhuangfy",
             "aName": "Liino",
             "bName": "Zhuang Fangyi",
-            "pairAvgDps": 70904,
-            "synergyLift": 8464,
+            "pairAvgDps": 71432,
+            "synergyLift": 8510,
             "bestDps": 115580
           },
           {
@@ -3156,8 +3156,8 @@
             "bId": "chr_0007_ikut",
             "aName": "Zhuang Fangyi",
             "bName": "Arclight",
-            "pairAvgDps": 60570,
-            "synergyLift": 8118,
+            "pairAvgDps": 60818,
+            "synergyLift": 8041,
             "bestDps": 115580
           },
           {
@@ -3165,17 +3165,17 @@
             "bId": "chr_0022_bounda",
             "aName": "Typhoeus",
             "bName": "Fluorite",
-            "pairAvgDps": 46604,
-            "synergyLift": 7770,
-            "bestDps": 82262
+            "pairAvgDps": 46836,
+            "synergyLift": 7828,
+            "bestDps": 83615
           },
           {
             "aId": "chr_0013_aglina",
             "bId": "chr_0034_typhoea",
             "aName": "Gilberta",
             "bName": "Typhoeus",
-            "pairAvgDps": 49904,
-            "synergyLift": 7604,
+            "pairAvgDps": 50040,
+            "synergyLift": 7608,
             "bestDps": 97487
           }
         ],
@@ -3185,26 +3185,26 @@
             "bId": "chr_0026_lastrite",
             "aName": "Laevatain",
             "bName": "Last Rite",
-            "pairAvgDps": 49669,
-            "synergyLift": -6370,
-            "bestDps": 83849
+            "pairAvgDps": 49713,
+            "synergyLift": -6261,
+            "bestDps": 83468
           },
           {
             "aId": "chr_0028_wulfa",
             "bId": "chr_0017_yvonne",
             "aName": "Rossi",
             "bName": "Yvonne",
-            "pairAvgDps": 53930,
-            "synergyLift": -5958,
-            "bestDps": 87548
+            "pairAvgDps": 53856,
+            "synergyLift": -5941,
+            "bestDps": 84687
           },
           {
             "aId": "chr_0016_laevat",
             "bId": "chr_0017_yvonne",
             "aName": "Laevatain",
             "bName": "Yvonne",
-            "pairAvgDps": 50391,
-            "synergyLift": -5353,
+            "pairAvgDps": 50285,
+            "synergyLift": -5276,
             "bestDps": 77049
           },
           {
@@ -3212,8 +3212,8 @@
             "bId": "chr_0029_pograni",
             "aName": "Liino",
             "bName": "Pogranichnik",
-            "pairAvgDps": 54001,
-            "synergyLift": -4644,
+            "pairAvgDps": 54460,
+            "synergyLift": -4944,
             "bestDps": 114482
           },
           {
@@ -3221,8 +3221,8 @@
             "bId": "chr_0034_typhoea",
             "aName": "Rossi",
             "bName": "Typhoeus",
-            "pairAvgDps": 49729,
-            "synergyLift": -4546,
+            "pairAvgDps": 49636,
+            "synergyLift": -4615,
             "bestDps": 83568
           },
           {
@@ -3230,80 +3230,71 @@
             "bId": "chr_0031_mifu",
             "aName": "Liino",
             "bName": "Mi Fu",
-            "pairAvgDps": 47518,
-            "synergyLift": -4427,
+            "pairAvgDps": 47866,
+            "synergyLift": -4551,
             "bestDps": 82815
-          },
-          {
-            "aId": "chr_0024_deepfin",
-            "bId": "chr_0019_karin",
-            "aName": "Alesh",
-            "bName": "Akekuri",
-            "pairAvgDps": 46651,
-            "synergyLift": -4129,
-            "bestDps": 82288
           },
           {
             "aId": "chr_0029_pograni",
             "bId": "chr_0011_seraph",
             "aName": "Pogranichnik",
             "bName": "Xaihi",
-            "pairAvgDps": 47702,
-            "synergyLift": -4081,
-            "bestDps": 95531
+            "pairAvgDps": 48001,
+            "synergyLift": -4024,
+            "bestDps": 98539
           },
           {
-            "aId": "chr_0035_liino",
-            "bId": "chr_0018_dapan",
-            "aName": "Liino",
-            "bName": "Da Pan",
-            "pairAvgDps": 47769,
-            "synergyLift": -3929,
-            "bestDps": 77940
+            "aId": "chr_0024_deepfin",
+            "bId": "chr_0019_karin",
+            "aName": "Alesh",
+            "bName": "Akekuri",
+            "pairAvgDps": 47581,
+            "synergyLift": -3971,
+            "bestDps": 88066
           },
           {
             "aId": "chr_0029_pograni",
             "bId": "chr_0034_typhoea",
             "aName": "Pogranichnik",
             "bName": "Typhoeus",
-            "pairAvgDps": 40653,
-            "synergyLift": -3822,
+            "pairAvgDps": 40854,
+            "synergyLift": -3935,
             "bestDps": 83568
+          },
+          {
+            "aId": "chr_0035_liino",
+            "bId": "chr_0018_dapan",
+            "aName": "Liino",
+            "bName": "Da Pan",
+            "pairAvgDps": 48068,
+            "synergyLift": -3879,
+            "bestDps": 77940
           },
           {
             "aId": "chr_0026_lastrite",
             "bId": "chr_0029_pograni",
             "aName": "Last Rite",
             "bName": "Pogranichnik",
-            "pairAvgDps": 46626,
-            "synergyLift": -3757,
+            "pairAvgDps": 46943,
+            "synergyLift": -3803,
             "bestDps": 93774
           },
           {
-            "aId": "chr_0029_pograni",
-            "bId": "chr_0007_ikut",
-            "aName": "Pogranichnik",
-            "bName": "Arclight",
-            "pairAvgDps": 45014,
-            "synergyLift": -3642,
-            "bestDps": 99751
-          },
-          {
-            "aId": "chr_0029_pograni",
-            "bId": "chr_0023_antal",
-            "aName": "Pogranichnik",
-            "bName": "Antal",
-            "pairAvgDps": 41432,
-            "synergyLift": -3606,
-            "bestDps": 93905
+            "aId": "chr_0035_liino",
+            "bId": "chr_0021_whiten",
+            "aName": "Liino",
+            "bName": "Estella",
+            "pairAvgDps": 46074,
+            "synergyLift": -3708,
+            "bestDps": 83037
           },
           {
             "aId": "chr_0009_azrila",
             "bId": "chr_0035_liino",
             "aName": "Ember",
             "bName": "Liino",
-            "pairAvgDps": 47163,
-            "synergyLift": -3575,
+            "pairAvgDps": 47553,
+            "synergyLift": -3693,
             "bestDps": 77501
           },
           {
@@ -3311,9 +3302,18 @@
             "bId": "chr_0035_liino",
             "aName": "Endministrator",
             "bName": "Liino",
-            "pairAvgDps": 48039,
-            "synergyLift": -3543,
+            "pairAvgDps": 48337,
+            "synergyLift": -3646,
             "bestDps": 80038
+          },
+          {
+            "aId": "chr_0029_pograni",
+            "bId": "chr_0023_antal",
+            "aName": "Pogranichnik",
+            "bName": "Antal",
+            "pairAvgDps": 41966,
+            "synergyLift": -3508,
+            "bestDps": 94501
           }
         ]
       }
@@ -3350,19 +3350,19 @@
               "item_equip_t4_suit_fire_natr01_edc_03"
             ],
             [
-              "item_equip_t4_suit_atb01_body_02",
-              "item_equip_t4_suit_atb01_hand_04",
-              "item_equip_t4_suit_atb01_edc_03",
-              "item_equip_t4_suit_fire_natr01_edc_01"
+              "item_equip_t4_parts_wuling02_body_01",
+              "item_equip_t4_suit_spellburst_hand_01",
+              "item_equip_t4_suit_spellburst_edc_01",
+              "item_equip_t4_suit_spellburst_edc_01"
             ],
             [
-              "item_equip_t4_suit_usp02_body_03",
-              "item_equip_t4_parts_wuling02_hand_03",
-              "item_equip_t4_suit_usp02_edc_05",
-              "item_equip_t4_suit_usp02_edc_05"
+              "item_equip_t4_suit_atb01_body_07",
+              "item_equip_t4_suit_atb01_hand_05",
+              "item_equip_t4_suit_atb01_edc_08",
+              "item_equip_t4_suit_pulse_cryst01_edc_03"
             ]
           ],
-          "dps": 297230.3
+          "dps": 304815.3
         },
         {
           "controlledId": "chr_0032_lizhiyan",
@@ -3407,6 +3407,48 @@
           "dps": 291101.9
         },
         {
+          "controlledId": "chr_0032_lizhiyan",
+          "memberIds": [
+            "chr_0032_lizhiyan",
+            "chr_0040_sweetpie",
+            "chr_0035_liino",
+            "chr_0030_zhuangfy"
+          ],
+          "weaponIds": [
+            "wpn_funnel_0016",
+            "wpn_lance_0017",
+            "wpn_lance_0014",
+            "wpn_funnel_0015"
+          ],
+          "gearIds": [
+            [
+              "item_equip_t4_parts_wuling02_body_04",
+              "item_equip_t4_suit_burst01_hand_02",
+              "item_equip_t4_suit_burst01_edc_03",
+              "item_equip_t4_suit_burst01_edc_03"
+            ],
+            [
+              "item_equip_t4_parts_wuling02_body_01",
+              "item_equip_t4_suit_spellburst_hand_01",
+              "item_equip_t4_suit_spellburst_edc_01",
+              "item_equip_t4_suit_spellburst_edc_01"
+            ],
+            [
+              "item_equip_t4_parts_wuling02_body_06",
+              "item_equip_t4_suit_atb01_hand_05",
+              "item_equip_t4_suit_atb01_edc_08",
+              "item_equip_t4_suit_atb01_edc_08"
+            ],
+            [
+              "item_equip_t4_suit_expend_spell01_body_02",
+              "item_equip_t4_suit_expend_spell01_hand_02",
+              "item_equip_t4_suit_expend_spell01_edc_02",
+              "item_equip_t4_suit_fire_natr01_edc_03"
+            ]
+          ],
+          "dps": 284768.7
+        },
+        {
           "controlledId": "chr_0030_zhuangfy",
           "memberIds": [
             "chr_0025_ardelia",
@@ -3447,48 +3489,6 @@
             ]
           ],
           "dps": 280838.2
-        },
-        {
-          "controlledId": "chr_0032_lizhiyan",
-          "memberIds": [
-            "chr_0032_lizhiyan",
-            "chr_0040_sweetpie",
-            "chr_0035_liino",
-            "chr_0030_zhuangfy"
-          ],
-          "weaponIds": [
-            "wpn_funnel_0016",
-            "wpn_lance_0017",
-            "wpn_lance_0014",
-            "wpn_funnel_0015"
-          ],
-          "gearIds": [
-            [
-              "item_equip_t4_parts_wuling02_body_04",
-              "item_equip_t4_suit_atb01_hand_03",
-              "item_equip_t4_suit_atb01_edc_03",
-              "item_equip_t4_suit_atb01_edc_03"
-            ],
-            [
-              "item_equip_t4_parts_wuling02_body_01",
-              "item_equip_t4_suit_spellburst_hand_01",
-              "item_equip_t4_suit_spellburst_edc_01",
-              "item_equip_t4_suit_spellburst_edc_01"
-            ],
-            [
-              "item_equip_t4_suit_usp02_body_03",
-              "item_equip_t4_parts_wuling02_hand_03",
-              "item_equip_t4_suit_usp02_edc_05",
-              "item_equip_t4_suit_usp02_edc_05"
-            ],
-            [
-              "item_equip_t4_suit_expend_spell01_body_02",
-              "item_equip_t4_suit_expend_spell01_hand_02",
-              "item_equip_t4_suit_expend_spell01_edc_02",
-              "item_equip_t4_suit_fire_natr01_edc_03"
-            ]
-          ],
-          "dps": 279412.3
         },
         {
           "controlledId": "chr_0032_lizhiyan",
@@ -3577,6 +3577,48 @@
         {
           "controlledId": "chr_0030_zhuangfy",
           "memberIds": [
+            "chr_0032_lizhiyan",
+            "chr_0025_ardelia",
+            "chr_0035_liino",
+            "chr_0030_zhuangfy"
+          ],
+          "weaponIds": [
+            "wpn_funnel_0016",
+            "wpn_funnel_0013",
+            "wpn_lance_0014",
+            "wpn_funnel_0015"
+          ],
+          "gearIds": [
+            [
+              "item_equip_t4_suit_atb01_body_05",
+              "item_equip_t4_suit_atb01_hand_03",
+              "item_equip_t4_suit_atb01_edc_03",
+              "item_equip_t4_suit_fire_natr01_edc_04"
+            ],
+            [
+              "item_equip_t4_suit_pulse_cryst01_body_01",
+              "item_equip_t4_suit_fire_natr01_hand_04",
+              "item_equip_t4_suit_fire_natr01_edc_03",
+              "item_equip_t4_suit_fire_natr01_edc_03"
+            ],
+            [
+              "item_equip_t4_suit_usp02_body_03",
+              "item_equip_t4_parts_wuling02_hand_03",
+              "item_equip_t4_suit_usp02_edc_05",
+              "item_equip_t4_suit_usp02_edc_05"
+            ],
+            [
+              "item_equip_t4_suit_expend_spell01_body_02",
+              "item_equip_t4_suit_expend_spell01_hand_02",
+              "item_equip_t4_suit_expend_spell01_edc_02",
+              "item_equip_t4_suit_fire_natr01_edc_03"
+            ]
+          ],
+          "dps": 271303.6
+        },
+        {
+          "controlledId": "chr_0030_zhuangfy",
+          "memberIds": [
             "chr_0037_minghe",
             "chr_0035_liino",
             "chr_0030_zhuangfy",
@@ -3615,48 +3657,6 @@
             ]
           ],
           "dps": 271188.9
-        },
-        {
-          "controlledId": "chr_0030_zhuangfy",
-          "memberIds": [
-            "chr_0032_lizhiyan",
-            "chr_0025_ardelia",
-            "chr_0035_liino",
-            "chr_0030_zhuangfy"
-          ],
-          "weaponIds": [
-            "wpn_funnel_0016",
-            "wpn_funnel_0013",
-            "wpn_lance_0014",
-            "wpn_funnel_0015"
-          ],
-          "gearIds": [
-            [
-              "item_equip_t4_suit_atb01_body_05",
-              "item_equip_t4_suit_atb01_hand_03",
-              "item_equip_t4_suit_atb01_edc_03",
-              "item_equip_t4_suit_fire_natr01_edc_04"
-            ],
-            [
-              "item_equip_t4_suit_usp02_body_01",
-              "item_equip_t4_suit_usp02_hand_02",
-              "item_equip_t4_suit_combo_cd01_edc_03",
-              "item_equip_t4_suit_usp02_edc_03"
-            ],
-            [
-              "item_equip_t4_parts_wuling02_body_06",
-              "item_equip_t4_suit_heal01_hand_03",
-              "item_equip_t4_suit_heal01_edc_03",
-              "item_equip_t4_suit_heal01_edc_03"
-            ],
-            [
-              "item_equip_t4_suit_expend_spell01_body_02",
-              "item_equip_t4_suit_expend_spell01_hand_02",
-              "item_equip_t4_suit_expend_spell01_edc_02",
-              "item_equip_t4_suit_fire_natr01_edc_03"
-            ]
-          ],
-          "dps": 264525.4
         },
         {
           "controlledId": "chr_0032_lizhiyan",
@@ -3704,6 +3704,90 @@
           "controlledId": "chr_0032_lizhiyan",
           "memberIds": [
             "chr_0032_lizhiyan",
+            "chr_0025_ardelia",
+            "chr_0035_liino",
+            "chr_0007_ikut"
+          ],
+          "weaponIds": [
+            "wpn_funnel_0016",
+            "wpn_funnel_0013",
+            "wpn_lance_0014",
+            "wpn_sword_0012"
+          ],
+          "gearIds": [
+            [
+              "item_equip_t4_parts_wuling02_body_04",
+              "item_equip_t4_suit_burst01_hand_02",
+              "item_equip_t4_suit_burst01_edc_03",
+              "item_equip_t4_suit_burst01_edc_03"
+            ],
+            [
+              "item_equip_t4_suit_usp02_body_01",
+              "item_equip_t4_suit_usp02_hand_02",
+              "item_equip_t4_suit_combo_cd01_edc_03",
+              "item_equip_t4_suit_usp02_edc_03"
+            ],
+            [
+              "item_equip_t4_parts_wuling02_body_06",
+              "item_equip_t4_suit_heal01_hand_03",
+              "item_equip_t4_suit_heal01_edc_03",
+              "item_equip_t4_suit_heal01_edc_03"
+            ],
+            [
+              "item_equip_t4_suit_atb01_body_05",
+              "item_equip_t4_suit_atb01_hand_03",
+              "item_equip_t4_suit_atb01_edc_06",
+              "item_equip_t4_suit_fire_natr01_edc_02"
+            ]
+          ],
+          "dps": 262479.9
+        },
+        {
+          "controlledId": "chr_0030_zhuangfy",
+          "memberIds": [
+            "chr_0032_lizhiyan",
+            "chr_0013_aglina",
+            "chr_0035_liino",
+            "chr_0030_zhuangfy"
+          ],
+          "weaponIds": [
+            "wpn_funnel_0016",
+            "wpn_funnel_0008",
+            "wpn_lance_0014",
+            "wpn_funnel_0015"
+          ],
+          "gearIds": [
+            [
+              "item_equip_t4_suit_combo_cd01_body_02",
+              "item_equip_t4_suit_combo_cd01_hand_02",
+              "item_equip_t4_suit_combo_cd01_edc_03",
+              "item_equip_t4_suit_fire_natr01_edc_04"
+            ],
+            [
+              "item_equip_t4_suit_usp02_body_03",
+              "item_equip_t4_suit_usp02_hand_03",
+              "item_equip_t4_suit_criti01_edc_04",
+              "item_equip_t4_suit_usp02_edc_03"
+            ],
+            [
+              "item_equip_t4_parts_wuling02_body_06",
+              "item_equip_t4_suit_atb01_hand_05",
+              "item_equip_t4_suit_atb01_edc_08",
+              "item_equip_t4_suit_atb01_edc_08"
+            ],
+            [
+              "item_equip_t4_suit_expend_spell01_body_02",
+              "item_equip_t4_suit_expend_spell01_hand_02",
+              "item_equip_t4_suit_expend_spell01_edc_02",
+              "item_equip_t4_suit_fire_natr01_edc_03"
+            ]
+          ],
+          "dps": 261735.9
+        },
+        {
+          "controlledId": "chr_0032_lizhiyan",
+          "memberIds": [
+            "chr_0032_lizhiyan",
             "chr_0033_camille",
             "chr_0040_sweetpie",
             "chr_0035_liino"
@@ -3743,144 +3827,18 @@
           "dps": 261066.4
         },
         {
-          "controlledId": "chr_0030_zhuangfy",
-          "memberIds": [
-            "chr_0032_lizhiyan",
-            "chr_0013_aglina",
-            "chr_0035_liino",
-            "chr_0030_zhuangfy"
-          ],
-          "weaponIds": [
-            "wpn_funnel_0016",
-            "wpn_funnel_0008",
-            "wpn_lance_0014",
-            "wpn_funnel_0015"
-          ],
-          "gearIds": [
-            [
-              "item_equip_t4_suit_atb01_body_05",
-              "item_equip_t4_suit_atb01_hand_03",
-              "item_equip_t4_suit_atb01_edc_03",
-              "item_equip_t4_suit_fire_natr01_edc_04"
-            ],
-            [
-              "item_equip_t4_suit_usp02_body_03",
-              "item_equip_t4_suit_usp02_hand_03",
-              "item_equip_t4_suit_criti01_edc_04",
-              "item_equip_t4_suit_usp02_edc_03"
-            ],
-            [
-              "item_equip_t4_parts_wuling02_body_06",
-              "item_equip_t4_suit_heal01_hand_03",
-              "item_equip_t4_suit_heal01_edc_03",
-              "item_equip_t4_suit_heal01_edc_03"
-            ],
-            [
-              "item_equip_t4_suit_expend_spell01_body_02",
-              "item_equip_t4_suit_expend_spell01_hand_02",
-              "item_equip_t4_suit_expend_spell01_edc_02",
-              "item_equip_t4_suit_fire_natr01_edc_03"
-            ]
-          ],
-          "dps": 260325
-        },
-        {
-          "controlledId": "chr_0035_liino",
-          "memberIds": [
-            "chr_0032_lizhiyan",
-            "chr_0025_ardelia",
-            "chr_0035_liino",
-            "chr_0007_ikut"
-          ],
-          "weaponIds": [
-            "wpn_funnel_0016",
-            "wpn_funnel_0013",
-            "wpn_lance_0014",
-            "wpn_sword_0012"
-          ],
-          "gearIds": [
-            [
-              "item_equip_t4_suit_burst01_body_02",
-              "item_equip_t4_suit_burst01_hand_02",
-              "item_equip_t4_suit_burst01_edc_03",
-              "item_equip_t4_suit_fire_natr01_edc_04"
-            ],
-            [
-              "item_equip_t4_suit_usp02_body_01",
-              "item_equip_t4_suit_usp02_hand_02",
-              "item_equip_t4_suit_combo_cd01_edc_03",
-              "item_equip_t4_suit_usp02_edc_03"
-            ],
-            [
-              "item_equip_t4_parts_wuling02_body_06",
-              "item_equip_t4_suit_heal01_hand_03",
-              "item_equip_t4_suit_heal01_edc_03",
-              "item_equip_t4_suit_heal01_edc_03"
-            ],
-            [
-              "item_equip_t4_suit_atb01_body_05",
-              "item_equip_t4_parts_wuling02_hand_01",
-              "item_equip_t4_suit_atb01_edc_06",
-              "item_equip_t4_suit_atb01_edc_06"
-            ]
-          ],
-          "dps": 256420.4
-        },
-        {
-          "controlledId": "chr_0030_zhuangfy",
-          "memberIds": [
-            "chr_0013_aglina",
-            "chr_0035_liino",
-            "chr_0030_zhuangfy",
-            "chr_0007_ikut"
-          ],
-          "weaponIds": [
-            "wpn_funnel_0016",
-            "wpn_lance_0014",
-            "wpn_funnel_0015",
-            "wpn_sword_0012"
-          ],
-          "gearIds": [
-            [
-              "item_equip_t4_suit_usp02_body_03",
-              "item_equip_t4_suit_usp02_hand_03",
-              "item_equip_t4_suit_criti01_edc_04",
-              "item_equip_t4_suit_usp02_edc_03"
-            ],
-            [
-              "item_equip_t4_parts_wuling02_body_06",
-              "item_equip_t4_suit_heal01_hand_03",
-              "item_equip_t4_suit_heal01_edc_03",
-              "item_equip_t4_suit_heal01_edc_03"
-            ],
-            [
-              "item_equip_t4_suit_expend_spell01_body_02",
-              "item_equip_t4_suit_expend_spell01_hand_02",
-              "item_equip_t4_suit_expend_spell01_edc_02",
-              "item_equip_t4_suit_fire_natr01_edc_03"
-            ],
-            [
-              "item_equip_t4_suit_atb01_body_05",
-              "item_equip_t4_parts_wuling02_hand_01",
-              "item_equip_t4_suit_atb01_edc_06",
-              "item_equip_t4_suit_atb01_edc_06"
-            ]
-          ],
-          "dps": 255447.3
-        },
-        {
           "controlledId": "chr_0032_lizhiyan",
           "memberIds": [
             "chr_0032_lizhiyan",
-            "chr_0037_minghe",
-            "chr_0013_aglina",
-            "chr_0035_liino"
+            "chr_0040_sweetpie",
+            "chr_0035_liino",
+            "chr_0027_tangtang"
           ],
           "weaponIds": [
             "wpn_funnel_0016",
-            "wpn_sword_0025",
-            "wpn_funnel_0011",
-            "wpn_lance_0014"
+            "wpn_lance_0017",
+            "wpn_lance_0014",
+            "wpn_pistol_0011"
           ],
           "gearIds": [
             [
@@ -3890,25 +3848,67 @@
               "item_equip_t4_suit_burst01_edc_03"
             ],
             [
-              "item_equip_t4_suit_pulse_cryst01_body_02",
-              "item_equip_t4_suit_atb01_hand_02",
-              "item_equip_t4_suit_pulse_cryst01_edc_03",
-              "item_equip_t4_suit_pulse_cryst01_edc_03"
+              "item_equip_t4_parts_wuling02_body_01",
+              "item_equip_t4_suit_spellburst_hand_01",
+              "item_equip_t4_suit_spellburst_edc_01",
+              "item_equip_t4_suit_spellburst_edc_01"
+            ],
+            [
+              "item_equip_t4_parts_wuling02_body_06",
+              "item_equip_t4_suit_atb01_hand_05",
+              "item_equip_t4_suit_atb01_edc_08",
+              "item_equip_t4_suit_atb01_edc_08"
+            ],
+            [
+              "item_equip_t4_suit_attri01_body_05",
+              "item_equip_t4_suit_combo_cd01_hand_01",
+              "item_equip_t4_suit_combo_cd01_edc_01",
+              "item_equip_t4_suit_combo_cd01_edc_01"
+            ]
+          ],
+          "dps": 260861.7
+        },
+        {
+          "controlledId": "chr_0032_lizhiyan",
+          "memberIds": [
+            "chr_0032_lizhiyan",
+            "chr_0025_ardelia",
+            "chr_0035_liino",
+            "chr_0019_karin"
+          ],
+          "weaponIds": [
+            "wpn_funnel_0016",
+            "wpn_funnel_0013",
+            "wpn_lance_0014",
+            "wpn_sword_0012"
+          ],
+          "gearIds": [
+            [
+              "item_equip_t4_parts_wuling02_body_04",
+              "item_equip_t4_suit_burst01_hand_02",
+              "item_equip_t4_suit_burst01_edc_03",
+              "item_equip_t4_suit_burst01_edc_03"
+            ],
+            [
+              "item_equip_t4_suit_pulse_cryst01_body_01",
+              "item_equip_t4_suit_fire_natr01_hand_04",
+              "item_equip_t4_suit_fire_natr01_edc_03",
+              "item_equip_t4_suit_fire_natr01_edc_03"
             ],
             [
               "item_equip_t4_suit_usp02_body_03",
-              "item_equip_t4_suit_usp02_hand_03",
-              "item_equip_t4_suit_criti01_edc_04",
-              "item_equip_t4_suit_usp02_edc_03"
+              "item_equip_t4_parts_wuling02_hand_03",
+              "item_equip_t4_suit_usp02_edc_05",
+              "item_equip_t4_suit_usp02_edc_05"
             ],
             [
-              "item_equip_t4_suit_atb01_body_07",
-              "item_equip_t4_suit_atb01_hand_05",
-              "item_equip_t4_suit_atb01_edc_08",
-              "item_equip_t4_suit_pulse_cryst01_edc_03"
+              "item_equip_t4_suit_atb01_body_03",
+              "item_equip_t4_suit_atb01_hand_01",
+              "item_equip_t4_parts_wuling02_edc_02",
+              "item_equip_t4_suit_atb01_edc_04"
             ]
           ],
-          "dps": 255161.9
+          "dps": 258769.6
         },
         {
           "controlledId": "chr_0032_lizhiyan",
@@ -3932,10 +3932,10 @@
               "item_equip_t4_suit_burst01_edc_03"
             ],
             [
-              "item_equip_t4_suit_atb01_body_07",
-              "item_equip_t4_suit_atb01_hand_05",
-              "item_equip_t4_suit_atb01_edc_08",
-              "item_equip_t4_suit_pulse_cryst01_edc_03"
+              "item_equip_t4_suit_usp02_body_03",
+              "item_equip_t4_parts_wuling02_hand_03",
+              "item_equip_t4_suit_usp02_edc_05",
+              "item_equip_t4_suit_usp02_edc_05"
             ],
             [
               "item_equip_t4_suit_atk02_body_05",
@@ -3944,13 +3944,13 @@
               "item_equip_t4_suit_atk02_edc_05"
             ],
             [
-              "item_equip_t4_suit_atk02_body_05",
+              "item_equip_t4_suit_atb01_body_01",
               "item_equip_t4_parts_wuling01_hand_02",
-              "item_equip_t4_suit_atk02_edc_05",
-              "item_equip_t4_suit_atk02_edc_05"
+              "item_equip_t4_suit_atb01_edc_02",
+              "item_equip_t4_suit_atb01_edc_02"
             ]
           ],
-          "dps": 253267.9
+          "dps": 257545.6
         }
       ],
       "worstTeams": [
@@ -3997,48 +3997,6 @@
           "dps": 24478.3
         },
         {
-          "controlledId": "chr_0029_pograni",
-          "memberIds": [
-            "chr_0003_endminf",
-            "chr_0029_pograni",
-            "chr_0034_typhoea",
-            "chr_0023_antal"
-          ],
-          "weaponIds": [
-            "wpn_sword_0022",
-            "wpn_sword_0016",
-            "wpn_funnel_0019",
-            "wpn_funnel_0010"
-          ],
-          "gearIds": [
-            [
-              "item_equip_t4_suit_phy01_body_03",
-              "item_equip_t4_suit_poise01_hand_01",
-              "item_equip_t4_suit_phy01_edc_03",
-              "item_equip_t4_suit_phy01_edc_03"
-            ],
-            [
-              "item_equip_t4_parts_wuling02_body_06",
-              "item_equip_t4_suit_atk02_hand_02",
-              "item_equip_t4_suit_atk02_edc_01",
-              "item_equip_t4_suit_atk02_edc_01"
-            ],
-            [
-              "item_equip_t4_suit_spellburst_body_01",
-              "item_equip_t4_parts_wuling02_hand_06",
-              "item_equip_t4_suit_spellburst_edc_01",
-              "item_equip_t4_suit_spellburst_edc_01"
-            ],
-            [
-              "item_equip_t4_suit_usp02_body_05",
-              "item_equip_t4_suit_usp02_hand_01",
-              "item_equip_t4_suit_atk02_edc_05",
-              "item_equip_t4_suit_usp02_edc_01"
-            ]
-          ],
-          "dps": 25145.9
-        },
-        {
           "controlledId": "chr_0031_mifu",
           "memberIds": [
             "chr_0003_endminf",
@@ -4079,6 +4037,48 @@
             ]
           ],
           "dps": 25853
+        },
+        {
+          "controlledId": "chr_0034_typhoea",
+          "memberIds": [
+            "chr_0003_endminf",
+            "chr_0029_pograni",
+            "chr_0034_typhoea",
+            "chr_0023_antal"
+          ],
+          "weaponIds": [
+            "wpn_sword_0022",
+            "wpn_sword_0012",
+            "wpn_funnel_0019",
+            "wpn_funnel_0010"
+          ],
+          "gearIds": [
+            [
+              "item_equip_t4_suit_phy01_body_03",
+              "item_equip_t4_suit_poise01_hand_01",
+              "item_equip_t4_suit_phy01_edc_03",
+              "item_equip_t4_suit_phy01_edc_03"
+            ],
+            [
+              "item_equip_t4_suit_atb01_body_07",
+              "item_equip_t4_suit_poise01_hand_02",
+              "item_equip_t4_suit_atb01_edc_08",
+              "item_equip_t4_suit_atb01_edc_08"
+            ],
+            [
+              "item_equip_t4_suit_spellburst_body_01",
+              "item_equip_t4_parts_wuling02_hand_06",
+              "item_equip_t4_suit_spellburst_edc_01",
+              "item_equip_t4_suit_spellburst_edc_01"
+            ],
+            [
+              "item_equip_t4_suit_usp02_body_05",
+              "item_equip_t4_suit_usp02_hand_01",
+              "item_equip_t4_suit_atk02_edc_05",
+              "item_equip_t4_suit_usp02_edc_01"
+            ]
+          ],
+          "dps": 25989.4
         },
         {
           "controlledId": "chr_0031_mifu",
@@ -4289,48 +4289,6 @@
             ]
           ],
           "dps": 28235.5
-        },
-        {
-          "controlledId": "chr_0022_bounda",
-          "memberIds": [
-            "chr_0007_ikut",
-            "chr_0039_mimino",
-            "chr_0021_whiten",
-            "chr_0022_bounda"
-          ],
-          "weaponIds": [
-            "wpn_sword_0025",
-            "wpn_pistol_0011",
-            "wpn_lance_0011",
-            "wpn_pistol_0009"
-          ],
-          "gearIds": [
-            [
-              "item_equip_t4_suit_attri01_body_01",
-              "item_equip_t4_suit_attri01_hand_02",
-              "item_equip_t4_suit_attri01_edc_02",
-              "item_equip_t4_suit_fire_natr01_edc_02"
-            ],
-            [
-              "item_equip_t4_suit_atk02_body_01",
-              "item_equip_t4_suit_atb01_hand_02",
-              "item_equip_t4_suit_atk02_edc_01",
-              "item_equip_t4_suit_atk02_edc_01"
-            ],
-            [
-              "item_equip_t4_suit_usp02_body_03",
-              "item_equip_t4_suit_usp02_hand_06",
-              "item_equip_t4_suit_pulse_cryst01_edc_03",
-              "item_equip_t4_suit_usp02_edc_06"
-            ],
-            [
-              "item_equip_t4_suit_atb01_body_03",
-              "item_equip_t4_parts_wuling02_hand_06",
-              "item_equip_t4_suit_atb01_edc_04",
-              "item_equip_t4_suit_atb01_edc_04"
-            ]
-          ],
-          "dps": 28249.2
         },
         {
           "controlledId": "chr_0034_typhoea",
@@ -4583,6 +4541,48 @@
             ]
           ],
           "dps": 28988.4
+        },
+        {
+          "controlledId": "chr_0034_typhoea",
+          "memberIds": [
+            "chr_0009_azrila",
+            "chr_0034_typhoea",
+            "chr_0006_wolfgd",
+            "chr_0021_whiten"
+          ],
+          "weaponIds": [
+            "wpn_claym_0013",
+            "wpn_funnel_0019",
+            "wpn_pistol_0009",
+            "wpn_lance_0011"
+          ],
+          "gearIds": [
+            [
+              "item_equip_t4_suit_phy01_body_01",
+              "item_equip_t4_suit_usp02_hand_06",
+              "item_equip_t4_suit_usp02_edc_06",
+              "item_equip_t4_suit_usp02_edc_06"
+            ],
+            [
+              "item_equip_t4_suit_spellburst_body_01",
+              "item_equip_t4_parts_wuling02_hand_06",
+              "item_equip_t4_suit_spellburst_edc_01",
+              "item_equip_t4_suit_spellburst_edc_01"
+            ],
+            [
+              "item_equip_t4_suit_fire_natr01_body_01",
+              "item_equip_t4_suit_attri01_hand_01",
+              "item_equip_t4_suit_attri01_edc_07",
+              "item_equip_t4_suit_attri01_edc_07"
+            ],
+            [
+              "item_equip_t4_suit_atk02_body_04",
+              "item_equip_t4_suit_atb01_hand_02",
+              "item_equip_t4_suit_atk02_edc_05",
+              "item_equip_t4_suit_atk02_edc_05"
+            ]
+          ],
+          "dps": 29071.7
         }
       ],
       "bestUniquePilots": [
@@ -4614,19 +4614,19 @@
               "item_equip_t4_suit_fire_natr01_edc_03"
             ],
             [
-              "item_equip_t4_suit_atb01_body_02",
-              "item_equip_t4_suit_atb01_hand_04",
-              "item_equip_t4_suit_atb01_edc_03",
-              "item_equip_t4_suit_fire_natr01_edc_01"
+              "item_equip_t4_parts_wuling02_body_01",
+              "item_equip_t4_suit_spellburst_hand_01",
+              "item_equip_t4_suit_spellburst_edc_01",
+              "item_equip_t4_suit_spellburst_edc_01"
             ],
             [
-              "item_equip_t4_suit_usp02_body_03",
-              "item_equip_t4_parts_wuling02_hand_03",
-              "item_equip_t4_suit_usp02_edc_05",
-              "item_equip_t4_suit_usp02_edc_05"
+              "item_equip_t4_suit_atb01_body_07",
+              "item_equip_t4_suit_atb01_hand_05",
+              "item_equip_t4_suit_atb01_edc_08",
+              "item_equip_t4_suit_pulse_cryst01_edc_03"
             ]
           ],
-          "dps": 297230.3
+          "dps": 304815.3
         },
         {
           "controlledId": "chr_0030_zhuangfy",
@@ -4669,48 +4669,6 @@
             ]
           ],
           "dps": 280838.2
-        },
-        {
-          "controlledId": "chr_0035_liino",
-          "memberIds": [
-            "chr_0032_lizhiyan",
-            "chr_0025_ardelia",
-            "chr_0035_liino",
-            "chr_0007_ikut"
-          ],
-          "weaponIds": [
-            "wpn_funnel_0016",
-            "wpn_funnel_0013",
-            "wpn_lance_0014",
-            "wpn_sword_0012"
-          ],
-          "gearIds": [
-            [
-              "item_equip_t4_suit_burst01_body_02",
-              "item_equip_t4_suit_burst01_hand_02",
-              "item_equip_t4_suit_burst01_edc_03",
-              "item_equip_t4_suit_fire_natr01_edc_04"
-            ],
-            [
-              "item_equip_t4_suit_usp02_body_01",
-              "item_equip_t4_suit_usp02_hand_02",
-              "item_equip_t4_suit_combo_cd01_edc_03",
-              "item_equip_t4_suit_usp02_edc_03"
-            ],
-            [
-              "item_equip_t4_parts_wuling02_body_06",
-              "item_equip_t4_suit_heal01_hand_03",
-              "item_equip_t4_suit_heal01_edc_03",
-              "item_equip_t4_suit_heal01_edc_03"
-            ],
-            [
-              "item_equip_t4_suit_atb01_body_05",
-              "item_equip_t4_parts_wuling02_hand_01",
-              "item_equip_t4_suit_atb01_edc_06",
-              "item_equip_t4_suit_atb01_edc_06"
-            ]
-          ],
-          "dps": 256420.4
         },
         {
           "controlledId": "chr_0037_minghe",
@@ -4771,9 +4729,9 @@
           "gearIds": [
             [
               "item_equip_t4_suit_atb01_body_03",
-              "item_equip_t4_parts_wuling02_hand_06",
-              "item_equip_t4_suit_atb01_edc_04",
-              "item_equip_t4_suit_atb01_edc_04"
+              "item_equip_t4_suit_usp02_hand_04",
+              "item_equip_t4_suit_usp02_edc_05",
+              "item_equip_t4_suit_usp02_edc_05"
             ],
             [
               "item_equip_t4_parts_wuling02_body_04",
@@ -4782,10 +4740,10 @@
               "item_equip_t4_suit_fire_natr01_edc_02"
             ],
             [
-              "item_equip_t4_suit_usp02_body_03",
-              "item_equip_t4_parts_wuling02_hand_03",
-              "item_equip_t4_suit_usp02_edc_05",
-              "item_equip_t4_suit_usp02_edc_05"
+              "item_equip_t4_suit_atb01_body_07",
+              "item_equip_t4_suit_atb01_hand_05",
+              "item_equip_t4_suit_atb01_edc_08",
+              "item_equip_t4_suit_pulse_cryst01_edc_03"
             ],
             [
               "item_equip_t4_suit_atk02_body_05",
@@ -4794,7 +4752,7 @@
               "item_equip_t4_suit_atk02_edc_05"
             ]
           ],
-          "dps": 249692.8
+          "dps": 250741.8
         },
         {
           "controlledId": "chr_0034_typhoea",
@@ -4854,22 +4812,22 @@
           ],
           "gearIds": [
             [
-              "item_equip_t4_suit_combo_cd01_body_02",
-              "item_equip_t4_suit_combo_cd01_hand_02",
-              "item_equip_t4_suit_combo_cd01_edc_03",
-              "item_equip_t4_suit_fire_natr01_edc_04"
+              "item_equip_t4_parts_wuling02_body_04",
+              "item_equip_t4_suit_atb01_hand_03",
+              "item_equip_t4_suit_atb01_edc_03",
+              "item_equip_t4_suit_atb01_edc_03"
             ],
             [
-              "item_equip_t4_suit_usp02_body_01",
-              "item_equip_t4_suit_usp02_hand_02",
-              "item_equip_t4_suit_combo_cd01_edc_03",
-              "item_equip_t4_suit_usp02_edc_03"
+              "item_equip_t4_suit_pulse_cryst01_body_01",
+              "item_equip_t4_suit_fire_natr01_hand_04",
+              "item_equip_t4_suit_fire_natr01_edc_03",
+              "item_equip_t4_suit_fire_natr01_edc_03"
             ],
             [
-              "item_equip_t4_suit_atb01_body_07",
-              "item_equip_t4_suit_atb01_hand_05",
+              "item_equip_t4_suit_usp02_body_03",
+              "item_equip_t4_suit_usp02_hand_04",
               "item_equip_t4_suit_atb01_edc_08",
-              "item_equip_t4_suit_atb01_edc_08"
+              "item_equip_t4_suit_usp02_edc_05"
             ],
             [
               "item_equip_t4_suit_atb01_body_03",
@@ -4878,49 +4836,7 @@
               "item_equip_t4_suit_combo_cd01_edc_04"
             ]
           ],
-          "dps": 237986.9
-        },
-        {
-          "controlledId": "chr_0027_tangtang",
-          "memberIds": [
-            "chr_0032_lizhiyan",
-            "chr_0013_aglina",
-            "chr_0035_liino",
-            "chr_0027_tangtang"
-          ],
-          "weaponIds": [
-            "wpn_funnel_0016",
-            "wpn_funnel_0011",
-            "wpn_lance_0014",
-            "wpn_pistol_0011"
-          ],
-          "gearIds": [
-            [
-              "item_equip_t4_parts_wuling02_body_04",
-              "item_equip_t4_suit_atb01_hand_03",
-              "item_equip_t4_suit_atb01_edc_03",
-              "item_equip_t4_suit_atb01_edc_03"
-            ],
-            [
-              "item_equip_t4_parts_wuling02_body_06",
-              "item_equip_t4_suit_combo_cd01_hand_02",
-              "item_equip_t4_suit_combo_cd01_edc_03",
-              "item_equip_t4_suit_combo_cd01_edc_03"
-            ],
-            [
-              "item_equip_t4_parts_wuling02_body_06",
-              "item_equip_t4_suit_heal01_hand_03",
-              "item_equip_t4_suit_heal01_edc_03",
-              "item_equip_t4_suit_heal01_edc_03"
-            ],
-            [
-              "item_equip_t4_suit_attri01_body_05",
-              "item_equip_t4_suit_attri01_hand_02",
-              "item_equip_t4_suit_attri01_edc_07",
-              "item_equip_t4_suit_attri01_edc_07"
-            ]
-          ],
-          "dps": 225104.1
+          "dps": 241171.7
         },
         {
           "controlledId": "chr_0017_yvonne",
@@ -4938,22 +4854,22 @@
           ],
           "gearIds": [
             [
-              "item_equip_t4_suit_combo_cd01_body_02",
-              "item_equip_t4_suit_combo_cd01_hand_02",
-              "item_equip_t4_suit_combo_cd01_edc_03",
+              "item_equip_t4_suit_atb01_body_05",
+              "item_equip_t4_suit_atb01_hand_03",
+              "item_equip_t4_suit_atb01_edc_03",
               "item_equip_t4_suit_fire_natr01_edc_04"
             ],
             [
-              "item_equip_t4_suit_usp02_body_01",
-              "item_equip_t4_suit_usp02_hand_02",
-              "item_equip_t4_suit_combo_cd01_edc_03",
-              "item_equip_t4_suit_usp02_edc_03"
+              "item_equip_t4_suit_pulse_cryst01_body_01",
+              "item_equip_t4_suit_fire_natr01_hand_04",
+              "item_equip_t4_suit_fire_natr01_edc_03",
+              "item_equip_t4_suit_fire_natr01_edc_03"
             ],
             [
-              "item_equip_t4_suit_atb01_body_07",
-              "item_equip_t4_suit_atb01_hand_05",
-              "item_equip_t4_suit_atb01_edc_08",
-              "item_equip_t4_suit_pulse_cryst01_edc_03"
+              "item_equip_t4_suit_usp02_body_03",
+              "item_equip_t4_parts_wuling02_hand_03",
+              "item_equip_t4_suit_usp02_edc_05",
+              "item_equip_t4_suit_usp02_edc_05"
             ],
             [
               "item_equip_t4_suit_criti01_body_02",
@@ -4962,23 +4878,29 @@
               "item_equip_t4_suit_criti01_edc_03"
             ]
           ],
-          "dps": 222394.7
+          "dps": 227487.9
         },
         {
           "controlledId": "chr_0015_lifeng",
           "memberIds": [
+            "chr_0025_ardelia",
             "chr_0015_lifeng",
-            "chr_0029_pograni",
-            "chr_0028_wulfa",
-            "chr_0036_jsspsi"
+            "chr_0035_liino",
+            "chr_0029_pograni"
           ],
           "weaponIds": [
+            "wpn_funnel_0010",
             "wpn_lance_0012",
-            "wpn_sword_0012",
-            "wpn_sword_0022",
-            "wpn_claym_0018"
+            "wpn_lance_0014",
+            "wpn_sword_0016"
           ],
           "gearIds": [
+            [
+              "item_equip_t4_suit_combo_cd01_body_02",
+              "item_equip_t4_suit_burst01_hand_02",
+              "item_equip_t4_suit_combo_cd01_edc_03",
+              "item_equip_t4_suit_combo_cd01_edc_03"
+            ],
             [
               "item_equip_t4_suit_atb01_body_03",
               "item_equip_t4_suit_poise01_hand_02",
@@ -4986,25 +4908,61 @@
               "item_equip_t4_suit_poise01_edc_03"
             ],
             [
+              "item_equip_t4_suit_usp02_body_03",
+              "item_equip_t4_parts_wuling02_hand_03",
+              "item_equip_t4_suit_usp02_edc_05",
+              "item_equip_t4_suit_usp02_edc_05"
+            ],
+            [
               "item_equip_t4_suit_atb01_body_07",
               "item_equip_t4_suit_atb01_hand_05",
               "item_equip_t4_suit_atb01_edc_08",
               "item_equip_t4_suit_atb01_edc_08"
+            ]
+          ],
+          "dps": 219579.6
+        },
+        {
+          "controlledId": "chr_0035_liino",
+          "memberIds": [
+            "chr_0032_lizhiyan",
+            "chr_0033_camille",
+            "chr_0035_liino",
+            "chr_0007_ikut"
+          ],
+          "weaponIds": [
+            "wpn_funnel_0016",
+            "wpn_lance_0017",
+            "wpn_lance_0014",
+            "wpn_sword_0012"
+          ],
+          "gearIds": [
+            [
+              "item_equip_t4_parts_wuling02_body_04",
+              "item_equip_t4_suit_burst01_hand_02",
+              "item_equip_t4_suit_burst01_edc_03",
+              "item_equip_t4_suit_burst01_edc_03"
             ],
             [
               "item_equip_t4_suit_atb01_body_03",
-              "item_equip_t4_suit_combo_cd01_hand_01",
-              "item_equip_t4_suit_combo_cd01_edc_04",
-              "item_equip_t4_suit_combo_cd01_edc_04"
+              "item_equip_t4_suit_usp02_hand_04",
+              "item_equip_t4_suit_usp02_edc_05",
+              "item_equip_t4_suit_usp02_edc_05"
             ],
             [
-              "item_equip_t4_suit_usp02_body_05",
-              "item_equip_t4_suit_usp02_hand_01",
-              "item_equip_t4_suit_atk02_edc_05",
-              "item_equip_t4_suit_usp02_edc_01"
+              "item_equip_t4_parts_wuling02_body_06",
+              "item_equip_t4_suit_heal01_hand_03",
+              "item_equip_t4_suit_heal01_edc_03",
+              "item_equip_t4_suit_heal01_edc_03"
+            ],
+            [
+              "item_equip_t4_suit_atb01_body_05",
+              "item_equip_t4_suit_atb01_hand_03",
+              "item_equip_t4_suit_atb01_edc_06",
+              "item_equip_t4_suit_fire_natr01_edc_02"
             ]
           ],
-          "dps": 218411.8
+          "dps": 210781.7
         },
         {
           "controlledId": "chr_0026_lastrite",
@@ -5133,48 +5091,6 @@
           "dps": 200633.8
         },
         {
-          "controlledId": "chr_0019_karin",
-          "memberIds": [
-            "chr_0032_lizhiyan",
-            "chr_0013_aglina",
-            "chr_0035_liino",
-            "chr_0019_karin"
-          ],
-          "weaponIds": [
-            "wpn_funnel_0016",
-            "wpn_funnel_0008",
-            "wpn_lance_0014",
-            "wpn_sword_0012"
-          ],
-          "gearIds": [
-            [
-              "item_equip_t4_suit_burst01_body_02",
-              "item_equip_t4_suit_burst01_hand_02",
-              "item_equip_t4_suit_burst01_edc_03",
-              "item_equip_t4_suit_fire_natr01_edc_04"
-            ],
-            [
-              "item_equip_t4_parts_wuling02_body_06",
-              "item_equip_t4_suit_combo_cd01_hand_02",
-              "item_equip_t4_suit_combo_cd01_edc_03",
-              "item_equip_t4_suit_combo_cd01_edc_03"
-            ],
-            [
-              "item_equip_t4_suit_usp02_body_03",
-              "item_equip_t4_parts_wuling02_hand_03",
-              "item_equip_t4_suit_usp02_edc_05",
-              "item_equip_t4_suit_usp02_edc_05"
-            ],
-            [
-              "item_equip_t4_suit_atb01_body_03",
-              "item_equip_t4_suit_atb01_hand_01",
-              "item_equip_t4_parts_wuling02_edc_02",
-              "item_equip_t4_suit_atb01_edc_04"
-            ]
-          ],
-          "dps": 194840.9
-        },
-        {
           "controlledId": "chr_0013_aglina",
           "memberIds": [
             "chr_0013_aglina",
@@ -5215,6 +5131,90 @@
             ]
           ],
           "dps": 189103.2
+        },
+        {
+          "controlledId": "chr_0038_purrche",
+          "memberIds": [
+            "chr_0032_lizhiyan",
+            "chr_0033_camille",
+            "chr_0035_liino",
+            "chr_0038_purrche"
+          ],
+          "weaponIds": [
+            "wpn_funnel_0016",
+            "wpn_lance_0015",
+            "wpn_lance_0014",
+            "wpn_sword_0012"
+          ],
+          "gearIds": [
+            [
+              "item_equip_t4_suit_burst01_body_02",
+              "item_equip_t4_suit_burst01_hand_02",
+              "item_equip_t4_suit_burst01_edc_03",
+              "item_equip_t4_suit_fire_natr01_edc_04"
+            ],
+            [
+              "item_equip_t4_suit_atb01_body_03",
+              "item_equip_t4_parts_wuling02_hand_06",
+              "item_equip_t4_suit_atb01_edc_04",
+              "item_equip_t4_suit_atb01_edc_04"
+            ],
+            [
+              "item_equip_t4_suit_usp02_body_03",
+              "item_equip_t4_parts_wuling02_hand_03",
+              "item_equip_t4_suit_usp02_edc_05",
+              "item_equip_t4_suit_usp02_edc_05"
+            ],
+            [
+              "item_equip_t4_suit_crush_fracture_body_01",
+              "item_equip_t4_suit_crush_fracture_hand_01",
+              "item_equip_t4_parts_wuling02_edc_03",
+              "item_equip_t4_suit_crush_fracture_edc_01"
+            ]
+          ],
+          "dps": 181720
+        },
+        {
+          "controlledId": "chr_0027_tangtang",
+          "memberIds": [
+            "chr_0025_ardelia",
+            "chr_0035_liino",
+            "chr_0027_tangtang",
+            "chr_0012_avywen"
+          ],
+          "weaponIds": [
+            "wpn_funnel_0013",
+            "wpn_lance_0014",
+            "wpn_pistol_0011",
+            "wpn_lance_0011"
+          ],
+          "gearIds": [
+            [
+              "item_equip_t4_suit_combo_cd01_body_02",
+              "item_equip_t4_suit_burst01_hand_02",
+              "item_equip_t4_suit_combo_cd01_edc_03",
+              "item_equip_t4_suit_combo_cd01_edc_03"
+            ],
+            [
+              "item_equip_t4_suit_atb01_body_07",
+              "item_equip_t4_suit_atb01_hand_05",
+              "item_equip_t4_suit_atb01_edc_08",
+              "item_equip_t4_suit_pulse_cryst01_edc_03"
+            ],
+            [
+              "item_equip_t4_suit_attri01_body_05",
+              "item_equip_t4_suit_attri01_hand_02",
+              "item_equip_t4_suit_attri01_edc_07",
+              "item_equip_t4_suit_attri01_edc_07"
+            ],
+            [
+              "item_equip_t4_suit_usp02_body_03",
+              "item_equip_t4_suit_poise01_hand_02",
+              "item_equip_t4_suit_usp02_edc_05",
+              "item_equip_t4_suit_usp02_edc_05"
+            ]
+          ],
+          "dps": 176252.5
         }
       ],
       "worstUniquePilots": [
@@ -5261,7 +5261,7 @@
           "dps": 24478.3
         },
         {
-          "controlledId": "chr_0029_pograni",
+          "controlledId": "chr_0034_typhoea",
           "memberIds": [
             "chr_0003_endminf",
             "chr_0029_pograni",
@@ -5270,7 +5270,7 @@
           ],
           "weaponIds": [
             "wpn_sword_0022",
-            "wpn_sword_0016",
+            "wpn_sword_0012",
             "wpn_funnel_0019",
             "wpn_funnel_0010"
           ],
@@ -5282,10 +5282,10 @@
               "item_equip_t4_suit_phy01_edc_03"
             ],
             [
-              "item_equip_t4_parts_wuling02_body_06",
-              "item_equip_t4_suit_atk02_hand_02",
-              "item_equip_t4_suit_atk02_edc_01",
-              "item_equip_t4_suit_atk02_edc_01"
+              "item_equip_t4_suit_atb01_body_07",
+              "item_equip_t4_suit_poise01_hand_02",
+              "item_equip_t4_suit_atb01_edc_08",
+              "item_equip_t4_suit_atb01_edc_08"
             ],
             [
               "item_equip_t4_suit_spellburst_body_01",
@@ -5300,49 +5300,7 @@
               "item_equip_t4_suit_usp02_edc_01"
             ]
           ],
-          "dps": 25145.9
-        },
-        {
-          "controlledId": "chr_0034_typhoea",
-          "memberIds": [
-            "chr_0034_typhoea",
-            "chr_0023_antal",
-            "chr_0020_meurs",
-            "chr_0021_whiten"
-          ],
-          "weaponIds": [
-            "wpn_funnel_0019",
-            "wpn_funnel_0010",
-            "wpn_claym_0004",
-            "wpn_lance_0011"
-          ],
-          "gearIds": [
-            [
-              "item_equip_t4_suit_spellburst_body_01",
-              "item_equip_t4_parts_wuling02_hand_06",
-              "item_equip_t4_suit_spellburst_edc_01",
-              "item_equip_t4_suit_spellburst_edc_01"
-            ],
-            [
-              "item_equip_t4_suit_usp02_body_05",
-              "item_equip_t4_suit_usp02_hand_01",
-              "item_equip_t4_suit_atk02_edc_05",
-              "item_equip_t4_suit_usp02_edc_01"
-            ],
-            [
-              "item_equip_t4_suit_crush_fracture_body_01",
-              "item_equip_t4_suit_atb01_hand_02",
-              "item_equip_t4_suit_atb01_edc_03",
-              "item_equip_t4_suit_atb01_edc_03"
-            ],
-            [
-              "item_equip_t4_suit_usp02_body_03",
-              "item_equip_t4_suit_usp02_hand_06",
-              "item_equip_t4_suit_pulse_cryst01_edc_03",
-              "item_equip_t4_suit_usp02_edc_06"
-            ]
-          ],
-          "dps": 26401.3
+          "dps": 25989.4
         },
         {
           "controlledId": "chr_0009_azrila",
@@ -5387,48 +5345,6 @@
           "dps": 27359.5
         },
         {
-          "controlledId": "chr_0022_bounda",
-          "memberIds": [
-            "chr_0007_ikut",
-            "chr_0039_mimino",
-            "chr_0021_whiten",
-            "chr_0022_bounda"
-          ],
-          "weaponIds": [
-            "wpn_sword_0025",
-            "wpn_pistol_0011",
-            "wpn_lance_0011",
-            "wpn_pistol_0009"
-          ],
-          "gearIds": [
-            [
-              "item_equip_t4_suit_attri01_body_01",
-              "item_equip_t4_suit_attri01_hand_02",
-              "item_equip_t4_suit_attri01_edc_02",
-              "item_equip_t4_suit_fire_natr01_edc_02"
-            ],
-            [
-              "item_equip_t4_suit_atk02_body_01",
-              "item_equip_t4_suit_atb01_hand_02",
-              "item_equip_t4_suit_atk02_edc_01",
-              "item_equip_t4_suit_atk02_edc_01"
-            ],
-            [
-              "item_equip_t4_suit_usp02_body_03",
-              "item_equip_t4_suit_usp02_hand_06",
-              "item_equip_t4_suit_pulse_cryst01_edc_03",
-              "item_equip_t4_suit_usp02_edc_06"
-            ],
-            [
-              "item_equip_t4_suit_atb01_body_03",
-              "item_equip_t4_parts_wuling02_hand_06",
-              "item_equip_t4_suit_atb01_edc_04",
-              "item_equip_t4_suit_atb01_edc_04"
-            ]
-          ],
-          "dps": 28249.2
-        },
-        {
           "controlledId": "chr_0020_meurs",
           "memberIds": [
             "chr_0023_antal",
@@ -5469,6 +5385,48 @@
             ]
           ],
           "dps": 28620.6
+        },
+        {
+          "controlledId": "chr_0022_bounda",
+          "memberIds": [
+            "chr_0039_mimino",
+            "chr_0023_antal",
+            "chr_0021_whiten",
+            "chr_0022_bounda"
+          ],
+          "weaponIds": [
+            "wpn_pistol_0011",
+            "wpn_funnel_0010",
+            "wpn_lance_0010",
+            "wpn_pistol_0009"
+          ],
+          "gearIds": [
+            [
+              "item_equip_t4_suit_atk02_body_01",
+              "item_equip_t4_suit_atb01_hand_02",
+              "item_equip_t4_suit_atk02_edc_01",
+              "item_equip_t4_suit_atk02_edc_01"
+            ],
+            [
+              "item_equip_t4_suit_usp02_body_05",
+              "item_equip_t4_suit_usp02_hand_01",
+              "item_equip_t4_suit_atk02_edc_05",
+              "item_equip_t4_suit_usp02_edc_01"
+            ],
+            [
+              "item_equip_t4_suit_usp02_body_03",
+              "item_equip_t4_suit_usp02_hand_06",
+              "item_equip_t4_suit_pulse_cryst01_edc_03",
+              "item_equip_t4_suit_usp02_edc_06"
+            ],
+            [
+              "item_equip_t4_suit_atb01_body_03",
+              "item_equip_t4_parts_wuling02_hand_06",
+              "item_equip_t4_suit_atb01_edc_04",
+              "item_equip_t4_suit_atb01_edc_04"
+            ]
+          ],
+          "dps": 28988.4
         },
         {
           "controlledId": "chr_0026_lastrite",
@@ -5515,24 +5473,18 @@
         {
           "controlledId": "chr_0038_purrche",
           "memberIds": [
-            "chr_0039_mimino",
             "chr_0038_purrche",
             "chr_0023_antal",
+            "chr_0020_meurs",
             "chr_0021_whiten"
           ],
           "weaponIds": [
-            "wpn_pistol_0013",
             "wpn_sword_0012",
-            "wpn_funnel_0016",
+            "wpn_funnel_0010",
+            "wpn_claym_0004",
             "wpn_lance_0011"
           ],
           "gearIds": [
-            [
-              "item_equip_t4_suit_atk02_body_04",
-              "item_equip_t4_suit_usp02_hand_06",
-              "item_equip_t4_suit_usp02_edc_06",
-              "item_equip_t4_suit_usp02_edc_06"
-            ],
             [
               "item_equip_t4_suit_atk02_body_01",
               "item_equip_t4_parts_wuling01_hand_02",
@@ -5540,10 +5492,16 @@
               "item_equip_t4_suit_atk02_edc_01"
             ],
             [
-              "item_equip_t4_suit_atk02_body_05",
-              "item_equip_t4_suit_atk02_hand_03",
+              "item_equip_t4_suit_usp02_body_05",
+              "item_equip_t4_suit_usp02_hand_01",
               "item_equip_t4_suit_atk02_edc_05",
-              "item_equip_t4_suit_atk02_edc_05"
+              "item_equip_t4_suit_usp02_edc_01"
+            ],
+            [
+              "item_equip_t4_suit_crush_fracture_body_01",
+              "item_equip_t4_suit_atb01_hand_02",
+              "item_equip_t4_suit_atb01_edc_03",
+              "item_equip_t4_suit_atb01_edc_03"
             ],
             [
               "item_equip_t4_suit_usp02_body_03",
@@ -5552,7 +5510,7 @@
               "item_equip_t4_suit_usp02_edc_06"
             ]
           ],
-          "dps": 30308.1
+          "dps": 30538.1
         },
         {
           "controlledId": "chr_0013_aglina",
@@ -5767,24 +5725,18 @@
         {
           "controlledId": "chr_0014_aurora",
           "memberIds": [
-            "chr_0039_mimino",
             "chr_0014_aurora",
             "chr_0023_antal",
-            "chr_0021_whiten"
+            "chr_0021_whiten",
+            "chr_0022_bounda"
           ],
           "weaponIds": [
-            "wpn_pistol_0013",
             "wpn_claym_0004",
             "wpn_funnel_0010",
-            "wpn_lance_0011"
+            "wpn_lance_0010",
+            "wpn_pistol_0009"
           ],
           "gearIds": [
-            [
-              "item_equip_t4_suit_atk02_body_04",
-              "item_equip_t4_suit_usp02_hand_06",
-              "item_equip_t4_suit_usp02_edc_06",
-              "item_equip_t4_suit_usp02_edc_06"
-            ],
             [
               "item_equip_t4_parts_wuling02_body_05",
               "item_equip_t4_suit_heal01_hand_01",
@@ -5792,77 +5744,125 @@
               "item_equip_t4_suit_heal01_edc_03"
             ],
             [
-              "item_equip_t4_suit_atk02_body_05",
-              "item_equip_t4_suit_atk02_hand_03",
+              "item_equip_t4_suit_usp02_body_05",
+              "item_equip_t4_suit_usp02_hand_01",
               "item_equip_t4_suit_atk02_edc_05",
-              "item_equip_t4_suit_atk02_edc_05"
+              "item_equip_t4_suit_usp02_edc_01"
             ],
             [
               "item_equip_t4_suit_atk02_body_04",
               "item_equip_t4_suit_atb01_hand_02",
               "item_equip_t4_suit_atk02_edc_05",
               "item_equip_t4_suit_atk02_edc_05"
+            ],
+            [
+              "item_equip_t4_suit_atb01_body_03",
+              "item_equip_t4_parts_wuling02_hand_06",
+              "item_equip_t4_suit_atb01_edc_04",
+              "item_equip_t4_suit_atb01_edc_04"
             ]
           ],
-          "dps": 34227
+          "dps": 32839
         },
         {
-          "controlledId": "chr_0005_chen",
+          "controlledId": "chr_0029_pograni",
           "memberIds": [
-            "chr_0005_chen",
-            "chr_0039_mimino",
+            "chr_0029_pograni",
             "chr_0023_antal",
-            "chr_0021_whiten"
+            "chr_0021_whiten",
+            "chr_0022_bounda"
           ],
           "weaponIds": [
-            "wpn_sword_0022",
-            "wpn_pistol_0013",
+            "wpn_sword_0016",
             "wpn_funnel_0010",
-            "wpn_lance_0011"
+            "wpn_lance_0011",
+            "wpn_pistol_0009"
           ],
           "gearIds": [
             [
-              "item_equip_t4_suit_phy01_body_03",
-              "item_equip_t4_suit_combo_cd01_hand_01",
-              "item_equip_t4_suit_phy01_edc_03",
-              "item_equip_t4_suit_phy01_edc_03"
+              "item_equip_t4_parts_wuling02_body_06",
+              "item_equip_t4_suit_atk02_hand_02",
+              "item_equip_t4_suit_atk02_edc_01",
+              "item_equip_t4_suit_atk02_edc_01"
             ],
             [
-              "item_equip_t4_suit_atk02_body_04",
-              "item_equip_t4_suit_usp02_hand_06",
-              "item_equip_t4_suit_usp02_edc_06",
-              "item_equip_t4_suit_usp02_edc_06"
-            ],
-            [
-              "item_equip_t4_suit_atk02_body_05",
-              "item_equip_t4_suit_atk02_hand_03",
+              "item_equip_t4_suit_usp02_body_05",
+              "item_equip_t4_suit_usp02_hand_01",
               "item_equip_t4_suit_atk02_edc_05",
-              "item_equip_t4_suit_atk02_edc_05"
+              "item_equip_t4_suit_usp02_edc_01"
             ],
             [
               "item_equip_t4_suit_usp02_body_03",
               "item_equip_t4_suit_usp02_hand_06",
               "item_equip_t4_suit_pulse_cryst01_edc_03",
               "item_equip_t4_suit_usp02_edc_06"
+            ],
+            [
+              "item_equip_t4_suit_atb01_body_03",
+              "item_equip_t4_parts_wuling02_hand_06",
+              "item_equip_t4_suit_atb01_edc_04",
+              "item_equip_t4_suit_atb01_edc_04"
             ]
           ],
-          "dps": 34232.4
+          "dps": 33959
+        },
+        {
+          "controlledId": "chr_0004_pelica",
+          "memberIds": [
+            "chr_0039_mimino",
+            "chr_0004_pelica",
+            "chr_0023_antal",
+            "chr_0021_whiten"
+          ],
+          "weaponIds": [
+            "wpn_pistol_0011",
+            "wpn_funnel_0016",
+            "wpn_funnel_0010",
+            "wpn_lance_0011"
+          ],
+          "gearIds": [
+            [
+              "item_equip_t4_suit_atk02_body_01",
+              "item_equip_t4_suit_atb01_hand_02",
+              "item_equip_t4_suit_atk02_edc_01",
+              "item_equip_t4_suit_atk02_edc_01"
+            ],
+            [
+              "item_equip_t4_suit_pulse_cryst01_body_01",
+              "item_equip_t4_suit_pulse_cryst01_hand_01",
+              "item_equip_t4_suit_combo_cd01_edc_03",
+              "item_equip_t4_suit_pulse_cryst01_edc_02"
+            ],
+            [
+              "item_equip_t4_suit_usp02_body_05",
+              "item_equip_t4_parts_wuling02_hand_01",
+              "item_equip_t4_suit_usp02_edc_01",
+              "item_equip_t4_suit_usp02_edc_01"
+            ],
+            [
+              "item_equip_t4_suit_phy01_body_01",
+              "item_equip_t4_suit_atb01_hand_02",
+              "item_equip_t4_suit_phy01_edc_04",
+              "item_equip_t4_suit_phy01_edc_04"
+            ]
+          ],
+          "dps": 34279.4
         }
       ],
       "analytics": {
         "bellCurve": {
           "min": 24478,
-          "p01": 38377,
-          "p05": 46916,
-          "p10": 53107,
-          "p25": 65657,
-          "median": 83181,
-          "mean": 87944,
-          "p75": 104867,
-          "p90": 128800,
-          "p95": 145444,
-          "p99": 180707,
-          "max": 297230,
+          "p01": 38549,
+          "p05": 47278,
+          "p10": 53373,
+          "p25": 65839,
+          "median": 83294,
+          "mean": 88166,
+          "p75": 105060,
+          "p90": 129247,
+          "p95": 145969,
+          "p99": 182054,
+          "max": 304815,
           "histogram": [
             {
               "min": 10000,
@@ -5872,127 +5872,127 @@
             {
               "min": 20000,
               "max": 30000,
-              "count": 21
+              "count": 20
             },
             {
               "min": 30000,
               "max": 40000,
-              "count": 869
+              "count": 824
             },
             {
               "min": 40000,
               "max": 50000,
-              "count": 3383
+              "count": 3295
             },
             {
               "min": 50000,
               "max": 60000,
-              "count": 6129
+              "count": 6072
             },
             {
               "min": 60000,
               "max": 70000,
-              "count": 7887
+              "count": 7916
             },
             {
               "min": 70000,
               "max": 80000,
-              "count": 8524
+              "count": 8562
             },
             {
               "min": 80000,
               "max": 90000,
-              "count": 8046
+              "count": 8119
             },
             {
               "min": 90000,
               "max": 100000,
-              "count": 6584
+              "count": 6577
             },
             {
               "min": 100000,
               "max": 110000,
-              "count": 5253
+              "count": 5246
             },
             {
               "min": 110000,
               "max": 120000,
-              "count": 3780
+              "count": 3775
             },
             {
               "min": 120000,
               "max": 130000,
-              "count": 2825
+              "count": 2785
             },
             {
               "min": 130000,
               "max": 140000,
-              "count": 1881
+              "count": 1900
             },
             {
               "min": 140000,
               "max": 150000,
-              "count": 1312
+              "count": 1331
             },
             {
               "min": 150000,
               "max": 160000,
-              "count": 890
+              "count": 894
             },
             {
               "min": 160000,
               "max": 170000,
-              "count": 507
+              "count": 539
             },
             {
               "min": 170000,
               "max": 180000,
-              "count": 403
+              "count": 397
             },
             {
               "min": 180000,
               "max": 190000,
-              "count": 238
+              "count": 255
             },
             {
               "min": 190000,
               "max": 200000,
-              "count": 160
+              "count": 174
             },
             {
               "min": 200000,
               "max": 210000,
-              "count": 86
+              "count": 91
             },
             {
               "min": 210000,
               "max": 220000,
-              "count": 51
+              "count": 55
             },
             {
               "min": 220000,
               "max": 230000,
-              "count": 24
+              "count": 22
             },
             {
               "min": 230000,
               "max": 240000,
-              "count": 22
+              "count": 24
             },
             {
               "min": 240000,
               "max": 250000,
-              "count": 12
+              "count": 11
             },
             {
               "min": 250000,
               "max": 260000,
-              "count": 7
+              "count": 8
             },
             {
               "min": 260000,
               "max": 270000,
-              "count": 4
+              "count": 5
             },
             {
               "min": 270000,
@@ -6002,12 +6002,17 @@
             {
               "min": 280000,
               "max": 290000,
-              "count": 1
+              "count": 2
             },
             {
               "min": 290000,
               "max": 300000,
-              "count": 2
+              "count": 1
+            },
+            {
+              "min": 300000,
+              "max": 310000,
+              "count": 1
             }
           ]
         },
@@ -6017,11 +6022,11 @@
             "name": "Liino",
             "rarity": 6,
             "element": "Electric",
-            "avgDps": 111647,
-            "bestDps": 297230,
-            "worstDps": 36514,
-            "pilotPct": 21.1,
-            "top100Count": 85,
+            "avgDps": 112573,
+            "bestDps": 304815,
+            "worstDps": 35897,
+            "pilotPct": 21.9,
+            "top100Count": 87,
             "bottom100Count": 0
           },
           {
@@ -6029,10 +6034,10 @@
             "name": "Arcane",
             "rarity": 6,
             "element": "Nature",
-            "avgDps": 110914,
-            "bestDps": 297230,
-            "worstDps": 49112,
-            "pilotPct": 33.8,
+            "avgDps": 111251,
+            "bestDps": 304815,
+            "worstDps": 50319,
+            "pilotPct": 35.5,
             "top100Count": 54,
             "bottom100Count": 0
           },
@@ -6041,11 +6046,11 @@
             "name": "Rossi",
             "rarity": 6,
             "element": "Physical",
-            "avgDps": 108603,
-            "bestDps": 237987,
+            "avgDps": 108775,
+            "bestDps": 241172,
             "worstDps": 38889,
-            "pilotPct": 72.6,
-            "top100Count": 9,
+            "pilotPct": 72.7,
+            "top100Count": 10,
             "bottom100Count": 0
           },
           {
@@ -6053,11 +6058,11 @@
             "name": "Laevatain",
             "rarity": 6,
             "element": "Heat",
-            "avgDps": 103911,
-            "bestDps": 249693,
+            "avgDps": 103893,
+            "bestDps": 250742,
             "worstDps": 47476,
-            "pilotPct": 98.9,
-            "top100Count": 8,
+            "pilotPct": 98.8,
+            "top100Count": 7,
             "bottom100Count": 0
           },
           {
@@ -6065,11 +6070,11 @@
             "name": "Argent Flow",
             "rarity": 6,
             "element": "Electric",
-            "avgDps": 103835,
+            "avgDps": 103622,
             "bestDps": 291102,
             "worstDps": 46253,
-            "pilotPct": 35.4,
-            "top100Count": 30,
+            "pilotPct": 39.2,
+            "top100Count": 28,
             "bottom100Count": 0
           },
           {
@@ -6077,11 +6082,11 @@
             "name": "Ardelia",
             "rarity": 6,
             "element": "Nature",
-            "avgDps": 102790,
-            "bestDps": 297230,
+            "avgDps": 102523,
+            "bestDps": 304815,
             "worstDps": 41313,
-            "pilotPct": 17,
-            "top100Count": 32,
+            "pilotPct": 21.3,
+            "top100Count": 31,
             "bottom100Count": 0
           },
           {
@@ -6089,10 +6094,10 @@
             "name": "Si",
             "rarity": 6,
             "element": "Cryo",
-            "avgDps": 101582,
-            "bestDps": 253268,
-            "worstDps": 37839,
-            "pilotPct": 19.1,
+            "avgDps": 101355,
+            "bestDps": 257546,
+            "worstDps": 38038,
+            "pilotPct": 19.7,
             "top100Count": 14,
             "bottom100Count": 0
           },
@@ -6101,23 +6106,11 @@
             "name": "Zhuang Fangyi",
             "rarity": 6,
             "element": "Electric",
-            "avgDps": 100794,
-            "bestDps": 280838,
+            "avgDps": 100972,
+            "bestDps": 284769,
             "worstDps": 40542,
-            "pilotPct": 51.2,
-            "top100Count": 36,
-            "bottom100Count": 0
-          },
-          {
-            "id": "chr_0027_tangtang",
-            "name": "Tangtang",
-            "rarity": 6,
-            "element": "Cryo",
-            "avgDps": 95930,
-            "bestDps": 248055,
-            "worstDps": 38883,
-            "pilotPct": 32.6,
-            "top100Count": 5,
+            "pilotPct": 50.3,
+            "top100Count": 35,
             "bottom100Count": 0
           },
           {
@@ -6125,11 +6118,23 @@
             "name": "Alesh",
             "rarity": 5,
             "element": "Cryo",
-            "avgDps": 95868,
+            "avgDps": 96575,
             "bestDps": 274336,
             "worstDps": 37085,
-            "pilotPct": 1.3,
+            "pilotPct": 1.2,
             "top100Count": 15,
+            "bottom100Count": 0
+          },
+          {
+            "id": "chr_0027_tangtang",
+            "name": "Tangtang",
+            "rarity": 6,
+            "element": "Cryo",
+            "avgDps": 96357,
+            "bestDps": 260862,
+            "worstDps": 38895,
+            "pilotPct": 29.7,
+            "top100Count": 5,
             "bottom100Count": 0
           },
           {
@@ -6137,10 +6142,10 @@
             "name": "Kay",
             "rarity": 6,
             "element": "Nature",
-            "avgDps": 95710,
-            "bestDps": 297230,
+            "avgDps": 96208,
+            "bestDps": 304815,
             "worstDps": 33805,
-            "pilotPct": 1.3,
+            "pilotPct": 1.2,
             "top100Count": 23,
             "bottom100Count": 0
           },
@@ -6149,11 +6154,11 @@
             "name": "Lifeng",
             "rarity": 6,
             "element": "Physical",
-            "avgDps": 95344,
-            "bestDps": 218412,
+            "avgDps": 95300,
+            "bestDps": 219580,
             "worstDps": 47830,
-            "pilotPct": 69.2,
-            "top100Count": 1,
+            "pilotPct": 68.6,
+            "top100Count": 2,
             "bottom100Count": 0
           },
           {
@@ -6161,10 +6166,10 @@
             "name": "Camille",
             "rarity": 6,
             "element": "Heat",
-            "avgDps": 94499,
+            "avgDps": 94918,
             "bestDps": 263477,
             "worstDps": 28944,
-            "pilotPct": 27.9,
+            "pilotPct": 27.4,
             "top100Count": 14,
             "bottom100Count": 2
           },
@@ -6173,11 +6178,11 @@
             "name": "Yvonne",
             "rarity": 6,
             "element": "Cryo",
-            "avgDps": 94352,
-            "bestDps": 222395,
+            "avgDps": 94145,
+            "bestDps": 227488,
             "worstDps": 42413,
-            "pilotPct": 86,
-            "top100Count": 4,
+            "pilotPct": 85.2,
+            "top100Count": 3,
             "bottom100Count": 0
           },
           {
@@ -6185,11 +6190,11 @@
             "name": "Pogranichnik",
             "rarity": 6,
             "element": "Physical",
-            "avgDps": 93257,
-            "bestDps": 237987,
-            "worstDps": 25146,
-            "pilotPct": 9.8,
-            "top100Count": 9,
+            "avgDps": 93982,
+            "bestDps": 241172,
+            "worstDps": 25989,
+            "pilotPct": 8.6,
+            "top100Count": 11,
             "bottom100Count": 7
           },
           {
@@ -6197,10 +6202,10 @@
             "name": "Gilberta",
             "rarity": 6,
             "element": "Nature",
-            "avgDps": 90286,
-            "bestDps": 260325,
+            "avgDps": 90739,
+            "bestDps": 261736,
             "worstDps": 30709,
-            "pilotPct": 6.7,
+            "pilotPct": 6.4,
             "top100Count": 11,
             "bottom100Count": 5
           },
@@ -6209,46 +6214,46 @@
             "name": "Xaihi",
             "rarity": 5,
             "element": "Cryo",
-            "avgDps": 89020,
+            "avgDps": 89157,
             "bestDps": 279176,
             "worstDps": 30844,
-            "pilotPct": 1,
-            "top100Count": 9,
-            "bottom100Count": 11
+            "pilotPct": 0.9,
+            "top100Count": 8,
+            "bottom100Count": 9
           },
           {
             "id": "chr_0007_ikut",
             "name": "Arclight",
             "rarity": 5,
             "element": "Electric",
-            "avgDps": 87998,
+            "avgDps": 88519,
             "bestDps": 280838,
-            "worstDps": 28249,
+            "worstDps": 29240,
             "pilotPct": 0,
-            "top100Count": 23,
-            "bottom100Count": 7
+            "top100Count": 24,
+            "bottom100Count": 6
           },
           {
             "id": "chr_0019_karin",
             "name": "Akekuri",
             "rarity": 4,
             "element": "Heat",
-            "avgDps": 86510,
-            "bestDps": 252527,
-            "worstDps": 30580,
-            "pilotPct": 1.1,
+            "avgDps": 87241,
+            "bestDps": 258770,
+            "worstDps": 30604,
+            "pilotPct": 0.9,
             "top100Count": 6,
-            "bottom100Count": 2
+            "bottom100Count": 3
           },
           {
             "id": "chr_0012_avywen",
             "name": "Avywenna",
             "rarity": 5,
             "element": "Electric",
-            "avgDps": 84923,
-            "bestDps": 232674,
+            "avgDps": 85167,
+            "bestDps": 238134,
             "worstDps": 36655,
-            "pilotPct": 0,
+            "pilotPct": 0.1,
             "top100Count": 4,
             "bottom100Count": 0
           },
@@ -6257,22 +6262,22 @@
             "name": "Last Rite",
             "rarity": 6,
             "element": "Cryo",
-            "avgDps": 84421,
+            "avgDps": 84662,
             "bestDps": 208426,
             "worstDps": 26138,
-            "pilotPct": 67.2,
+            "pilotPct": 67.4,
             "top100Count": 0,
-            "bottom100Count": 7
+            "bottom100Count": 6
           },
           {
             "id": "chr_0003_endminf",
             "name": "Endministrator",
             "rarity": 6,
             "element": "Physical",
-            "avgDps": 80906,
+            "avgDps": 81024,
             "bestDps": 192908,
             "worstDps": 24478,
-            "pilotPct": 3.4,
+            "pilotPct": 3.5,
             "top100Count": 0,
             "bottom100Count": 10
           },
@@ -6281,10 +6286,10 @@
             "name": "Perlica",
             "rarity": 5,
             "element": "Electric",
-            "avgDps": 79119,
+            "avgDps": 78956,
             "bestDps": 236078,
             "worstDps": 30823,
-            "pilotPct": 6.9,
+            "pilotPct": 6.6,
             "top100Count": 2,
             "bottom100Count": 5
           },
@@ -6293,22 +6298,22 @@
             "name": "Wulfgard",
             "rarity": 5,
             "element": "Heat",
-            "avgDps": 78074,
+            "avgDps": 78099,
             "bestDps": 205165,
             "worstDps": 29072,
-            "pilotPct": 10.8,
+            "pilotPct": 10.3,
             "top100Count": 0,
-            "bottom100Count": 12
+            "bottom100Count": 14
           },
           {
             "id": "chr_0038_purrche",
             "name": "Purrchena",
             "rarity": 5,
             "element": "Physical",
-            "avgDps": 77199,
+            "avgDps": 77669,
             "bestDps": 218353,
-            "worstDps": 30308,
-            "pilotPct": 16.3,
+            "worstDps": 30538,
+            "pilotPct": 16.9,
             "top100Count": 2,
             "bottom100Count": 8
           },
@@ -6317,130 +6322,130 @@
             "name": "Mimino",
             "rarity": 5,
             "element": "Physical",
-            "avgDps": 76974,
-            "bestDps": 201430,
+            "avgDps": 77310,
+            "bestDps": 204912,
             "worstDps": 26674,
             "pilotPct": 0.1,
             "top100Count": 0,
-            "bottom100Count": 28
-          },
-          {
-            "id": "chr_0005_chen",
-            "name": "Chen Qianyu",
-            "rarity": 5,
-            "element": "Physical",
-            "avgDps": 76847,
-            "bestDps": 191545,
-            "worstDps": 31402,
-            "pilotPct": 11.8,
-            "top100Count": 0,
-            "bottom100Count": 2
+            "bottom100Count": 29
           },
           {
             "id": "chr_0022_bounda",
             "name": "Fluorite",
             "rarity": 4,
             "element": "Nature",
-            "avgDps": 76743,
-            "bestDps": 209908,
-            "worstDps": 28249,
-            "pilotPct": 13.5,
+            "avgDps": 76956,
+            "bestDps": 210145,
+            "worstDps": 28621,
+            "pilotPct": 12.3,
             "top100Count": 0,
-            "bottom100Count": 19
+            "bottom100Count": 17
+          },
+          {
+            "id": "chr_0005_chen",
+            "name": "Chen Qianyu",
+            "rarity": 5,
+            "element": "Physical",
+            "avgDps": 76517,
+            "bestDps": 191545,
+            "worstDps": 31402,
+            "pilotPct": 11.9,
+            "top100Count": 0,
+            "bottom100Count": 3
           },
           {
             "id": "chr_0023_antal",
             "name": "Antal",
             "rarity": 4,
             "element": "Electric",
-            "avgDps": 76169,
+            "avgDps": 76486,
             "bestDps": 238255,
-            "worstDps": 25146,
-            "pilotPct": 3.7,
+            "worstDps": 25853,
+            "pilotPct": 3.2,
             "top100Count": 2,
-            "bottom100Count": 55
+            "bottom100Count": 54
           },
           {
             "id": "chr_0014_aurora",
             "name": "Snowshine",
             "rarity": 5,
             "element": "Cryo",
-            "avgDps": 74916,
+            "avgDps": 75342,
             "bestDps": 208582,
-            "worstDps": 29526,
-            "pilotPct": 2.7,
+            "worstDps": 29941,
+            "pilotPct": 3,
             "top100Count": 0,
-            "bottom100Count": 11
+            "bottom100Count": 12
           },
           {
             "id": "chr_0034_typhoea",
             "name": "Typhoeus",
             "rarity": 6,
             "element": "Nature",
-            "avgDps": 74320,
+            "avgDps": 74391,
             "bestDps": 242347,
             "worstDps": 24478,
-            "pilotPct": 41.3,
+            "pilotPct": 40.6,
             "top100Count": 2,
-            "bottom100Count": 57
+            "bottom100Count": 58
           },
           {
             "id": "chr_0031_mifu",
             "name": "Mi Fu",
             "rarity": 6,
             "element": "Physical",
-            "avgDps": 74173,
+            "avgDps": 74348,
             "bestDps": 165600,
             "worstDps": 24478,
-            "pilotPct": 49.4,
+            "pilotPct": 49.9,
             "top100Count": 0,
             "bottom100Count": 13
-          },
-          {
-            "id": "chr_0018_dapan",
-            "name": "Da Pan",
-            "rarity": 5,
-            "element": "Physical",
-            "avgDps": 73468,
-            "bestDps": 171482,
-            "worstDps": 30224,
-            "pilotPct": 16.3,
-            "top100Count": 0,
-            "bottom100Count": 4
           },
           {
             "id": "chr_0020_meurs",
             "name": "Catcher",
             "rarity": 4,
             "element": "Physical",
-            "avgDps": 73212,
+            "avgDps": 73365,
             "bestDps": 197442,
             "worstDps": 26401,
-            "pilotPct": 23.5,
+            "pilotPct": 23,
             "top100Count": 0,
-            "bottom100Count": 32
+            "bottom100Count": 34
+          },
+          {
+            "id": "chr_0018_dapan",
+            "name": "Da Pan",
+            "rarity": 5,
+            "element": "Physical",
+            "avgDps": 73337,
+            "bestDps": 171482,
+            "worstDps": 30224,
+            "pilotPct": 16.7,
+            "top100Count": 0,
+            "bottom100Count": 4
           },
           {
             "id": "chr_0009_azrila",
             "name": "Ember",
             "rarity": 6,
             "element": "Heat",
-            "avgDps": 71151,
+            "avgDps": 71443,
             "bestDps": 175009,
             "worstDps": 27360,
-            "pilotPct": 46.2,
+            "pilotPct": 44.5,
             "top100Count": 0,
-            "bottom100Count": 32
+            "bottom100Count": 30
           },
           {
             "id": "chr_0021_whiten",
             "name": "Estella",
             "rarity": 4,
             "element": "Cryo",
-            "avgDps": 70526,
+            "avgDps": 70789,
             "bestDps": 177042,
             "worstDps": 24478,
-            "pilotPct": 0.7,
+            "pilotPct": 0.5,
             "top100Count": 0,
             "bottom100Count": 71
           }
@@ -6451,17 +6456,17 @@
             "bId": "chr_0028_wulfa",
             "aName": "Pogranichnik",
             "bName": "Rossi",
-            "pairAvgDps": 148297,
-            "synergyLift": 34381,
-            "bestDps": 237987
+            "pairAvgDps": 149653,
+            "synergyLift": 35062,
+            "bestDps": 241172
           },
           {
             "aId": "chr_0026_lastrite",
             "bId": "chr_0011_seraph",
             "aName": "Last Rite",
             "bName": "Xaihi",
-            "pairAvgDps": 118765,
-            "synergyLift": 33268,
+            "pairAvgDps": 118848,
+            "synergyLift": 33195,
             "bestDps": 208426
           },
           {
@@ -6469,35 +6474,35 @@
             "bId": "chr_0029_pograni",
             "aName": "Lifeng",
             "bName": "Pogranichnik",
-            "pairAvgDps": 131840,
-            "synergyLift": 31183,
-            "bestDps": 218412
-          },
-          {
-            "aId": "chr_0017_yvonne",
-            "bId": "chr_0011_seraph",
-            "aName": "Yvonne",
-            "bName": "Xaihi",
-            "pairAvgDps": 122703,
-            "synergyLift": 27275,
-            "bestDps": 218464
+            "pairAvgDps": 132688,
+            "synergyLift": 31572,
+            "bestDps": 219580
           },
           {
             "aId": "chr_0035_liino",
             "bId": "chr_0030_zhuangfy",
             "aName": "Liino",
             "bName": "Zhuang Fangyi",
-            "pairAvgDps": 151573,
-            "synergyLift": 27077,
-            "bestDps": 280838
+            "pairAvgDps": 152487,
+            "synergyLift": 27108,
+            "bestDps": 284769
+          },
+          {
+            "aId": "chr_0017_yvonne",
+            "bId": "chr_0011_seraph",
+            "aName": "Yvonne",
+            "bName": "Xaihi",
+            "pairAvgDps": 122127,
+            "synergyLift": 26991,
+            "bestDps": 218464
           },
           {
             "aId": "chr_0035_liino",
             "bId": "chr_0007_ikut",
             "aName": "Liino",
             "bName": "Arclight",
-            "pairAvgDps": 137020,
-            "synergyLift": 25319,
+            "pairAvgDps": 138169,
+            "synergyLift": 25243,
             "bestDps": 280838
           },
           {
@@ -6505,26 +6510,26 @@
             "bId": "chr_0016_laevat",
             "aName": "Camille",
             "bName": "Laevatain",
-            "pairAvgDps": 135220,
-            "synergyLift": 24754,
-            "bestDps": 249693
+            "pairAvgDps": 135563,
+            "synergyLift": 24917,
+            "bestDps": 250742
           },
           {
             "aId": "chr_0032_lizhiyan",
             "bId": "chr_0040_sweetpie",
             "aName": "Arcane",
             "bName": "Kay",
-            "pairAvgDps": 140838,
-            "synergyLift": 22158,
-            "bestDps": 297230
+            "pairAvgDps": 141285,
+            "synergyLift": 21992,
+            "bestDps": 304815
           },
           {
             "aId": "chr_0029_pograni",
             "bId": "chr_0005_chen",
             "aName": "Pogranichnik",
             "bName": "Chen Qianyu",
-            "pairAvgDps": 102730,
-            "synergyLift": 20570,
+            "pairAvgDps": 103301,
+            "synergyLift": 20968,
             "bestDps": 191545
           },
           {
@@ -6532,8 +6537,8 @@
             "bId": "chr_0007_ikut",
             "aName": "Zhuang Fangyi",
             "bName": "Arclight",
-            "pairAvgDps": 121080,
-            "synergyLift": 20233,
+            "pairAvgDps": 121159,
+            "synergyLift": 19834,
             "bestDps": 280838
           },
           {
@@ -6541,8 +6546,8 @@
             "bId": "chr_0036_jsspsi",
             "aName": "Last Rite",
             "bName": "Si",
-            "pairAvgDps": 117564,
-            "synergyLift": 19504,
+            "pairAvgDps": 117399,
+            "synergyLift": 19548,
             "bestDps": 200043
           },
           {
@@ -6550,8 +6555,8 @@
             "bId": "chr_0027_tangtang",
             "aName": "Last Rite",
             "bName": "Tangtang",
-            "pairAvgDps": 111260,
-            "synergyLift": 18853,
+            "pairAvgDps": 112046,
+            "synergyLift": 19193,
             "bestDps": 200043
           },
           {
@@ -6559,27 +6564,27 @@
             "bId": "chr_0039_mimino",
             "aName": "Pogranichnik",
             "bName": "Mimino",
-            "pairAvgDps": 100903,
-            "synergyLift": 18617,
-            "bestDps": 196567
+            "pairAvgDps": 101736,
+            "synergyLift": 18609,
+            "bestDps": 201750
           },
           {
             "aId": "chr_0025_ardelia",
             "bId": "chr_0035_liino",
             "aName": "Ardelia",
             "bName": "Liino",
-            "pairAvgDps": 143239,
-            "synergyLift": 16746,
-            "bestDps": 297230
+            "pairAvgDps": 144807,
+            "synergyLift": 17877,
+            "bestDps": 304815
           },
           {
             "aId": "chr_0016_laevat",
             "bId": "chr_0019_karin",
             "aName": "Laevatain",
             "bName": "Akekuri",
-            "pairAvgDps": 118403,
-            "synergyLift": 15926,
-            "bestDps": 212565
+            "pairAvgDps": 119051,
+            "synergyLift": 16082,
+            "bestDps": 213662
           }
         ],
         "worstDuos": [
@@ -6588,8 +6593,8 @@
             "bId": "chr_0017_yvonne",
             "aName": "Laevatain",
             "bName": "Yvonne",
-            "pairAvgDps": 91577,
-            "synergyLift": -18742,
+            "pairAvgDps": 91293,
+            "synergyLift": -18580,
             "bestDps": 158506
           },
           {
@@ -6597,8 +6602,8 @@
             "bId": "chr_0017_yvonne",
             "aName": "Rossi",
             "bName": "Yvonne",
-            "pairAvgDps": 100276,
-            "synergyLift": -14735,
+            "pairAvgDps": 100034,
+            "synergyLift": -14720,
             "bestDps": 172509
           },
           {
@@ -6606,8 +6611,8 @@
             "bId": "chr_0026_lastrite",
             "aName": "Laevatain",
             "bName": "Last Rite",
-            "pairAvgDps": 86525,
-            "synergyLift": -13864,
+            "pairAvgDps": 86655,
+            "synergyLift": -13734,
             "bestDps": 155690
           },
           {
@@ -6615,8 +6620,8 @@
             "bId": "chr_0031_mifu",
             "aName": "Liino",
             "bName": "Mi Fu",
-            "pairAvgDps": 85461,
-            "synergyLift": -12416,
+            "pairAvgDps": 85914,
+            "synergyLift": -12841,
             "bestDps": 158993
           },
           {
@@ -6624,8 +6629,8 @@
             "bId": "chr_0035_liino",
             "aName": "Ember",
             "bName": "Liino",
-            "pairAvgDps": 84033,
-            "synergyLift": -10821,
+            "pairAvgDps": 84586,
+            "synergyLift": -11264,
             "bestDps": 175009
           },
           {
@@ -6633,8 +6638,8 @@
             "bId": "chr_0029_pograni",
             "aName": "Liino",
             "bName": "Pogranichnik",
-            "pairAvgDps": 106383,
-            "synergyLift": -10577,
+            "pairAvgDps": 107460,
+            "synergyLift": -10930,
             "bestDps": 235636
           },
           {
@@ -6642,81 +6647,81 @@
             "bId": "chr_0015_lifeng",
             "aName": "Laevatain",
             "bName": "Lifeng",
-            "pairAvgDps": 100875,
-            "synergyLift": -10436,
+            "pairAvgDps": 100602,
+            "synergyLift": -10426,
             "bestDps": 173665
-          },
-          {
-            "aId": "chr_0024_deepfin",
-            "bId": "chr_0019_karin",
-            "aName": "Alesh",
-            "bName": "Akekuri",
-            "pairAvgDps": 84011,
-            "synergyLift": -10423,
-            "bestDps": 176404
           },
           {
             "aId": "chr_0035_liino",
             "bId": "chr_0018_dapan",
             "aName": "Liino",
             "bName": "Da Pan",
-            "pairAvgDps": 87022,
-            "synergyLift": -10148,
+            "pairAvgDps": 87401,
+            "synergyLift": -10343,
             "bestDps": 171482
           },
           {
-            "aId": "chr_0015_lifeng",
-            "bId": "chr_0017_yvonne",
-            "aName": "Lifeng",
-            "bName": "Yvonne",
-            "pairAvgDps": 92016,
-            "synergyLift": -9736,
-            "bestDps": 157665
-          },
-          {
-            "aId": "chr_0035_liino",
-            "bId": "chr_0005_chen",
-            "aName": "Liino",
-            "bName": "Chen Qianyu",
-            "pairAvgDps": 90845,
-            "synergyLift": -9705,
-            "bestDps": 178405
+            "aId": "chr_0024_deepfin",
+            "bId": "chr_0019_karin",
+            "aName": "Alesh",
+            "bName": "Akekuri",
+            "pairAvgDps": 85402,
+            "synergyLift": -10248,
+            "bestDps": 179599
           },
           {
             "aId": "chr_0003_endminf",
             "bId": "chr_0035_liino",
             "aName": "Endministrator",
             "bName": "Liino",
-            "pairAvgDps": 95168,
-            "synergyLift": -9441,
+            "pairAvgDps": 95679,
+            "synergyLift": -9753,
             "bestDps": 192908
           },
           {
-            "aId": "chr_0029_pograni",
-            "bId": "chr_0011_seraph",
-            "aName": "Pogranichnik",
-            "bName": "Xaihi",
-            "pairAvgDps": 85397,
-            "synergyLift": -8936,
-            "bestDps": 192966
+            "aId": "chr_0035_liino",
+            "bId": "chr_0005_chen",
+            "aName": "Liino",
+            "bName": "Chen Qianyu",
+            "pairAvgDps": 91251,
+            "synergyLift": -9673,
+            "bestDps": 178405
+          },
+          {
+            "aId": "chr_0015_lifeng",
+            "bId": "chr_0017_yvonne",
+            "aName": "Lifeng",
+            "bName": "Yvonne",
+            "pairAvgDps": 91765,
+            "synergyLift": -9515,
+            "bestDps": 157718
           },
           {
             "aId": "chr_0035_liino",
             "bId": "chr_0021_whiten",
             "aName": "Liino",
             "bName": "Estella",
-            "pairAvgDps": 85334,
-            "synergyLift": -8895,
+            "pairAvgDps": 85976,
+            "synergyLift": -9221,
             "bestDps": 177042
           },
           {
             "aId": "chr_0029_pograni",
-            "bId": "chr_0007_ikut",
+            "bId": "chr_0011_seraph",
             "aName": "Pogranichnik",
-            "bName": "Arclight",
-            "pairAvgDps": 84487,
-            "synergyLift": -8825,
-            "bestDps": 201149
+            "bName": "Xaihi",
+            "pairAvgDps": 85892,
+            "synergyLift": -9081,
+            "bestDps": 192966
+          },
+          {
+            "aId": "chr_0031_mifu",
+            "bId": "chr_0030_zhuangfy",
+            "aName": "Mi Fu",
+            "bName": "Zhuang Fangyi",
+            "pairAvgDps": 78298,
+            "synergyLift": -8857,
+            "bestDps": 146124
           }
         ]
       }

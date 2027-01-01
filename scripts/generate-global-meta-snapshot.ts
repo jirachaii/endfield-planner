@@ -33,14 +33,16 @@ interface WorkerRow {
   dps: number;
 }
 
-const PRESET_KEY = 'p0_lv90_boss';
+const argPreset = process.argv.find((a) => a.startsWith('--preset='))?.split('=')[1];
+const PRESET_KEY = argPreset === 'p5_lv90_boss' ? 'p5_lv90_boss' : 'p0_lv90_boss';
+const IS_P5 = PRESET_KEY === 'p5_lv90_boss';
 const OUT_PATH = path.resolve('c:/Users/jcook/Documents/AI Projects/endfield-planner/src/data/global-meta-snapshot.json');
 
 const settings: OptimizerSettings = {
   rosterMode: 'all',
   weaponMode: 'all',
-  weaponInvestment: 'p0_essence',
-  potentialMode: 'all_p0',
+  weaponInvestment: IS_P5 ? 'p5_essence' : 'p0_essence',
+  potentialMode: IS_P5 ? 'all_p5' : 'all_p0',
   weaponHasEssence: true,
   gearArtifice: 'max',
   enemyDef: 100,
@@ -107,7 +109,7 @@ if (isMainThread) {
       completed++;
       continue;
     }
-    const worker = new Worker(scriptPath, { workerData: { slice } });
+    const worker = new Worker(scriptPath, { workerData: { slice, settings } });
     worker.on('message', (rows: WorkerRow[]) => {
       for (let i = 0; i < rows.length; i++) allRows.push(rows[i]);
       completed++;
@@ -257,6 +259,9 @@ if (isMainThread) {
           }
         }
 
+        const existing = fs.existsSync(OUT_PATH)
+          ? JSON.parse(fs.readFileSync(OUT_PATH, 'utf8'))
+          : { meta: {}, presets: {} };
         const snapshot = {
           meta: {
             compiledAt: new Date().toISOString(),
@@ -264,6 +269,7 @@ if (isMainThread) {
             operatorCount: n,
           },
           presets: {
+            ...(existing.presets || {}),
             [PRESET_KEY]: {
               evaluatedSquads: totalSquads,
               evaluatedCount: totalSquads * 4,
@@ -299,6 +305,28 @@ if (isMainThread) {
         const sizeKb = (fs.statSync(OUT_PATH).size / 1024).toFixed(1);
         console.log(`Wrote ${OUT_PATH} (${sizeKb} KB)!`);
 
+        console.log(`\n=== TOP 15 BEST EVER [${PRESET_KEY}] ===`);
+        bestTeams.forEach((t, i) => {
+          const names = t.memberIds
+            .map((id) => {
+              const name = ops.find((o) => o.id === id)?.name || id;
+              return id === t.controlledId ? `[P]${name}` : name;
+            })
+            .join(' + ');
+          console.log(`  #${String(i + 1).padStart(2, '0')} | ${Math.round(t.dps).toLocaleString().padStart(7)} DPS | ${names}`);
+        });
+
+        console.log(`\n=== BOTTOM 15 WORST EVER [${PRESET_KEY}] ===`);
+        worstTeams.forEach((t, i) => {
+          const names = t.memberIds
+            .map((id) => {
+              const name = ops.find((o) => o.id === id)?.name || id;
+              return id === t.controlledId ? `[P]${name}` : name;
+            })
+            .join(' + ');
+          console.log(`  #${String(i + 1).padStart(2, '0')} | ${Math.round(t.dps).toLocaleString().padStart(7)} DPS | ${names}`);
+        });
+
         // Print rich summary for inspection
         console.log('\n=== 58,905-SQUAD BELL CURVE ===');
         console.log(JSON.stringify(snapshot.presets[PRESET_KEY].analytics.bellCurve, null, 2));
@@ -331,7 +359,10 @@ if (isMainThread) {
     });
   }
 } else {
-  const { slice } = workerData as { slice: Array<[number, number, number, number]> };
+  const { slice, settings: workerSettings } = workerData as {
+    slice: Array<[number, number, number, number]>;
+    settings: OptimizerSettings;
+  };
   const ops = GAME_DATA.operators;
   const rows: WorkerRow[] = new Array(slice.length);
 
@@ -343,7 +374,7 @@ if (isMainThread) {
     let bestDps = -1;
     let bestP = a;
     for (let pSlot = 0; pSlot < 4; pSlot++) {
-      const t = optimizeTeamLoadouts(memberIds[pSlot], memberIds, settings);
+      const t = optimizeTeamLoadouts(memberIds[pSlot], memberIds, workerSettings);
       if (t.totalDps > bestDps) {
         bestDps = t.totalDps;
         bestP = quad[pSlot];

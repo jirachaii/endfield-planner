@@ -4541,6 +4541,7 @@ function resolveGlobalSnapshotPresetKey(settings: OptimizerSettings): string | n
   if ((settings.excludedOperators?.length ?? 0) > 0) return null;
 
   if (settings.potentialMode === 'all_p0') return 'p0_lv90_boss';
+  if (settings.potentialMode === 'all_p5') return 'p5_lv90_boss';
   if (settings.potentialMode === 'mine') {
     const hasNonZeroOpPot = Object.values(settings.operatorPotentials || {}).some((v) => v > 0);
     const hasNonZeroWpnPot = Object.values(settings.weaponPotentials || {}).some((v) => v > 0);
@@ -4596,7 +4597,8 @@ function tryHydrateGlobalSnapshot(
       vecArr.push(getBakedGearStats(loadout, settings.gearArtifice));
     }
     const pIdx = Math.max(0, entry.memberIds.indexOf(entry.controlledId));
-    const wpArr = [0, 0, 0, 0];
+    const wpVal = presetKey === 'p5_lv90_boss' ? 5 : 0;
+    const wpArr = [wpVal, wpVal, wpVal, wpVal];
     return evaluateTeamByIndices(
       pIdx,
       opIndices[0]!,

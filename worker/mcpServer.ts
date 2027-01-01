@@ -1756,7 +1756,11 @@ async function handleSingleRpcMessage(
     const toolArgs = asRecord(params.arguments) ?? {};
     const outcome = await dispatchToolCall(toolName, toolArgs, request, env);
     const extraHeaders: Record<string, string> = {};
-    if (outcome.newSessionId) {
+    // Per MCP Streamable HTTP spec, never mutate an already-initialized `Mcp-Session-Id` header
+    // on `tools/call` (strict MCP clients reject header mismatches). Return `sessionId` in the
+    // tool result payload instead, and only emit the header when no session header was sent.
+    const existingSessionHeader = (request.headers.get('Mcp-Session-Id') ?? '').trim();
+    if (outcome.newSessionId && !existingSessionHeader) {
       extraHeaders['Mcp-Session-Id'] = outcome.newSessionId;
     }
     return rpcOk(

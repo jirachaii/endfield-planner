@@ -1308,27 +1308,31 @@ export function AccountSyncModal({
                   className="ef-chamfer-sm flex flex-col items-center justify-center bg-ef-yellow px-4 py-2.5 text-ef-void transition hover:bg-ef-yellow-hot"
                 >
                   <span className="font-display text-xs font-bold uppercase tracking-[0.12em]">
-                    APPLY TO ROSTER &amp; BENCHMARK
+                    {previewProfile.suggestedBaseline
+                      ? 'APPLY TO ROSTER & BENCHMARK'
+                      : 'APPLY TO ROSTER'}
                   </span>
                   <span className="font-mono text-[9px] uppercase tracking-[0.06em] text-ef-void/80">
                     {previewProfile.suggestedBaseline
-                      ? `${mergeMode.toUpperCase()} ROSTER + SET 4 SHOWCASE BENCHMARK + SYNC LEVELS`
-                      : `${mergeMode.toUpperCase()} ROSTER + ENABLE ACCOUNT INVESTMENT`}
+                      ? `${mergeMode.toUpperCase()} ROSTER & STATS · SET BENCHMARK TO 4 SHOWCASE OPS`
+                      : `${mergeMode.toUpperCase()} OWNED ROSTER, LEVELS, SKILLS & GEAR`}
                   </span>
                 </button>
 
-                <button
-                  type="button"
-                  onClick={() => handleApplyPreview(false)}
-                  className="ef-chamfer-sm flex flex-col items-center justify-center border border-ef-border-hi bg-ef-panel px-4 py-2.5 text-ef-ink transition hover:border-ef-yellow hover:text-ef-yellow"
-                >
-                  <span className="font-display text-xs font-bold uppercase tracking-[0.12em]">
-                    APPLY TO ROSTER ONLY
-                  </span>
-                  <span className="font-mono text-[9px] uppercase tracking-[0.06em] text-ef-muted">
-                    {mergeMode.toUpperCase()} OWNED ROSTER &amp; INVESTMENTS · KEEP CURRENT SQUAD
-                  </span>
-                </button>
+                {previewProfile.suggestedBaseline && (
+                  <button
+                    type="button"
+                    onClick={() => handleApplyPreview(false)}
+                    className="ef-chamfer-sm flex flex-col items-center justify-center border border-ef-border-hi bg-ef-panel px-4 py-2.5 text-ef-ink transition hover:border-ef-yellow hover:text-ef-yellow"
+                  >
+                    <span className="font-display text-xs font-bold uppercase tracking-[0.12em]">
+                      APPLY TO ROSTER ONLY
+                    </span>
+                    <span className="font-mono text-[9px] uppercase tracking-[0.06em] text-ef-muted">
+                      {mergeMode.toUpperCase()} ROSTER &amp; STATS · KEEP CURRENT BENCHMARK
+                    </span>
+                  </button>
+                )}
               </div>
             </div>
           )}

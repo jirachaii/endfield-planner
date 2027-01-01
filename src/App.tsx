@@ -556,8 +556,11 @@ export default function App() {
       lockedTeammates,
       excludedOperators,
       roleMode: 'auto_pilot',
+      // In ALL OPS global comparison, evaluate all 36 ops at uniform level so synced Lv1 bench ops
+      // aren't pitted against Lv90 unowned ops; in OWNED mode, respect Account Reality if enabled.
+      useAccountInvestment: rosterMode === 'owned' ? settings.useAccountInvestment : false,
     };
-  }, [settings, lockedTeammates, excludedOperators]);
+  }, [settings, lockedTeammates, excludedOperators, rosterMode]);
 
   // Web Worker: Focus Squad Optimizer search (deferred while on Roster, Compare, or Global mode)
   useEffect(() => {
@@ -1476,6 +1479,9 @@ export default function App() {
       { label: targetMode === 'aoe' ? '3T AOE' : '1T BOSS', accent: targetMode === 'aoe' ? 'cyan' : undefined },
       { label: ENEMY_PRESET_MAP[enemyPreset].shortLabel },
     ];
+    if (useAccountInvestment && hasSyncedInvestment && !(optimizerScope === 'global' && rosterMode === 'all')) {
+      chips.push({ label: 'ACCT LV', accent: 'cyan' });
+    }
     if (uniqueSixStarWeapons) chips.push({ label: 'UNIQUE 6★' });
     if (requireSustain) chips.push({ label: 'SUSTAIN', accent: 'ok' });
     if (lockedTeammates.length > 0) {
@@ -1489,6 +1495,10 @@ export default function App() {
     levelPreset,
     targetMode,
     enemyPreset,
+    useAccountInvestment,
+    hasSyncedInvestment,
+    optimizerScope,
+    rosterMode,
     uniqueSixStarWeapons,
     requireSustain,
     lockedTeammates.length,
@@ -1830,6 +1840,38 @@ export default function App() {
                         >
                           {globalUniquePilots ? '✓ 1 PER PILOT' : '1 PER PILOT'}
                         </button>
+
+                        <div className="inline-flex bg-ef-well/90 p-0.5 font-mono text-[10px]">
+                          {(
+                            [
+                              { id: 'all_p0', label: 'P0' },
+                              { id: 'all_p5', label: 'P5' },
+                              { id: 'mine', label: 'MINE' },
+                            ] as const
+                          ).map((pm) => (
+                            <button
+                              key={pm.id}
+                              onClick={() => {
+                                setPotentialMode(pm.id);
+                                setSelectedTeamId('');
+                              }}
+                              title={
+                                pm.id === 'all_p0'
+                                  ? 'All Operators & Weapons P0 (instant precomputed snapshot)'
+                                  : pm.id === 'all_p5'
+                                    ? 'All Operators & Weapons P5 Max (instant precomputed snapshot)'
+                                    : 'Use your own synced P0–P5 potentials'
+                              }
+                              className={`whitespace-nowrap px-1.5 py-0.5 font-bold uppercase transition ${
+                                potentialMode === pm.id
+                                  ? 'bg-ef-elevated text-ef-yellow'
+                                  : 'text-ef-dim hover:text-ef-ink'
+                              }`}
+                            >
+                              {pm.label}
+                            </button>
+                          ))}
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -2170,6 +2212,21 @@ export default function App() {
                       />
                       Require Sustain
                     </label>
+
+                    {hasSyncedInvestment && (
+                      <label
+                        title="Use your synced operator levels, skill levels, weapon levels, Essence ranks, and per-slot Artifice instead of uniform Lv80/Lv90 (auto-disabled in All Ops global leaderboard for fair 36-op comparison)"
+                        className="inline-flex cursor-pointer items-center gap-2 border border-ef-cyan/40 bg-ef-panel px-2.5 py-1.5 text-ef-ink hover:border-ef-cyan"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={useAccountInvestment}
+                          onChange={(e) => setUseAccountInvestment(e.target.checked)}
+                          className="accent-ef-cyan"
+                        />
+                        Account Reality (Synced Levels)
+                      </label>
+                    )}
 
                     {/* Lock Teammates */}
                     <div className="flex flex-wrap items-center gap-1.5">

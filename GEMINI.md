@@ -6,7 +6,7 @@ Local-first Arknights: Endfield zero-swap squad, weapon, and 3+1 Gold T4 gear op
 - **Client + Web Worker:** React 19 + Vite + Tailwind v4 (`src/engine/optimizer.ts`, `weaponGearEffects.ts`, `operatorKits.ts`, `operatorPotentials.ts`). All optimization runs 100% locally in a Web Worker.
 - **Live AI Co-Pilot MCP:** `https://endmin.dev/mcp` (`worker/mcpServer.ts`, `worker/copilotRoom.ts`, `src/copilot/`). Configured globally in Antigravity as `endmin-dev`. Never mutate an already-initialized `Mcp-Session-Id` header on `tools/call`.
 - **Cloudflare Deployment:** Always use `npx cf deploy` (reads `cloudflare.config.ts`, which is gitignored). Never create Wrangler config files.
-- **Git on Windows:** Use `C:\Program Files\Git\cmd\git.exe`.
+- **Git on Windows:** Use `C:\Program Files\Git\cmd\git.exe`. Repo remote & local `credential.https://github.com.username` are pinned to **`jirachaii`** (NOT `jirachaiii`) so Git Credential Manager never pops up the account picker.
 
 ## Patch-Day Testing Protocol (MANDATORY on Every Endfield Game Update)
 

@@ -3,6 +3,7 @@ import {
   computeUpgradeLadder,
   evaluateBaselineSquad,
   findBestTeams,
+  findGlobalExtremeTeams,
   generateRotationGuide,
 } from './optimizer';
 import type {
@@ -14,6 +15,7 @@ import type {
   BaselineEvalResult,
   BaselineSquad,
   FindBestTeamsResult,
+  GlobalExtremeTeamsResult,
   MemberAlternatives,
   OptimizerSettings,
   TeamResult,
@@ -39,11 +41,13 @@ let workerFailed = false;
 
 const channels: {
   findBestTeams: ActionChannel<FindBestTeamsResult>;
+  findGlobalExtremeTeams: ActionChannel<GlobalExtremeTeamsResult>;
   evaluateBaselineSquad: ActionChannel<BaselineEvalResult | null>;
   computeMemberAlternatives: ActionChannel<MemberAlternatives>;
   computeUpgradeLadder: ActionChannel<UpgradeLadderResult>;
 } = {
   findBestTeams: { latestSeqId: 0, inFlight: null, pending: null },
+  findGlobalExtremeTeams: { latestSeqId: 0, inFlight: null, pending: null },
   evaluateBaselineSquad: { latestSeqId: 0, inFlight: null, pending: null },
   computeMemberAlternatives: { latestSeqId: 0, inFlight: null, pending: null },
   computeUpgradeLadder: { latestSeqId: 0, inFlight: null, pending: null },
@@ -179,6 +183,17 @@ export function findBestTeamsAsync(
   );
 }
 
+export function findGlobalExtremeTeamsAsync(
+  settings: OptimizerSettings,
+  topN = 15
+): Promise<GlobalExtremeTeamsResult | null> {
+  return enqueueCoalesced(
+    'findGlobalExtremeTeams',
+    (seqId) => ({ type: 'findGlobalExtremeTeams', seqId, settings, topN }),
+    () => findGlobalExtremeTeams(settings, topN)
+  );
+}
+
 /**
  * Runs `evaluateBaselineSquad` asynchronously inside the Optimizer Web Worker with automatic
  * monotonic `seqId` request coalescing. Resolves to `null` if superseded or squad is incomplete.
@@ -236,6 +251,7 @@ export { generateRotationGuide };
 
 export const optimizerWorkerClient = {
   findBestTeams: findBestTeamsAsync,
+  findGlobalExtremeTeams: findGlobalExtremeTeamsAsync,
   evaluateBaselineSquad: evaluateBaselineSquadAsync,
   computeMemberAlternatives: computeMemberAlternativesAsync,
   computeUpgradeLadder: computeUpgradeLadderAsync,

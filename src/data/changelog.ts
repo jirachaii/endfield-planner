@@ -7,6 +7,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: 'v2.4',
+    date: 'Jan 1, 2027',
+    title: 'Global All-Teams Leaderboard (Best Ever & Worst Ever)',
+    highlights: [
+      'Added ALL TEAMS mode inside 01 Optimizer to scan all 58,905 possible 4-operator combinations (or every team in your owned roster) in a single pass.',
+      'Instant toggle between BEST EVER (highest-DPS meta ceiling) and WORST EVER (lowest-DPS pure anti-synergy comps, still using optimal Pilot, BiS weapons, and 3+1 T4 gear).',
+      'Added 1 PER PILOT filter for both Best Ever and Worst Ever so you can explore either the pure absolute leaderboard or the extreme team for each unique Pilot.',
+    ],
+  },
+  {
     version: 'v2.3',
     date: 'Jan 1, 2027',
     title: 'Live-Client Ground-Truth Math & Sync Accuracy Pass',

@@ -46,6 +46,7 @@ import type {
   GearSlotKey,
   GearSuitAlternative,
   GearSuitRaw,
+  GlobalExtremeTeamsResult,
   MemberAlternatives,
   MemberResult,
   OperatorInvestment,
@@ -4483,6 +4484,582 @@ export function findBestTeams(
 
   return {
     teams: finalTeams,
+    evaluatedCount,
+    elapsedMs: Math.round((performance.now() - t0) * 10) / 10,
+  };
+}
+
+/**
+ * Exhaustive Global Best & Worst Possible Teams Scanner across all valid 4-operator
+ * squads in the active pool (up to C(36,4) = 58,905 unique squads).
+ *
+ * Returns BOTH highest-DPS squads ("Best Ever") and lowest-DPS squads ("Worst Ever",
+ * still evaluated with each squad's optimal Pilot, optimal weapons, and optimal T4 gear
+ * so it reflects genuine composition anti-synergy rather than bad equipment), plus
+ * instant 1-per-Pilot deduplicated leaderboards for both extremes.
+ */
+export function findGlobalExtremeTeams(
+  settings: OptimizerSettings,
+  topN = 15
+): GlobalExtremeTeamsResult {
+  ensureEngineTypeFeedbackWarmed(settings);
+  const t0 = performance.now();
+
+  const excluded = new Set(settings.excludedOperators || []);
+  const ownedSet = new Set(settings.ownedOperators || []);
+  const numOps = GAME_DATA.operators.length;
+
+  const poolIndices: number[] = [];
+  for (let i = 0; i < numOps; i++) {
+    const o = GAME_DATA.operators[i];
+    if (excluded.has(o.id)) continue;
+    if (settings.rosterMode !== 'all' && !ownedSet.has(o.id)) continue;
+    poolIndices.push(i);
+  }
+
+  const lockedIndices = (settings.lockedTeammates || [])
+    .filter(
+      (id, idx, arr) =>
+        OPERATORS_BY_ID.has(id) &&
+        !excluded.has(id) &&
+        (settings.rosterMode === 'all' || ownedSet.has(id)) &&
+        arr.indexOf(id) === idx
+    )
+    .slice(0, 3)
+    .map((id) => OP_INDEX_BY_ID.get(id)!);
+
+  const remIndices = poolIndices.filter((idx) => !lockedIndices.includes(idx));
+  const need = 4 - lockedIndices.length;
+
+  if (remIndices.length < need) {
+    return {
+      bestTeams: [],
+      worstTeams: [],
+      bestUniquePilots: [],
+      worstUniquePilots: [],
+      evaluatedSquads: 0,
+      evaluatedCount: 0,
+      elapsedMs: Math.round((performance.now() - t0) * 10) / 10,
+    };
+  }
+
+  const precomputedKits = precomputeAdjustedKits(settings);
+
+  const defWeaponByIdx: WeaponRaw[] = new Array(numOps);
+  const defWPotByIdx: number[] = new Array(numOps);
+  const defGearPilotByIdx: GearLoadout[] = new Array(numOps);
+  const defVecPilotByIdx: GearStatVector[] = new Array(numOps);
+  const defGearAiByIdx: GearLoadout[] = new Array(numOps);
+  const defVecAiByIdx: GearStatVector[] = new Array(numOps);
+  const pilotPriority = new Float64Array(numOps);
+
+  for (let idx = 0; idx < numOps; idx++) {
+    const op = GAME_DATA.operators[idx];
+    const kit = precomputedKits[idx].kit;
+    const dPilot = getDefaultLoadout(op, settings, true);
+    const dAi = getDefaultLoadout(op, settings, false);
+    defWeaponByIdx[idx] = dPilot.weapon;
+    defWPotByIdx[idx] = resolveWeaponPotential(dPilot.weapon.id, settings);
+    defGearPilotByIdx[idx] = dPilot.gear;
+    defVecPilotByIdx[idx] = dPilot.gearStats;
+    defGearAiByIdx[idx] = dAi.gear;
+    defVecAiByIdx[idx] = dAi.gearStats;
+
+    // Heuristic field-carry priority for fast 2-pilot screening when scanning all 58,905 squads
+    const profBonus =
+      op.profession === 'Striker'
+        ? 4.0
+        : op.profession === 'Guard'
+          ? 3.2
+          : op.profession === 'Caster'
+            ? 2.8
+            : op.profession === 'Vanguard'
+              ? 2.0
+              : 0.8;
+    const chainDps = (op.basicChain.totalMult || 2.0) / Math.max(1.2, kit.basicCycleSec || 2.5);
+    const pilotUltBonus = kit.ultimate.pilotBonusMult && kit.ultimate.pilotBonusMult > 0 ? 3.0 : 0;
+    const rarityBonus = op.rarity >= 6 ? 1.5 : op.rarity === 5 ? 0.6 : 0;
+    pilotPriority[idx] = profBonus + chainDps * 2.5 + pilotUltBonus + rarityBonus;
+  }
+
+  const cap = Math.max(20, topN + 6);
+  // Best overall buffer (tracks top `cap` highest scores)
+  const bestScores = new Float64Array(cap);
+  const bestPilotSlots = new Int32Array(cap);
+  const bestI0 = new Int32Array(cap);
+  const bestI1 = new Int32Array(cap);
+  const bestI2 = new Int32Array(cap);
+  const bestI3 = new Int32Array(cap);
+  let bestCount = 0;
+  let minOfBest = -1;
+  let minOfBestPos = 0;
+
+  // Worst overall buffer (tracks bottom `cap` lowest scores)
+  const worstScores = new Float64Array(cap);
+  const worstPilotSlots = new Int32Array(cap);
+  const worstI0 = new Int32Array(cap);
+  const worstI1 = new Int32Array(cap);
+  const worstI2 = new Int32Array(cap);
+  const worstI3 = new Int32Array(cap);
+  let worstCount = 0;
+  let maxOfWorst = Infinity;
+  let maxOfWorstPos = 0;
+
+  // Per-pilot best & worst trackers (instant 1-per-Pilot leaderboard!)
+  const bestByPilotScore = new Float64Array(numOps).fill(-1);
+  const bestByPilotQuads = new Int32Array(numOps * 4);
+  const worstByPilotScore = new Float64Array(numOps).fill(Infinity);
+  const worstByPilotQuads = new Int32Array(numOps * 4);
+
+  const considerGlobal = (
+    score: number,
+    pSlot: number,
+    i0: number,
+    i1: number,
+    i2: number,
+    i3: number
+  ) => {
+    // 1. Best overall
+    if (bestCount < cap) {
+      const pos = bestCount++;
+      bestScores[pos] = score;
+      bestPilotSlots[pos] = pSlot;
+      bestI0[pos] = i0;
+      bestI1[pos] = i1;
+      bestI2[pos] = i2;
+      bestI3[pos] = i3;
+      if (bestCount === cap) {
+        minOfBest = bestScores[0];
+        minOfBestPos = 0;
+        for (let t = 1; t < cap; t++) {
+          if (bestScores[t] < minOfBest) {
+            minOfBest = bestScores[t];
+            minOfBestPos = t;
+          }
+        }
+      }
+    } else if (score > minOfBest) {
+      bestScores[minOfBestPos] = score;
+      bestPilotSlots[minOfBestPos] = pSlot;
+      bestI0[minOfBestPos] = i0;
+      bestI1[minOfBestPos] = i1;
+      bestI2[minOfBestPos] = i2;
+      bestI3[minOfBestPos] = i3;
+      minOfBest = bestScores[0];
+      minOfBestPos = 0;
+      for (let t = 1; t < cap; t++) {
+        if (bestScores[t] < minOfBest) {
+          minOfBest = bestScores[t];
+          minOfBestPos = t;
+        }
+      }
+    }
+
+    // 2. Worst overall
+    if (worstCount < cap) {
+      const pos = worstCount++;
+      worstScores[pos] = score;
+      worstPilotSlots[pos] = pSlot;
+      worstI0[pos] = i0;
+      worstI1[pos] = i1;
+      worstI2[pos] = i2;
+      worstI3[pos] = i3;
+      if (worstCount === cap) {
+        maxOfWorst = worstScores[0];
+        maxOfWorstPos = 0;
+        for (let t = 1; t < cap; t++) {
+          if (worstScores[t] > maxOfWorst) {
+            maxOfWorst = worstScores[t];
+            maxOfWorstPos = t;
+          }
+        }
+      }
+    } else if (score < maxOfWorst) {
+      worstScores[maxOfWorstPos] = score;
+      worstPilotSlots[maxOfWorstPos] = pSlot;
+      worstI0[maxOfWorstPos] = i0;
+      worstI1[maxOfWorstPos] = i1;
+      worstI2[maxOfWorstPos] = i2;
+      worstI3[maxOfWorstPos] = i3;
+      maxOfWorst = worstScores[0];
+      maxOfWorstPos = 0;
+      for (let t = 1; t < cap; t++) {
+        if (worstScores[t] > maxOfWorst) {
+          maxOfWorst = worstScores[t];
+          maxOfWorstPos = t;
+        }
+      }
+    }
+
+    // 3. Per-pilot best & worst
+    const pilotGlobalIdx = pSlot === 0 ? i0 : pSlot === 1 ? i1 : pSlot === 2 ? i2 : i3;
+    if (score > bestByPilotScore[pilotGlobalIdx]) {
+      bestByPilotScore[pilotGlobalIdx] = score;
+      const off = pilotGlobalIdx * 4;
+      bestByPilotQuads[off] = i0;
+      bestByPilotQuads[off + 1] = i1;
+      bestByPilotQuads[off + 2] = i2;
+      bestByPilotQuads[off + 3] = i3;
+    }
+    if (score < worstByPilotScore[pilotGlobalIdx]) {
+      worstByPilotScore[pilotGlobalIdx] = score;
+      const off = pilotGlobalIdx * 4;
+      worstByPilotQuads[off] = i0;
+      worstByPilotQuads[off + 1] = i1;
+      worstByPilotQuads[off + 2] = i2;
+      worstByPilotQuads[off + 3] = i3;
+    }
+  };
+
+  let evaluatedSquads = 0;
+  let evaluatedCount = 0;
+  const wBuf: WeaponRaw[] = new Array(4);
+  const wpBuf: number[] = [0, 0, 0, 0];
+  const gBuf: GearLoadout[] = new Array(4);
+  const vBuf: GearStatVector[] = new Array(4);
+  const reqSustain = settings.requireSustain;
+  const checkAll4Pilots = remIndices.length <= 24;
+
+  const evalGlobalQuad = (i0: number, i1: number, i2: number, i3: number) => {
+    if (
+      reqSustain &&
+      !SUSTAIN_OP_FLAGS[i0] &&
+      !SUSTAIN_OP_FLAGS[i1] &&
+      !SUSTAIN_OP_FLAGS[i2] &&
+      !SUSTAIN_OP_FLAGS[i3]
+    ) {
+      return;
+    }
+    evaluatedSquads++;
+
+    wBuf[0] = defWeaponByIdx[i0];
+    wBuf[1] = defWeaponByIdx[i1];
+    wBuf[2] = defWeaponByIdx[i2];
+    wBuf[3] = defWeaponByIdx[i3];
+    wpBuf[0] = defWPotByIdx[i0];
+    wpBuf[1] = defWPotByIdx[i1];
+    wpBuf[2] = defWPotByIdx[i2];
+    wpBuf[3] = defWPotByIdx[i3];
+
+    let bestPSlot = 0;
+    let bestPSc = -1;
+
+    if (checkAll4Pilots) {
+      for (let pSlot = 0; pSlot < 4; pSlot++) {
+        evaluatedCount++;
+        gBuf[0] = pSlot === 0 ? defGearPilotByIdx[i0] : defGearAiByIdx[i0];
+        gBuf[1] = pSlot === 1 ? defGearPilotByIdx[i1] : defGearAiByIdx[i1];
+        gBuf[2] = pSlot === 2 ? defGearPilotByIdx[i2] : defGearAiByIdx[i2];
+        gBuf[3] = pSlot === 3 ? defGearPilotByIdx[i3] : defGearAiByIdx[i3];
+        vBuf[0] = pSlot === 0 ? defVecPilotByIdx[i0] : defVecAiByIdx[i0];
+        vBuf[1] = pSlot === 1 ? defVecPilotByIdx[i1] : defVecAiByIdx[i1];
+        vBuf[2] = pSlot === 2 ? defVecPilotByIdx[i2] : defVecAiByIdx[i2];
+        vBuf[3] = pSlot === 3 ? defVecPilotByIdx[i3] : defVecAiByIdx[i3];
+
+        const sc = evaluateTeamByIndices(
+          pSlot,
+          i0,
+          i1,
+          i2,
+          i3,
+          wBuf,
+          wpBuf,
+          gBuf,
+          vBuf,
+          settings,
+          precomputedKits,
+          false
+        );
+        if (sc > bestPSc) {
+          bestPSc = sc;
+          bestPSlot = pSlot;
+        }
+      }
+    } else {
+      // Fast 2-pilot screening across 58,905 squads (re-checks all 4 pilots on shortlisted squads in Stage 2!)
+      const p0 = pilotPriority[i0];
+      const p1 = pilotPriority[i1];
+      const p2 = pilotPriority[i2];
+      const p3 = pilotPriority[i3];
+      let slotA = 0;
+      let valA = p0;
+      let slotB = 1;
+      let valB = p1;
+      if (valB > valA) {
+        slotA = 1;
+        valA = p1;
+        slotB = 0;
+        valB = p0;
+      }
+      if (p2 > valA) {
+        slotB = slotA;
+        valB = valA;
+        slotA = 2;
+        valA = p2;
+      } else if (p2 > valB) {
+        slotB = 2;
+        valB = p2;
+      }
+      if (p3 > valA) {
+        slotB = slotA;
+        slotA = 3;
+      } else if (p3 > valB) {
+        slotB = 3;
+      }
+
+      for (let step = 0; step < 2; step++) {
+        const pSlot = step === 0 ? slotA : slotB;
+        evaluatedCount++;
+        gBuf[0] = pSlot === 0 ? defGearPilotByIdx[i0] : defGearAiByIdx[i0];
+        gBuf[1] = pSlot === 1 ? defGearPilotByIdx[i1] : defGearAiByIdx[i1];
+        gBuf[2] = pSlot === 2 ? defGearPilotByIdx[i2] : defGearAiByIdx[i2];
+        gBuf[3] = pSlot === 3 ? defGearPilotByIdx[i3] : defGearAiByIdx[i3];
+        vBuf[0] = pSlot === 0 ? defVecPilotByIdx[i0] : defVecAiByIdx[i0];
+        vBuf[1] = pSlot === 1 ? defVecPilotByIdx[i1] : defVecAiByIdx[i1];
+        vBuf[2] = pSlot === 2 ? defVecPilotByIdx[i2] : defVecAiByIdx[i2];
+        vBuf[3] = pSlot === 3 ? defVecPilotByIdx[i3] : defVecAiByIdx[i3];
+
+        const sc = evaluateTeamByIndices(
+          pSlot,
+          i0,
+          i1,
+          i2,
+          i3,
+          wBuf,
+          wpBuf,
+          gBuf,
+          vBuf,
+          settings,
+          precomputedKits,
+          false
+        );
+        if (sc > bestPSc) {
+          bestPSc = sc;
+          bestPSlot = pSlot;
+        }
+      }
+    }
+
+    considerGlobal(bestPSc, bestPSlot, i0, i1, i2, i3);
+  };
+
+  const nRem = remIndices.length;
+  if (need === 1) {
+    const l0 = lockedIndices[0];
+    const l1 = lockedIndices[1];
+    const l2 = lockedIndices[2];
+    for (let a = 0; a < nRem; a++) {
+      evalGlobalQuad(l0, l1, l2, remIndices[a]);
+    }
+  } else if (need === 2) {
+    const l0 = lockedIndices[0];
+    const l1 = lockedIndices[1];
+    for (let a = 0; a < nRem; a++) {
+      const ia = remIndices[a];
+      for (let b = a + 1; b < nRem; b++) {
+        evalGlobalQuad(l0, l1, ia, remIndices[b]);
+      }
+    }
+  } else if (need === 3) {
+    const l0 = lockedIndices[0];
+    for (let a = 0; a < nRem; a++) {
+      const ia = remIndices[a];
+      for (let b = a + 1; b < nRem; b++) {
+        const ib = remIndices[b];
+        for (let c = b + 1; c < nRem; c++) {
+          evalGlobalQuad(l0, ia, ib, remIndices[c]);
+        }
+      }
+    }
+  } else {
+    for (let a = 0; a < nRem; a++) {
+      const ia = remIndices[a];
+      for (let b = a + 1; b < nRem; b++) {
+        const ib = remIndices[b];
+        for (let c = b + 1; c < nRem; c++) {
+          const ic = remIndices[c];
+          for (let d = c + 1; d < nRem; d++) {
+            evalGlobalQuad(ia, ib, ic, remIndices[d]);
+          }
+        }
+      }
+    }
+  }
+
+  // Stage 2: Exact 4-pilot check + optimal weapon/3+1 T4 gear refinement (cached by squad key)
+  const refinedCache = new Map<string, TeamResult>();
+
+  const refineQuad = (idx4: [number, number, number, number]): TeamResult => {
+    const sorted = [...idx4].sort((a, b) => a - b);
+    const key = sorted.join(',');
+    const hit = refinedCache.get(key);
+    if (hit) return hit;
+
+    const [i0, i1, i2, i3] = idx4;
+    wBuf[0] = defWeaponByIdx[i0];
+    wBuf[1] = defWeaponByIdx[i1];
+    wBuf[2] = defWeaponByIdx[i2];
+    wBuf[3] = defWeaponByIdx[i3];
+    wpBuf[0] = defWPotByIdx[i0];
+    wpBuf[1] = defWPotByIdx[i1];
+    wpBuf[2] = defWPotByIdx[i2];
+    wpBuf[3] = defWPotByIdx[i3];
+
+    let bestPSlot = 0;
+    let bestPSc = -1;
+    for (let pSlot = 0; pSlot < 4; pSlot++) {
+      gBuf[0] = pSlot === 0 ? defGearPilotByIdx[i0] : defGearAiByIdx[i0];
+      gBuf[1] = pSlot === 1 ? defGearPilotByIdx[i1] : defGearAiByIdx[i1];
+      gBuf[2] = pSlot === 2 ? defGearPilotByIdx[i2] : defGearAiByIdx[i2];
+      gBuf[3] = pSlot === 3 ? defGearPilotByIdx[i3] : defGearAiByIdx[i3];
+      vBuf[0] = pSlot === 0 ? defVecPilotByIdx[i0] : defVecAiByIdx[i0];
+      vBuf[1] = pSlot === 1 ? defVecPilotByIdx[i1] : defVecAiByIdx[i1];
+      vBuf[2] = pSlot === 2 ? defVecPilotByIdx[i2] : defVecAiByIdx[i2];
+      vBuf[3] = pSlot === 3 ? defVecPilotByIdx[i3] : defVecAiByIdx[i3];
+      const sc = evaluateTeamByIndices(
+        pSlot,
+        i0,
+        i1,
+        i2,
+        i3,
+        wBuf,
+        wpBuf,
+        gBuf,
+        vBuf,
+        settings,
+        precomputedKits,
+        false
+      );
+      if (sc > bestPSc) {
+        bestPSc = sc;
+        bestPSlot = pSlot;
+      }
+    }
+
+    const memberIds = [
+      GAME_DATA.operators[i0].id,
+      GAME_DATA.operators[i1].id,
+      GAME_DATA.operators[i2].id,
+      GAME_DATA.operators[i3].id,
+    ];
+    const controlledId = memberIds[bestPSlot];
+    const p1 = optimizeTeamLoadoutsInternal(
+      controlledId,
+      memberIds,
+      settings,
+      precomputedKits,
+      1,
+      undefined,
+      undefined,
+      true
+    );
+    const p2 = optimizeTeamLoadoutsInternal(
+      controlledId,
+      memberIds,
+      settings,
+      precomputedKits,
+      1,
+      undefined,
+      { weaponsArr: p1.weaponsArr, gearCandsPicked: p1.gearCandsPicked }
+    );
+    const fullTeam = evaluateTeamByIndices(
+      bestPSlot,
+      i0,
+      i1,
+      i2,
+      i3,
+      p2.weaponsArr,
+      p2.wPotsArr,
+      p2.gearCandsPicked.map((c) => c.loadout),
+      p2.gearCandsPicked.map((c) => c.gearStats),
+      settings,
+      precomputedKits,
+      true
+    );
+    refinedCache.set(key, fullTeam);
+    return fullTeam;
+  };
+
+  // Refine Best Overall
+  const bestRaw: Array<[number, number, number, number]> = [];
+  for (let t = 0; t < bestCount; t++) {
+    bestRaw.push([bestI0[t], bestI1[t], bestI2[t], bestI3[t]]);
+  }
+  const bestTeams = bestRaw
+    .map(refineQuad)
+    .sort((a, b) => b.totalDps - a.totalDps)
+    .slice(0, topN);
+
+  // Refine Worst Overall
+  const worstRaw: Array<[number, number, number, number]> = [];
+  for (let t = 0; t < worstCount; t++) {
+    worstRaw.push([worstI0[t], worstI1[t], worstI2[t], worstI3[t]]);
+  }
+  const worstTeams = worstRaw
+    .map(refineQuad)
+    .sort((a, b) => a.totalDps - b.totalDps)
+    .slice(0, topN);
+
+  // Refine Best Unique Pilots (top `topN` pilots by Stage-1 score)
+  const bestPilotCands: Array<{ sc: number; quad: [number, number, number, number] }> = [];
+  const worstPilotCands: Array<{ sc: number; quad: [number, number, number, number] }> = [];
+  for (let p = 0; p < numOps; p++) {
+    if (bestByPilotScore[p] > 0) {
+      const off = p * 4;
+      bestPilotCands.push({
+        sc: bestByPilotScore[p],
+        quad: [
+          bestByPilotQuads[off],
+          bestByPilotQuads[off + 1],
+          bestByPilotQuads[off + 2],
+          bestByPilotQuads[off + 3],
+        ],
+      });
+    }
+    if (worstByPilotScore[p] < Infinity) {
+      const off = p * 4;
+      worstPilotCands.push({
+        sc: worstByPilotScore[p],
+        quad: [
+          worstByPilotQuads[off],
+          worstByPilotQuads[off + 1],
+          worstByPilotQuads[off + 2],
+          worstByPilotQuads[off + 3],
+        ],
+      });
+    }
+  }
+  bestPilotCands.sort((a, b) => b.sc - a.sc);
+  worstPilotCands.sort((a, b) => a.sc - b.sc);
+
+  const seenBestPilots = new Set<string>();
+  const bestUniquePilots: TeamResult[] = [];
+  for (const cand of bestPilotCands.slice(0, topN + 6)) {
+    const team = refineQuad(cand.quad);
+    if (!seenBestPilots.has(team.controlledId)) {
+      seenBestPilots.add(team.controlledId);
+      bestUniquePilots.push(team);
+    }
+  }
+  bestUniquePilots.sort((a, b) => b.totalDps - a.totalDps);
+
+  const seenWorstPilots = new Set<string>();
+  const worstUniquePilots: TeamResult[] = [];
+  for (const cand of worstPilotCands.slice(0, topN + 6)) {
+    const team = refineQuad(cand.quad);
+    if (!seenWorstPilots.has(team.controlledId)) {
+      seenWorstPilots.add(team.controlledId);
+      worstUniquePilots.push(team);
+    }
+  }
+  worstUniquePilots.sort((a, b) => a.totalDps - b.totalDps);
+
+  return {
+    bestTeams,
+    worstTeams,
+    bestUniquePilots: bestUniquePilots.slice(0, topN),
+    worstUniquePilots: worstUniquePilots.slice(0, topN),
+    evaluatedSquads,
     evaluatedCount,
     elapsedMs: Math.round((performance.now() - t0) * 10) / 10,
   };

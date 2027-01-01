@@ -534,6 +534,16 @@ export interface FindBestTeamsResult {
   elapsedMs: number;
 }
 
+export interface GlobalExtremeTeamsResult {
+  bestTeams: TeamResult[];
+  worstTeams: TeamResult[];
+  bestUniquePilots: TeamResult[];
+  worstUniquePilots: TeamResult[];
+  evaluatedSquads: number;
+  evaluatedCount: number;
+  elapsedMs: number;
+}
+
 export interface BaselineEvalResult {
   currentAsIs: TeamResult;
   sameTeamOptimized: TeamResult;

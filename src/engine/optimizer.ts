@@ -4228,8 +4228,8 @@ export function findBestTeams(
     defVecAiByIdx[idx] = dAi.gearStats;
   }
 
-  // Two-tier Stage-2 Shortlist: fast Pass 1 on top max(12, topN + 4), full Pass 2 on top max(5, topN)
-  const tier1Cap = Math.max(12, topN + 4);
+  // Two-tier Stage-2 Shortlist: wider Pass 1 catches dark-horse team-buff suit comps, full Pass 2 on top max(8, topN)
+  const tier1Cap = Math.max(36, topN * 3);
   const topScores = new Float64Array(tier1Cap);
   const topPilotSlots = new Int32Array(tier1Cap);
   const topI0 = new Int32Array(tier1Cap);
@@ -4582,7 +4582,8 @@ export function findGlobalExtremeTeams(
     pilotPriority[idx] = profBonus + chainDps * 2.5 + pilotUltBonus + rarityBonus;
   }
 
-  const cap = Math.max(20, topN + 6);
+  // Wide Stage-1 shortlist (180 best + 180 worst) catches dark-horse team-buff/gear-swap comps at ~0.1s extra cost
+  const cap = Math.max(180, topN * 12);
   // Best overall buffer (tracks top `cap` highest scores)
   const bestScores = new Float64Array(cap);
   const bestPilotSlots = new Int32Array(cap);
@@ -4886,13 +4887,25 @@ export function findGlobalExtremeTeams(
     }
   }
 
-  // Stage 2: Exact 4-pilot check + optimal weapon/3+1 T4 gear refinement (cached by squad key)
+  // Stage 2: Two-tier refinement (fast Pass-1 across all 180 shortlisted squads -> full Pass-2 on top/bottom `topN + 8`)
+  const pass1Cache = new Map<
+    string,
+    {
+      idx4: [number, number, number, number];
+      bestPSlot: number;
+      memberIds: string[];
+      controlledId: string;
+      score: number;
+      weaponsArr: WeaponRaw[];
+      gearCandsPicked: BakedGearCandidate[];
+    }
+  >();
   const refinedCache = new Map<string, TeamResult>();
 
-  const refineQuad = (idx4: [number, number, number, number]): TeamResult => {
+  const runPass1 = (idx4: [number, number, number, number]) => {
     const sorted = [...idx4].sort((a, b) => a - b);
     const key = sorted.join(',');
-    const hit = refinedCache.get(key);
+    const hit = pass1Cache.get(key);
     if (hit) return hit;
 
     const [i0, i1, i2, i3] = idx4;
@@ -4953,9 +4966,30 @@ export function findGlobalExtremeTeams(
       undefined,
       true
     );
-    const p2 = optimizeTeamLoadoutsInternal(
-      controlledId,
+    const entry = {
+      idx4,
+      bestPSlot,
       memberIds,
+      controlledId,
+      score: p1.score,
+      weaponsArr: p1.weaponsArr,
+      gearCandsPicked: p1.gearCandsPicked,
+    };
+    pass1Cache.set(key, entry);
+    return entry;
+  };
+
+  const refineQuad = (idx4: [number, number, number, number]): TeamResult => {
+    const sorted = [...idx4].sort((a, b) => a - b);
+    const key = sorted.join(',');
+    const hit = refinedCache.get(key);
+    if (hit) return hit;
+
+    const p1 = runPass1(idx4);
+    const [i0, i1, i2, i3] = p1.idx4;
+    const p2 = optimizeTeamLoadoutsInternal(
+      p1.controlledId,
+      p1.memberIds,
       settings,
       precomputedKits,
       1,
@@ -4963,7 +4997,7 @@ export function findGlobalExtremeTeams(
       { weaponsArr: p1.weaponsArr, gearCandsPicked: p1.gearCandsPicked }
     );
     const fullTeam = evaluateTeamByIndices(
-      bestPSlot,
+      p1.bestPSlot,
       i0,
       i1,
       i2,
@@ -4980,23 +5014,29 @@ export function findGlobalExtremeTeams(
     return fullTeam;
   };
 
-  // Refine Best Overall
+  const pass2Cap = Math.max(20, topN + 6);
+
+  // Refine Best Overall (fast Pass-1 on all 180 -> full Pass-2 on top `pass2Cap`)
   const bestRaw: Array<[number, number, number, number]> = [];
   for (let t = 0; t < bestCount; t++) {
     bestRaw.push([bestI0[t], bestI1[t], bestI2[t], bestI3[t]]);
   }
-  const bestTeams = bestRaw
-    .map(refineQuad)
+  const bestPass1 = bestRaw.map(runPass1).sort((a, b) => b.score - a.score);
+  const bestTeams = bestPass1
+    .slice(0, pass2Cap)
+    .map((p) => refineQuad(p.idx4))
     .sort((a, b) => b.totalDps - a.totalDps)
     .slice(0, topN);
 
-  // Refine Worst Overall
+  // Refine Worst Overall (fast Pass-1 on all 180 -> full Pass-2 on bottom `pass2Cap`)
   const worstRaw: Array<[number, number, number, number]> = [];
   for (let t = 0; t < worstCount; t++) {
     worstRaw.push([worstI0[t], worstI1[t], worstI2[t], worstI3[t]]);
   }
-  const worstTeams = worstRaw
-    .map(refineQuad)
+  const worstPass1 = worstRaw.map(runPass1).sort((a, b) => a.score - b.score);
+  const worstTeams = worstPass1
+    .slice(0, pass2Cap)
+    .map((p) => refineQuad(p.idx4))
     .sort((a, b) => a.totalDps - b.totalDps)
     .slice(0, topN);
 

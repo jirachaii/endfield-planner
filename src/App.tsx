@@ -1320,21 +1320,21 @@ export default function App() {
     }
     copilotClientRef.current?.stopSession();
     const d = defaultSavedState();
-    setOwnedOperators(d.ownedOperators);
-    setOwnedWeapons(d.ownedWeapons);
-    setOperatorPotentials(d.operatorPotentials);
-    setWeaponPotentials(d.weaponPotentials);
-    setWeaponCopies(d.weaponCopies);
-    setWeaponCopyPotentials(d.weaponCopyPotentials);
-    setOperatorInvestments(d.operatorInvestments);
-    setUseAccountInvestment(d.useAccountInvestment);
-    setSavedPresets(d.savedPresets);
-    setActivePresetId(d.activePresetId);
-    setLastSyncProfile(d.lastSyncProfile);
+    setOwnedOperators([]);
+    setOwnedWeapons([]);
+    setOperatorPotentials({});
+    setWeaponPotentials({});
+    setWeaponCopies({});
+    setWeaponCopyPotentials({});
+    setOperatorInvestments({});
+    setUseAccountInvestment(false);
+    setSavedPresets([]);
+    setActivePresetId(null);
+    setLastSyncProfile(null);
     setBaseline(d.baseline);
     setControlledId(d.controlledId);
-    setRosterMode(d.rosterMode);
-    setWeaponMode(d.weaponMode);
+    setRosterMode('all');
+    setWeaponMode('all');
     setPotentialMode(d.potentialMode);
     setWeaponHasEssence(d.weaponHasEssence);
     setGearArtifice(d.gearArtifice);
@@ -1344,15 +1344,15 @@ export default function App() {
     setRoleMode(d.roleMode);
     setTargetMode(d.targetMode);
     setLevelPreset(d.levelPreset);
-    setLockedTeammates(d.lockedTeammates);
-    setExcludedOperators(d.excludedOperators);
+    setLockedTeammates([]);
+    setExcludedOperators([]);
     setSelectedTeamId('');
     setActionLog([]);
     undoStackRef.current = [];
     setUndoStack([]);
     setFionaTransmission(null);
     setAboutTab(null);
-    setSharedBanner('LOCAL DATA CLEARED — RESET TO DEFAULTS');
+    setSharedBanner('ALL LOCAL DATA WIPED — 0 OPERATORS · 0 WEAPONS');
   }, []);
 
   const handleTestFionaToast = useCallback(() => {

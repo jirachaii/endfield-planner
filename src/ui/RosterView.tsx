@@ -278,6 +278,8 @@ export function RosterView({
                     onClick={() => {
                       setConfirmReset(false);
                       onResetLocalData();
+                      setImportStatus('WIPED TO 0 ✓');
+                      window.setTimeout(() => setImportStatus(null), 3000);
                     }}
                     className="bg-ef-danger px-2 py-1 font-bold uppercase text-ef-void hover:brightness-110"
                   >

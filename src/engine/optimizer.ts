@@ -4745,163 +4745,307 @@ export function computeMemberAlternatives(
   };
 }
 
+function describeBattleSkillRole(m: MemberResult): string {
+  const skName = m.operator.skills.battle?.name || 'Battle Skill';
+  const b = m.kit.battle;
+  const cons = b.consumes ?? [];
+  const cond = b.bonusCondition ?? [];
+  const hasTeamBuff = (b.buffs ?? []).some((bf) => bf.target !== 'self');
+  const spRefundNote = b.spReturn >= 20 ? `, +${b.spReturn} SP refund` : '';
+
+  if (m.operator.id === 'chr_0016_laevat') {
+    return `${m.operator.name}'s ${skName} at 4 Melting Flame stacks (triggers Combustion + 100 Ult Energy)`;
+  }
+  if (m.operator.id === 'chr_0030_zhuangfy') {
+    return `${m.operator.name}'s ${skName} while Electrification is active (consumes Electrification for extra Sunderblades + self Electric Amp)`;
+  }
+  if (m.operator.id === 'chr_0007_ikut') {
+    return `${m.operator.name}'s ${skName} while Electrification is active (consumes Electrification for bonus DMG, +40 SP refund & team Electric DMG%)`;
+  }
+  if (m.operator.id === 'chr_0037_minghe') {
+    return `${m.operator.name}'s ${skName} after Electric Infliction is applied (triggers Electrification + All Susceptibility & team Arts Intensity)`;
+  }
+  if (m.operator.id === 'chr_0025_ardelia') {
+    return `${m.operator.name}'s ${skName} after her Combo applies Corrosion (consumes Corrosion for Physical & Arts Susceptibility)`;
+  }
+  if (m.operator.id === 'chr_0017_yvonne') {
+    return `${m.operator.name}'s ${skName} on Cryo/Nature Infliction (consumes it into Solidification)`;
+  }
+  if (m.operator.id === 'chr_0034_typhoea') {
+    return `${m.operator.name}'s ${skName} on Nature Infliction (enters Hovering for Nature Burst Power Shots${spRefundNote})`;
+  }
+  if (m.operator.id === 'chr_0006_wolfgd') {
+    return `${m.operator.name}'s ${skName} while Combustion or Electrification is active (consumes reaction for bonus burst)`;
+  }
+  if (m.operator.id === 'chr_0003_endminf') {
+    return `${m.operator.name}'s ${skName} on Originium Crystal / Vulnerability stacks (Crush cash-out)`;
+  }
+  if (m.operator.id === 'chr_0029_pograni') {
+    return `${m.operator.name}'s ${skName} at 3–4 Vulnerability stacks (Breach cash-out, +25 SP & Physical Susceptibility)`;
+  }
+  if (m.operator.id === 'chr_0031_mifu') {
+    return `${m.operator.name}'s ${skName} (50 SP Crush cash-out at 3–4 Vulnerability stacks)`;
+  }
+  if (b.spCost <= 50 && hasTeamBuff) {
+    const rawLabel = b.buffs?.find((bf) => bf.target !== 'self')?.label || 'team buff';
+    const cleanLabel = rawLabel.replace(/\s*\(([^)]+)\)/g, ' — $1');
+    return `${m.operator.name}'s ${skName} (${b.spCost} SP, ${cleanLabel})`;
+  }
+  if (cons.includes('vulnerability')) {
+    return `${m.operator.name}'s ${skName} at 3–4 Vulnerability stacks (Crush/Breach cash-out${spRefundNote})`;
+  }
+  if (cons.includes('electrification') || cond.includes('electrification')) {
+    return `${m.operator.name}'s ${skName} while Electrification is active${spRefundNote ? ` (${spRefundNote.slice(2)})` : ''}`;
+  }
+  if (cons.includes('cryo_inflict')) {
+    return `${m.operator.name}'s ${skName} on Cryo Infliction (triggers Solidification${spRefundNote})`;
+  }
+  if (hasTeamBuff && b.inflicts.some((t) => t === 'lift' || t === 'knockdown' || t === 'vulnerability')) {
+    return `${m.operator.name}'s ${skName} (stacks Vulnerability & team debuff)`;
+  }
+  if (hasTeamBuff && b.inflicts.some((t) => t.endsWith('_inflict'))) {
+    return `${m.operator.name}'s ${skName} (seeds ${b.element} Infliction + team debuff${spRefundNote})`;
+  }
+  if (hasTeamBuff) {
+    const buffTag = b.buffs?.find((bf) => bf.target !== 'self')?.label || 'team buff/debuff';
+    return `${m.operator.name}'s ${skName} (${buffTag})`;
+  }
+  if (b.inflicts.some((t) => t === 'lift' || t === 'knockdown' || t === 'vulnerability')) {
+    return `${m.operator.name}'s ${skName} (stacks Vulnerability${spRefundNote})`;
+  }
+  if (b.inflicts.some((t) => t.endsWith('_inflict'))) {
+    return `${m.operator.name}'s ${skName} (seeds ${b.element} Infliction${spRefundNote})`;
+  }
+  return `${m.operator.name}'s ${skName}`;
+}
+
+function describeShortTriggerCondition(trigger: string): string | null {
+  switch (trigger) {
+    case 'controlled_final_strike_on_electric':
+      return 'when Electric Infliction is up';
+    case 'controlled_final_strike_on_phys_debuff':
+      return 'on Vulnerability/Physical debuffed enemies';
+    case 'controlled_final_strike_on_solidification':
+      return 'on Solidified targets';
+    case 'controlled_final_strike_on_clean':
+      return 'on clean targets without Arts/Vulnerability — applies Corrosion';
+    default:
+      return null;
+  }
+}
+
+function isPureSetupSkill(m: MemberResult): boolean {
+  const b = m.kit.battle;
+  const cons = b.consumes ?? [];
+  const hasTeamBuff = (b.buffs ?? []).some((bf) => bf.target !== 'self');
+  // Pure low-SP stances/buffs, team debuffs (except pure SP-dumping consumers), or non-consuming infliction/vuln seeders
+  if (b.spCost <= 50 && hasTeamBuff) return true;
+  if (cons.length === 0) {
+    if (hasTeamBuff) return true;
+    if (
+      b.inflicts.some(
+        (t) =>
+          t.endsWith('_inflict') ||
+          t === 'lift' ||
+          t === 'knockdown' ||
+          t === 'vulnerability' ||
+          t === 'susceptibility' ||
+          t === 'amp'
+      )
+    ) {
+      return true;
+    }
+  }
+  // Enabler consumers whose primary role is applying a major team Susceptibility debuff (Ardelia, Argent Flow)
+  if (m.operator.id === 'chr_0025_ardelia' || m.operator.id === 'chr_0037_minghe') return true;
+  return false;
+}
+
 export function generateRotationGuide(team: TeamResult): RotationStep[] {
   const pilot = team.members.find((m) => m.isControlled) || team.members[0];
   const pilotOp = pilot.operator;
 
-  const fsComboAllies = team.members
-    .filter((m) => m.comboTriggered && m.kit.combo.trigger.startsWith('controlled_final_strike'))
-    .map((m) => m.operator.name);
-  const hasLaevatAbsorb = team.members.some((m) => m.operator.id === 'chr_0016_laevat');
+  // ── STEP 1: PILOT BASIC LOOP & FINAL STRIKE TRIGGERS ──
+  const fsAllies = team.members.filter(
+    (m) => m.comboTriggered && m.kit.combo.trigger.startsWith('controlled_final_strike')
+  );
+  const uncondFs = fsAllies.filter((m) => m.kit.combo.trigger === 'controlled_final_strike');
+  const condFs = fsAllies.filter((m) => m.kit.combo.trigger !== 'controlled_final_strike');
+
   const fsHookParts: string[] = [];
-  if (fsComboAllies.length > 0) {
-    fsHookParts.push(`auto-trigger ${fsComboAllies.join(' & ')} Combo QTE`);
+  if (uncondFs.length > 0) {
+    const names = uncondFs
+      .map((m) => {
+        const applied = m.kit.combo.inflicts.includes('electrification')
+          ? ' (applies Electrification)'
+          : m.kit.combo.inflicts.includes('susceptibility')
+            ? ' (applies Susceptibility)'
+            : '';
+        return `${m.operator.name}'s Combo QTE${applied}`;
+      })
+      .join(' & ');
+    fsHookParts.push(`trigger ${names}`);
   }
-  if (hasLaevatAbsorb) {
-    fsHookParts.push(`absorb Heat Inflictions into Melting Flame stacks`);
+  if (condFs.length > 0) {
+    const condNotes = condFs.map((m) => {
+      const condText = describeShortTriggerCondition(m.kit.combo.trigger);
+      return `${m.operator.name}'s Combo QTE${condText ? ` (${condText})` : ''}`;
+    });
+    fsHookParts.push(`proc ${condNotes.join(' & ')}`);
+  }
+  if (pilotOp.id === 'chr_0016_laevat') {
+    fsHookParts.push('absorb Heat Inflictions into Melting Flame stacks');
   }
 
   const step1: RotationStep = {
     step: 1,
     phase: 'pilot_loop',
     title: `Pilot Basic Loop — ${pilotOp.name}`,
-    instruction: `Stay on ${pilotOp.name} (zero-swap) and complete full ${pilotOp.basicChain.hits}-hit Basic chains so every Final Strike generates +${pilotOp.basicChain.finalStrikeSp} SP & ${pilotOp.basicChain.finalStrikeStagger} Stagger${
+    instruction: `Stay on ${pilotOp.name} (zero-swap) and complete full ${pilotOp.basicChain.hits}-hit Basic chains (+${pilotOp.basicChain.finalStrikeSp} SP & ${pilotOp.basicChain.finalStrikeStagger} Stagger per Final Strike)${
       fsHookParts.length > 0 ? ` to ${fsHookParts.join(' and ')}` : ''
     }.`,
-    operatorsInvolved: [...new Set([pilotOp.name, ...fsComboAllies])],
+    operatorsInvolved: [...new Set([pilotOp.name, ...fsAllies.map((m) => m.operator.name)])],
   };
 
-  const sortedByBs = [...team.members].sort(
-    (a, b) =>
-      b.castsPer30s.battle *
-        (b.dps.battle / Math.max(0.5, b.castsPer30s.battle) + (b.isControlled ? 400 : 0)) -
-      a.castsPer30s.battle *
-        (a.dps.battle / Math.max(0.5, a.castsPer30s.battle) + (a.isControlled ? 400 : 0))
-  );
-  const primaryDumper = sortedByBs[0];
+  // ── STEP 2 & 3: SEPARATE SETUP/ENABLER SKILLS FROM SP-DUMP / REACTION CONSUMERS ──
+  const activeBsMembers = team.members
+    .filter((m) => m.castsPer30s.battle >= 0.7)
+    .sort((a, b) => {
+      const aCons = (a.kit.battle.consumes?.length ?? 0) > 0 && !isPureSetupSkill(a) ? 1 : 0;
+      const bCons = (b.kit.battle.consumes?.length ?? 0) > 0 && !isPureSetupSkill(b) ? 1 : 0;
+      if (aCons !== bCons) return bCons - aCons;
+      const aScore = a.dps.battle + a.castsPer30s.battle * (a.isControlled ? 600 : 250);
+      const bScore = b.dps.battle + b.castsPer30s.battle * (b.isControlled ? 600 : 250);
+      return bScore - aScore;
+    });
 
-  const setupOps = team.members.filter(
-    (m) =>
-      m.operator.id !== primaryDumper.operator.id &&
-      m.castsPer30s.battle >= 0.8 &&
-      (m.kit.battle.spCost <= 50 ||
-        m.kit.battle.minRecastSec >= 12 ||
-        m.kit.battle.inflicts.some(
-          (t) =>
-            t.endsWith('_inflict') ||
-            t === 'lift' ||
-            t === 'knockdown' ||
-            t === 'vulnerability' ||
-            t === 'susceptibility' ||
-            t === 'amp'
-        ))
-  );
-  const setupPick =
-    setupOps.length > 0
-      ? setupOps
-      : team.members.filter((m) => m.operator.id !== primaryDumper.operator.id).slice(0, 2);
+  const primaryDumper = activeBsMembers[0] || pilot;
 
-  const setupDescParts = setupPick.map((m) => {
-    const skName = m.operator.skills.battle?.name || 'Battle Skill';
-    if (m.kit.battle.spCost <= 50)
-      return `${m.operator.name} (${skName}, ${m.kit.battle.spCost} SP stance/zone)`;
-    if (
-      m.kit.battle.inflicts.some((t) => t === 'lift' || t === 'knockdown' || t === 'vulnerability')
-    ) {
-      return `${m.operator.name} (${skName} to stack Vulnerability)`;
-    }
-    if (m.kit.battle.inflicts.some((t) => t.endsWith('_inflict'))) {
-      return `${m.operator.name} (${skName} to seed ${m.kit.battle.element} Infliction)`;
-    }
-    return `${m.operator.name} (${skName} debuff/buff)`;
-  });
+  const setupOps = team.members
+    .filter(
+      (m) =>
+        m.operator.id !== primaryDumper.operator.id &&
+        m.castsPer30s.battle >= 0.7 &&
+        isPureSetupSkill(m)
+    )
+    .sort((a, b) => {
+      // Stances & cheap team buffs first, then infliction/vulnerability seeders, then debuff consumers
+      const aRank = a.kit.battle.spCost <= 50 ? 0 : (a.kit.battle.consumes?.length ?? 0) === 0 ? 1 : 2;
+      const bRank = b.kit.battle.spCost <= 50 ? 0 : (b.kit.battle.consumes?.length ?? 0) === 0 ? 1 : 2;
+      return aRank - bRank;
+    });
 
   const step2: RotationStep = {
     step: 2,
     phase: 'setup_bs',
     title: 'Setup & Enabler Battle Skills',
     instruction:
-      setupDescParts.length > 0
-        ? `Open and refresh ${setupDescParts.join(', then ')} before cashing out SP.`
-        : `Maintain debuffs and infliction uptime with off-field support skills.`,
-    operatorsInvolved: setupPick.map((m) => m.operator.name),
+      setupOps.length > 0
+        ? `Keep ${setupOps.map((m) => describeBattleSkillRole(m)).join(', then ')} active before cashing out SP.`
+        : `Use off-field Combo QTEs and Ultimates to seed reactions before spending SP.`,
+    operatorsInvolved: setupOps.map((m) => m.operator.name),
   };
 
-  const dumpSkName = primaryDumper.operator.skills.battle?.name || 'Battle Skill';
-  const secDumper = sortedByBs.find(
+  const secondaryDumpers = activeBsMembers.filter(
     (m) =>
       m.operator.id !== primaryDumper.operator.id &&
-      !setupPick.some((s) => s.operator.id === m.operator.id) &&
-      m.castsPer30s.battle >= 1.5
+      !setupOps.some((s) => s.operator.id === m.operator.id) &&
+      m.castsPer30s.battle >= 1.0
   );
-  let dumpCondition = 'whenever SP ≥ 100';
-  if (primaryDumper.operator.id === 'chr_0016_laevat') {
-    dumpCondition = 'at 4 Melting Flame stacks for Combustion + 100 Ult Energy';
-  } else if (primaryDumper.operator.id === 'chr_0030_zhuangfy') {
-    dumpCondition = 'into Electrified targets to spawn max Sunderblades';
-  } else if (primaryDumper.operator.id === 'chr_0017_yvonne') {
-    dumpCondition = 'to consume Cryo/Nature Inflictions into Solidification';
-  } else if (primaryDumper.operator.id === 'chr_0034_typhoea') {
-    dumpCondition = 'to enter Hovering and fire Nature Burst Power Shots';
-  } else if (primaryDumper.kit.battle.consumes?.includes('vulnerability')) {
-    dumpCondition = 'at 3–4 Vulnerability stacks for max Crush/Breach cash-out';
-  }
+
+  const primaryDesc = `${describeBattleSkillRole(primaryDumper)} (~${primaryDumper.castsPer30s.battle}×/30s)`;
+  const secondaryDesc =
+    secondaryDumpers.length > 0
+      ? `, weaving ${secondaryDumpers
+          .slice(0, 2)
+          .map((m) => `${describeBattleSkillRole(m)} (~${m.castsPer30s.battle}×/30s)`)
+          .join(' and ')} when windows & SP allow`
+      : '';
 
   const step3: RotationStep = {
     step: 3,
     phase: 'sp_dump',
-    title: `Primary SP Dump — ${primaryDumper.operator.name}`,
-    instruction: `Funnel remaining SP into ${primaryDumper.operator.name}'s ${dumpSkName} (~${primaryDumper.castsPer30s.battle}×/30s) ${dumpCondition}${
-      secDumper
-        ? `, weaving ${secDumper.operator.name}'s ${
-            secDumper.operator.skills.battle?.name || 'Battle Skill'
-          } (~${secDumper.castsPer30s.battle}×/30s) with excess SP`
-        : ''
-    }.`,
-    operatorsInvolved: secDumper
-      ? [primaryDumper.operator.name, secDumper.operator.name]
-      : [primaryDumper.operator.name],
+    title: `SP Spend & Reaction Cash-Out — ${primaryDumper.operator.name}`,
+    instruction: `Prioritize ${primaryDesc}${secondaryDesc}.`,
+    operatorsInvolved: [
+      primaryDumper.operator.name,
+      ...secondaryDumpers.slice(0, 2).map((m) => m.operator.name),
+    ],
   };
 
+  // ── STEP 4: COMBO QTES & ACCURATE ULTIMATE SEQUENCE ──
   const activeCombos = team.members.filter((m) => m.comboTriggered);
-  const bufferUlts = team.members.filter(
-    (m) =>
-      m.castsPer30s.ultimate >= 0.4 &&
-      ((m.kit.ultimate.buffs && m.kit.ultimate.buffs.some((b) => b.target !== 'self')) ||
-        m.kit.ultimate.spReturn >= 40)
-  );
+  const spComboNames = activeCombos
+    .filter((m) => m.kit.combo.spReturn > 0)
+    .map((m) => m.operator.name);
+
+  // Only classify as Setup/Buff/Team-Battery Ult if it actually buffs teammates, debuffs enemies,
+  // or restores team SP (`sp_recover`) — NEVER a personal pilotBonusMult carry mode!
+  const setupUlts = team.members.filter((m) => {
+    if (m.castsPer30s.ultimate < 0.4) return false;
+    const u = m.kit.ultimate;
+    const hasTeamOrEnemyBuff = (u.buffs ?? []).some((b) => b.target !== 'self');
+    const isTeamSpBattery = u.inflicts.includes('sp_recover') && !u.pilotBonusMult;
+    return hasTeamOrEnemyBuff || isTeamSpBattery;
+  });
+
   const carryUlts = team.members
-    .filter((m) => m.castsPer30s.ultimate >= 0.4 && !bufferUlts.includes(m))
+    .filter((m) => {
+      if (m.castsPer30s.ultimate < 0.4 || setupUlts.includes(m)) return false;
+      const u = m.kit.ultimate;
+      const isPureSustainUlt =
+        m.dps.ultimate < 400 &&
+        (u.inflicts.includes('heal') || u.inflicts.includes('shield'));
+      return !isPureSustainUlt;
+    })
     .sort((a, b) => b.dps.ultimate - a.dps.ultimate);
 
-  const ultSequence: string[] = [];
-  if (bufferUlts.length > 0) {
-    ultSequence.push(
-      `pop ${bufferUlts.map((m) => `${m.operator.name} Ult`).join(' → ')} first for buffs/SP`
-    );
+  const ultParts: string[] = [];
+  if (setupUlts.length > 0) {
+    const setupLabels = setupUlts.map((m) => {
+      const u = m.kit.ultimate;
+      const hasTeamBuff = (u.buffs ?? []).some((b) => b.target !== 'self');
+      const hasSp = u.inflicts.includes('sp_recover');
+      const tag =
+        hasTeamBuff && hasSp
+          ? 'buffs + SP'
+          : hasTeamBuff
+            ? 'team Amp/debuff'
+            : 'team SP';
+      return `${m.operator.name} Ult (${tag})`;
+    });
+    ultParts.push(`pop ${setupLabels.join(' → ')} first`);
   }
   if (carryUlts.length > 0) {
-    ultSequence.push(
-      `unleash ${carryUlts
-        .slice(0, 2)
-        .map((m) => `${m.operator.name} Ult`)
-        .join(' & ')} inside Amp/Stagger window`
-    );
+    const carryLabels = carryUlts.slice(0, 3).map((m) => {
+      const isPilotMode = Boolean(m.kit.ultimate.pilotBonusMult && m.isControlled);
+      return isPilotMode
+        ? `${m.operator.name} Ult (stay on-field for enhanced Basic mode)`
+        : `${m.operator.name} Ult`;
+    });
+    ultParts.push(`unleash ${carryLabels.join(' & ')} inside the buff/Stagger window`);
   }
+
+  const comboClause =
+    activeCombos.length > 0
+      ? `Fire ${activeCombos.map((m) => m.operator.name).join(' / ')} Combo QTEs off cooldown for Ult Energy${
+          spComboNames.length > 0
+            ? ` (${spComboNames.join(' & ')} ${spComboNames.length === 1 ? 'refunds' : 'refund'} SP)`
+            : ''
+        }`
+      : 'Use available Combo QTEs off cooldown for Ult Energy';
 
   const step4: RotationStep = {
     step: 4,
     phase: 'combo_ult',
     title: 'Combo QTEs & Ultimate Burst Window',
-    instruction: `Fire ${
-      activeCombos.length > 0 ? activeCombos.map((m) => m.operator.name).join(' / ') : 'available'
-    } Combo QTEs off cooldown for free Ult Energy, then ${
-      ultSequence.length > 0 ? ultSequence.join(' and ') : 'cast Ultimates during enemy Stagger'
+    instruction: `${comboClause}; then ${
+      ultParts.length > 0 ? ultParts.join(', then ') : 'cast Ultimates during enemy Stagger'
     }.`,
     operatorsInvolved: [
       ...new Set([
-        ...bufferUlts.map((m) => m.operator.name),
-        ...carryUlts.slice(0, 2).map((m) => m.operator.name),
+        ...setupUlts.map((m) => m.operator.name),
+        ...carryUlts.slice(0, 3).map((m) => m.operator.name),
       ]),
     ],
   };

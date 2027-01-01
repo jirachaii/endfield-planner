@@ -2171,7 +2171,7 @@ export default function App() {
                                   : ''
                           } ${
                             active
-                              ? 'ef-frame ef-chamfer-br border border-ef-yellow bg-ef-elevated'
+                              ? 'ef-frame border border-ef-yellow bg-ef-elevated'
                               : 'border border-ef-border/60 bg-ef-panel/90 hover:border-ef-border-hi hover:bg-ef-elevated/60'
                           }`}
                         >

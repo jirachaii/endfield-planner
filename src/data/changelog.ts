@@ -9,11 +9,12 @@ export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
     version: 'v2.4',
     date: 'Jan 1, 2027',
-    title: 'Global All-Teams Leaderboard (Best Ever & Worst Ever)',
+    title: '05 Meta Tab — Exhaustive 58,905-Squad Best/Worst Leaderboards & Analytics',
     highlights: [
-      'Added ALL TEAMS mode inside 01 Optimizer to scan all 58,905 possible 4-operator combinations (or every team in your owned roster) in a single pass.',
-      'Instant toggle between BEST EVER (highest-DPS meta ceiling) and WORST EVER (lowest-DPS pure anti-synergy comps, still using optimal Pilot, BiS weapons, and 3+1 T4 gear).',
-      'Added 1 PER PILOT filter for both Best Ever and Worst Ever so you can explore either the pure absolute leaderboard or the extreme team for each unique Pilot.',
+      'Added a dedicated 05 META top-level tab completely isolated from your personal roster, potentials, and synced levels so player data can never skew global numbers.',
+      'Precomputed 100% of all 58,905 4-operator squads across all 4 pilots (235,620 full Stage-2 builds each) for both ALL P0 and ALL P5 MAX — instant (~2ms) switching between BEST EVER, WORST EVER, and 1 PER PILOT.',
+      'Added META DATA analytics inside 05 META: full 58,905-squad DPS Bell Curve & percentiles, Top 10 Duo Synergies & Worst 10 Anti-Synergy pairs (out of 630 duos), and a sortable 36-Operator Mathematical Tier List.',
+      'Added an Account Reality (Synced Levels) toggle inside 01 Optimizer → Parameters so you can compare your real synced bench levels against uniform Lv80/Lv90.',
     ],
   },
   {

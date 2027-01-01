@@ -7,9 +7,7 @@ import {
   HelpCircle,
   Lock,
   RefreshCw,
-  Skull,
   SlidersHorizontal,
-  Trophy,
   X,
 } from 'lucide-react';
 import { CopilotClient, type CopilotClientState } from './copilot/copilotClient';
@@ -31,7 +29,6 @@ import {
   computeUpgradeLadderAsync,
   evaluateBaselineSquadAsync,
   findBestTeamsAsync,
-  findGlobalExtremeTeamsAsync,
 } from './engine/workerClient';
 import { mergeSyncIntoRoster } from './sync/accountSync';
 import { decodeShareHash, encodeShareHash } from './sync/shareState';
@@ -41,7 +38,6 @@ import type {
   BaselineSquad,
   FindBestTeamsResult,
   GearArtifice,
-  GlobalExtremeTeamsResult,
   LevelPreset,
   OperatorInvestment,
   OptimizerSettings,
@@ -76,6 +72,7 @@ import {
   EndfieldLogoMark,
   ProfessionIcon,
 } from './ui/icons/EndfieldIcons';
+import { GlobalMetaView } from './ui/GlobalMetaView';
 import { RosterView } from './ui/RosterView';
 import { TeamDetail } from './ui/TeamDetail';
 import { UpgradeLadderView } from './ui/UpgradeLadderView';
@@ -289,7 +286,7 @@ function loadSavedState(): SavedState {
 
 export default function App() {
   const initial = useMemo(() => loadSavedState(), []);
-  const [tab, setTab] = useState<'optimizer' | 'compare' | 'roster' | 'upgrades'>('optimizer');
+  const [tab, setTab] = useState<'optimizer' | 'compare' | 'roster' | 'upgrades' | 'meta'>('optimizer');
 
   // Persisted user manifest & baseline
   const [ownedOperators, setOwnedOperators] = useState<string[]>(initial.ownedOperators);
@@ -340,9 +337,6 @@ export default function App() {
   );
 
   // UI state
-  const [optimizerScope, setOptimizerScope] = useState<'focus' | 'global'>('focus');
-  const [globalPolarity, setGlobalPolarity] = useState<'best' | 'worst'>('best');
-  const [globalUniquePilots, setGlobalUniquePilots] = useState<boolean>(false);
   const [paramsOpen, setParamsOpen] = useState<boolean>(false);
   const [pilotModalOpen, setPilotModalOpen] = useState<boolean>(false);
   const [syncModalOpen, setSyncModalOpen] = useState<boolean>(false);
@@ -381,16 +375,6 @@ export default function App() {
     elapsedMs: 0,
   });
   const [isSearching, setIsSearching] = useState<boolean>(true);
-  const [globalResult, setGlobalResult] = useState<GlobalExtremeTeamsResult>({
-    bestTeams: [],
-    worstTeams: [],
-    bestUniquePilots: [],
-    worstUniquePilots: [],
-    evaluatedSquads: 0,
-    evaluatedCount: 0,
-    elapsedMs: 0,
-  });
-  const [isGlobalSearching, setIsGlobalSearching] = useState<boolean>(false);
   const [baselineEval, setBaselineEval] = useState<BaselineEvalResult | null>(null);
   const [isBaselineComputing, setIsBaselineComputing] = useState<boolean>(true);
   const [upgradeResult, setUpgradeResult] = useState<UpgradeLadderResult | null>(null);
@@ -550,21 +534,9 @@ export default function App() {
     controlledId,
   ]);
 
-  const globalSettings: OptimizerSettings = useMemo(() => {
-    return {
-      ...settings,
-      lockedTeammates,
-      excludedOperators,
-      roleMode: 'auto_pilot',
-      // In ALL OPS global comparison, evaluate all 36 ops at uniform level so synced Lv1 bench ops
-      // aren't pitted against Lv90 unowned ops; in OWNED mode, respect Account Reality if enabled.
-      useAccountInvestment: rosterMode === 'owned' ? settings.useAccountInvestment : false,
-    };
-  }, [settings, lockedTeammates, excludedOperators, rosterMode]);
-
-  // Web Worker: Focus Squad Optimizer search (deferred while on Roster, Compare, or Global mode)
+  // Web Worker: Focus Squad Optimizer search (deferred while on Roster, Compare, Upgrades, or Meta)
   useEffect(() => {
-    if (tab !== 'optimizer' || optimizerScope !== 'focus') return;
+    if (tab !== 'optimizer') return;
     let cancelled = false;
     setIsSearching(true);
     findBestTeamsAsync(controlledId, settings, 12)
@@ -579,26 +551,7 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [tab, optimizerScope, controlledId, settings]);
-
-  // Web Worker: Global Best & Worst Possible Teams Scanner
-  useEffect(() => {
-    if (tab !== 'optimizer' || optimizerScope !== 'global') return;
-    let cancelled = false;
-    setIsGlobalSearching(true);
-    findGlobalExtremeTeamsAsync(globalSettings, 15)
-      .then((res) => {
-        if (cancelled || !res) return;
-        setGlobalResult(res);
-        setIsGlobalSearching(false);
-      })
-      .catch(() => {
-        if (!cancelled) setIsGlobalSearching(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [tab, optimizerScope, globalSettings]);
+  }, [tab, controlledId, settings]);
 
   // Web Worker: Persistent Baseline Evaluator (deferred while editing Roster)
   useEffect(() => {
@@ -638,22 +591,10 @@ export default function App() {
     };
   }, [tab, baseline, settings]);
 
-  const displayedTeams: TeamResult[] = useMemo(() => {
-    if (optimizerScope === 'global') {
-      if (globalPolarity === 'worst') {
-        return globalUniquePilots ? globalResult.worstUniquePilots : globalResult.worstTeams;
-      }
-      return globalUniquePilots ? globalResult.bestUniquePilots : globalResult.bestTeams;
-    }
-    return searchResult.teams;
-  }, [optimizerScope, globalPolarity, globalUniquePilots, globalResult, searchResult.teams]);
-
-  const isActiveSearchBusy = optimizerScope === 'global' ? isGlobalSearching : isSearching;
-
   const selectedTeam: TeamResult | null = useMemo(() => {
-    if (!displayedTeams.length) return null;
-    return displayedTeams.find((t) => t.id === selectedTeamId) || displayedTeams[0];
-  }, [displayedTeams, selectedTeamId]);
+    if (!searchResult.teams.length) return null;
+    return searchResult.teams.find((t) => t.id === selectedTeamId) || searchResult.teams[0];
+  }, [searchResult.teams, selectedTeamId]);
 
   const controlledOp = OPERATORS_BY_ID.get(controlledId) || GAME_DATA.operators[0];
   const ownedOpSet = useMemo(() => new Set(ownedOperators), [ownedOperators]);
@@ -962,13 +903,9 @@ export default function App() {
   }, [controlledId, excludedOperators]);
 
   const baselineDps = baselineEval?.currentAsIs.totalDps;
-  const globalCeilingDps = globalResult.bestTeams[0]?.totalDps || 1;
-  const topTeamDps =
-    optimizerScope === 'global'
-      ? globalCeilingDps
-      : searchResult.teams[0]?.totalDps || 1;
+  const topTeamDps = searchResult.teams[0]?.totalDps || 1;
   const isComputing =
-    (tab === 'optimizer' && isActiveSearchBusy) ||
+    (tab === 'optimizer' && isSearching) ||
     (tab === 'upgrades' && isUpgradesComputing) ||
     (tab !== 'roster' && isBaselineComputing);
   const hasSyncedInvestment = Object.keys(operatorInvestments).length > 0;
@@ -1479,7 +1416,7 @@ export default function App() {
       { label: targetMode === 'aoe' ? '3T AOE' : '1T BOSS', accent: targetMode === 'aoe' ? 'cyan' : undefined },
       { label: ENEMY_PRESET_MAP[enemyPreset].shortLabel },
     ];
-    if (useAccountInvestment && hasSyncedInvestment && !(optimizerScope === 'global' && rosterMode === 'all')) {
+    if (useAccountInvestment && hasSyncedInvestment) {
       chips.push({ label: 'ACCT LV', accent: 'cyan' });
     }
     if (uniqueSixStarWeapons) chips.push({ label: 'UNIQUE 6★' });
@@ -1497,8 +1434,6 @@ export default function App() {
     enemyPreset,
     useAccountInvestment,
     hasSyncedInvestment,
-    optimizerScope,
-    rosterMode,
     uniqueSixStarWeapons,
     requireSustain,
     lockedTeammates.length,
@@ -1573,6 +1508,16 @@ export default function App() {
               }`}
             >
               04 UPGRADES
+            </button>
+            <button
+              onClick={() => setTab('meta')}
+              className={`shrink-0 whitespace-nowrap px-2.5 py-1.5 font-mono text-[10.5px] font-bold uppercase tracking-wider transition 2xl:px-3 2xl:text-[11px] ${
+                tab === 'meta'
+                  ? 'ef-chamfer-tr bg-ef-yellow text-ef-void'
+                  : 'text-ef-muted hover:bg-ef-elevated hover:text-ef-ink'
+              }`}
+            >
+              05 META
             </button>
           </nav>
 
@@ -1750,221 +1695,112 @@ export default function App() {
           </div>
         )}
 
+        {tab === 'meta' && (
+          <GlobalMetaView
+            baselineDps={baselineDps}
+            onPinTeamAsBaseline={handlePinTeamAsBaseline}
+            onShareTeam={handleShareTeam}
+            shareCopied={shareCopied}
+            onSelectPilotInOptimizer={(opId) => {
+              setControlledId(opId);
+              setSelectedTeamId('');
+              setTab('optimizer');
+            }}
+            onInspectKit={(opId) => setInspectKitOpId(opId)}
+          />
+        )}
+
         {tab === 'optimizer' && (
           <div className="space-y-4">
             {/* ZONE A · COMPACT PILOT COMMAND STRIP (~82px) */}
             <section className="ef-frame border border-ef-border bg-ef-panel">
               <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 xl:flex-nowrap">
-                {/* Left: Active Focus Operator Dossier Plate OR Global Best/Worst Header */}
-                {optimizerScope === 'global' ? (
-                  <div className="flex min-w-0 items-center gap-3">
-                    <div
-                      className={`ef-chamfer-sm flex h-11 w-11 shrink-0 items-center justify-center border ${
-                        globalPolarity === 'worst'
-                          ? 'border-ef-danger/70 bg-ef-danger/15 text-ef-danger'
-                          : 'border-ef-yellow/70 bg-ef-yellow/15 text-ef-yellow'
-                      }`}
-                    >
-                      {globalPolarity === 'worst' ? (
-                        <Skull className="h-5 w-5" />
-                      ) : (
-                        <Trophy className="h-5 w-5" />
+                {/* Left: Active Focus Operator Dossier Plate */}
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <OperatorPlate
+                    operator={controlledOp}
+                    size="md"
+                    isPilot={roleMode === 'pilot'}
+                    unowned={isFocusUnowned}
+                  />
+
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-mono text-[10px] uppercase tracking-wider text-ef-yellow">
+                        [ // 01 · {roleMode === 'pilot' ? 'PILOT' : 'FOCUS'} ]
+                      </span>
+                      <span className={`inline-flex items-center gap-1 border px-1.5 py-0.2 font-mono text-[10px] ${focusEl.badge}`}>
+                        <ElementIcon element={controlledOp.element} size={10} />
+                        {controlledOp.element}
+                      </span>
+                      <span className="inline-flex items-center gap-1 border border-ef-border bg-ef-well px-1.5 py-0.2 font-mono text-[10px] text-ef-muted">
+                        <ProfessionIcon profession={controlledOp.profession} size={10} />
+                        {controlledOp.profession}
+                      </span>
+                      {isFocusUnowned && (
+                        <span className="border border-ef-danger/60 bg-ef-danger/15 px-1.5 py-0.2 font-mono text-[9px] font-bold uppercase text-ef-danger">
+                          UNOWNED
+                        </span>
                       )}
                     </div>
 
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span
-                          className={`font-mono text-[10px] uppercase tracking-wider ${
-                            globalPolarity === 'worst' ? 'text-ef-danger' : 'text-ef-yellow'
-                          }`}
-                        >
-                          [ // 01 · ALL TEAMS · {rosterMode === 'owned' ? `OWNED ${ownedOperators.length}` : `ALL ${GAME_DATA.meta.operatorCount} OPS`} ]
-                        </span>
-                        {globalResult.evaluatedSquads > 0 && (
-                          <span className="border border-ef-border bg-ef-well px-1.5 py-0.2 font-mono text-[9.5px] tabular-nums text-ef-muted">
-                            {globalResult.evaluatedSquads.toLocaleString()} SQUADS
-                          </span>
-                        )}
-                        {globalResult.fromSnapshot && (
-                          <span
-                            title="100% exhaustive 235,620-build precomputed snapshot — zero shortcuts, instant load"
-                            className="border border-ef-ok/50 bg-ef-ok/12 px-1.5 py-0.2 font-mono text-[9px] font-bold uppercase text-ef-ok"
-                          >
-                            EXACT SNAPSHOT
-                          </span>
-                        )}
-                      </div>
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                      <h2 className="font-display text-base font-bold uppercase leading-none tracking-wide text-ef-ink xl:text-lg">
+                        {controlledOp.name}
+                      </h2>
 
-                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                        <div className="inline-flex bg-ef-well/90 p-0.5 font-mono text-[10px]">
-                          <button
-                            onClick={() => {
-                              setGlobalPolarity('best');
-                              setSelectedTeamId('');
-                            }}
-                            className={`inline-flex items-center gap-1 whitespace-nowrap px-2 py-0.5 font-bold uppercase transition ${
-                              globalPolarity === 'best'
-                                ? 'bg-ef-yellow text-ef-void'
-                                : 'text-ef-muted hover:text-ef-ink'
-                            }`}
-                          >
-                            <Trophy className="h-3 w-3" /> BEST EVER
-                          </button>
-                          <button
-                            onClick={() => {
-                              setGlobalPolarity('worst');
-                              setSelectedTeamId('');
-                            }}
-                            className={`inline-flex items-center gap-1 whitespace-nowrap px-2 py-0.5 font-bold uppercase transition ${
-                              globalPolarity === 'worst'
-                                ? 'bg-ef-danger text-ef-void'
-                                : 'text-ef-muted hover:text-ef-ink'
-                            }`}
-                          >
-                            <Skull className="h-3 w-3" /> WORST EVER
-                          </button>
+                      {/* Inline P0-P5 stepper when potentialMode === 'mine' */}
+                      {potentialMode === 'mine' && (
+                        <div className="inline-flex items-center bg-ef-well/90 p-0.5">
+                          {[0, 1, 2, 3, 4, 5].map((lv) => {
+                            const active = (operatorPotentials[controlledOp.id] ?? 0) === lv;
+                            return (
+                              <button
+                                key={lv}
+                                onClick={() =>
+                                  setOperatorPotentials((prev) => ({
+                                    ...prev,
+                                    [controlledOp.id]: lv,
+                                  }))
+                                }
+                                className={`px-1.5 py-0.5 font-mono text-[10px] font-bold transition ${
+                                  active
+                                    ? 'bg-ef-yellow text-ef-void'
+                                    : 'text-ef-dim hover:text-ef-ink'
+                                }`}
+                              >
+                                P{lv}
+                              </button>
+                            );
+                          })}
                         </div>
+                      )}
 
-                        <button
-                          onClick={() => {
-                            setGlobalUniquePilots((v) => !v);
-                            setSelectedTeamId('');
-                          }}
-                          title="Show at most 1 team per Pilot instead of absolute top/bottom 15"
-                          className={`whitespace-nowrap border px-2 py-0.5 font-mono text-[10px] font-bold uppercase transition ${
-                            globalUniquePilots
-                              ? 'border-ef-cyan/70 bg-ef-cyan/15 text-ef-cyan'
-                              : 'border-ef-border bg-ef-well/90 text-ef-dim hover:text-ef-ink'
-                          }`}
-                        >
-                          {globalUniquePilots ? '✓ 1 PER PILOT' : '1 PER PILOT'}
-                        </button>
+                      <button
+                        onClick={() => setInspectKitOpId(controlledOp.id)}
+                        className="inline-flex items-center gap-1 bg-ef-well/90 px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-ef-muted transition hover:bg-ef-elevated hover:text-ef-yellow"
+                      >
+                        <BookOpen className="h-3 w-3" /> KIT
+                      </button>
 
-                        <div className="inline-flex bg-ef-well/90 p-0.5 font-mono text-[10px]">
-                          {(
-                            [
-                              { id: 'all_p0', label: 'P0' },
-                              { id: 'all_p5', label: 'P5' },
-                              { id: 'mine', label: 'MINE' },
-                            ] as const
-                          ).map((pm) => (
-                            <button
-                              key={pm.id}
-                              onClick={() => {
-                                setPotentialMode(pm.id);
-                                setSelectedTeamId('');
-                              }}
-                              title={
-                                pm.id === 'all_p0'
-                                  ? 'All Operators & Weapons P0 (instant precomputed snapshot)'
-                                  : pm.id === 'all_p5'
-                                    ? 'All Operators & Weapons P5 Max (instant precomputed snapshot)'
-                                    : 'Use your own synced P0–P5 potentials'
-                              }
-                              className={`whitespace-nowrap px-1.5 py-0.5 font-bold uppercase transition ${
-                                potentialMode === pm.id
-                                  ? 'bg-ef-elevated text-ef-yellow'
-                                  : 'text-ef-dim hover:text-ef-ink'
-                              }`}
-                            >
-                              {pm.label}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
+                      <button
+                        onClick={() => setPilotModalOpen(true)}
+                        className="ef-chamfer-sm inline-flex items-center gap-1 bg-ef-yellow px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-ef-void transition hover:bg-ef-yellow-hot"
+                      >
+                        CHANGE OP <ChevronDown className="h-3 w-3" />
+                      </button>
                     </div>
                   </div>
-                ) : (
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <OperatorPlate
-                      operator={controlledOp}
-                      size="md"
-                      isPilot={roleMode === 'pilot'}
-                      unowned={isFocusUnowned}
-                    />
-
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="font-mono text-[10px] uppercase tracking-wider text-ef-yellow">
-                          [ // 01 · {roleMode === 'pilot' ? 'PILOT' : 'FOCUS'} ]
-                        </span>
-                        <span className={`inline-flex items-center gap-1 border px-1.5 py-0.2 font-mono text-[10px] ${focusEl.badge}`}>
-                          <ElementIcon element={controlledOp.element} size={10} />
-                          {controlledOp.element}
-                        </span>
-                        <span className="inline-flex items-center gap-1 border border-ef-border bg-ef-well px-1.5 py-0.2 font-mono text-[10px] text-ef-muted">
-                          <ProfessionIcon profession={controlledOp.profession} size={10} />
-                          {controlledOp.profession}
-                        </span>
-                        {isFocusUnowned && (
-                          <span className="border border-ef-danger/60 bg-ef-danger/15 px-1.5 py-0.2 font-mono text-[9px] font-bold uppercase text-ef-danger">
-                            UNOWNED
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                        <h2 className="font-display text-base font-bold uppercase leading-none tracking-wide text-ef-ink xl:text-lg">
-                          {controlledOp.name}
-                        </h2>
-
-                        {/* Inline P0-P5 stepper when potentialMode === 'mine' */}
-                        {potentialMode === 'mine' && (
-                          <div className="inline-flex items-center bg-ef-well/90 p-0.5">
-                            {[0, 1, 2, 3, 4, 5].map((lv) => {
-                              const active = (operatorPotentials[controlledOp.id] ?? 0) === lv;
-                              return (
-                                <button
-                                  key={lv}
-                                  onClick={() =>
-                                    setOperatorPotentials((prev) => ({
-                                      ...prev,
-                                      [controlledOp.id]: lv,
-                                    }))
-                                  }
-                                  className={`px-1.5 py-0.5 font-mono text-[10px] font-bold transition ${
-                                    active
-                                      ? 'bg-ef-yellow text-ef-void'
-                                      : 'text-ef-dim hover:text-ef-ink'
-                                  }`}
-                                >
-                                  P{lv}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        )}
-
-                        <button
-                          onClick={() => setInspectKitOpId(controlledOp.id)}
-                          className="inline-flex items-center gap-1 bg-ef-well/90 px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-ef-muted transition hover:bg-ef-elevated hover:text-ef-yellow"
-                        >
-                          <BookOpen className="h-3 w-3" /> KIT
-                        </button>
-
-                        <button
-                          onClick={() => setPilotModalOpen(true)}
-                          className="ef-chamfer-sm inline-flex items-center gap-1 bg-ef-yellow px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-ef-void transition hover:bg-ef-yellow-hot"
-                        >
-                          CHANGE OP <ChevronDown className="h-3 w-3" />
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                )}
+                </div>
 
                 {/* Center: Role Mode + Roster & Weapon Pool Toggles */}
                 <div className="flex min-w-0 flex-wrap items-center gap-1.5 xl:shrink-0">
                   <div className="inline-flex bg-ef-well/90 p-0.5 font-mono text-[10px]">
                     <button
-                      onClick={() => {
-                        setOptimizerScope('focus');
-                        setRoleMode('pilot');
-                      }}
+                      onClick={() => setRoleMode('pilot')}
                       title="Lock this operator as zero-swap on-field Pilot"
                       className={`whitespace-nowrap px-2 py-1 font-bold uppercase transition ${
-                        optimizerScope === 'focus' && roleMode === 'pilot'
+                        roleMode === 'pilot'
                           ? 'bg-ef-yellow text-ef-void'
                           : 'text-ef-muted hover:text-ef-ink'
                       }`}
@@ -1972,34 +1808,15 @@ export default function App() {
                       PILOT THIS OP
                     </button>
                     <button
-                      onClick={() => {
-                        setOptimizerScope('focus');
-                        setRoleMode('auto_pilot');
-                      }}
+                      onClick={() => setRoleMode('auto_pilot')}
                       title="Find best squad containing this operator and auto-select highest-DPS Pilot"
                       className={`whitespace-nowrap px-2 py-1 font-bold uppercase transition ${
-                        optimizerScope === 'focus' && roleMode === 'auto_pilot'
+                        roleMode === 'auto_pilot'
                           ? 'bg-ef-yellow text-ef-void'
                           : 'text-ef-muted hover:text-ef-ink'
                       }`}
                     >
                       AUTO-PILOT
-                    </button>
-                    <button
-                      onClick={() => {
-                        setOptimizerScope('global');
-                        setSelectedTeamId('');
-                      }}
-                      title="Scan ALL possible 4-operator squads for the Best Ever & Worst Ever teams"
-                      className={`whitespace-nowrap px-2 py-1 font-bold uppercase transition ${
-                        optimizerScope === 'global'
-                          ? globalPolarity === 'worst'
-                            ? 'bg-ef-danger text-ef-void'
-                            : 'bg-ef-yellow text-ef-void'
-                          : 'text-ef-muted hover:text-ef-ink'
-                      }`}
-                    >
-                      ALL TEAMS
                     </button>
                   </div>
 
@@ -2215,7 +2032,7 @@ export default function App() {
 
                     {hasSyncedInvestment && (
                       <label
-                        title="Use your synced operator levels, skill levels, weapon levels, Essence ranks, and per-slot Artifice instead of uniform Lv80/Lv90 (auto-disabled in All Ops global leaderboard for fair 36-op comparison)"
+                        title="Use your synced operator levels, skill levels, weapon levels, Essence ranks, and per-slot Artifice instead of uniform Lv80/Lv90"
                         className="inline-flex cursor-pointer items-center gap-2 border border-ef-cyan/40 bg-ef-panel px-2.5 py-1.5 text-ef-ink hover:border-ef-cyan"
                       >
                         <input
@@ -2305,25 +2122,17 @@ export default function App() {
               <div className="space-y-2.5 lg:col-span-4">
                 <SectionHeader
                   index="02"
-                  title={
-                    optimizerScope === 'global'
-                      ? globalPolarity === 'worst'
-                        ? 'WORST POSSIBLE TEAMS'
-                        : 'BEST POSSIBLE TEAMS'
-                      : 'RANKED SQUADS'
-                  }
+                  title="RANKED SQUADS"
                   right={
                     <div className="flex items-center gap-2">
                       <span className="whitespace-nowrap tabular-nums">
-                        {optimizerScope === 'global'
-                          ? `${globalResult.evaluatedSquads.toLocaleString()} squads · ${Math.round(globalResult.elapsedMs)}ms`
-                          : `${searchResult.evaluatedCount.toLocaleString()} · ${Math.round(searchResult.elapsedMs)}ms`}
+                        {searchResult.evaluatedCount.toLocaleString()} · {Math.round(searchResult.elapsedMs)}ms
                       </span>
                       <button
                         onClick={() => setMobileSquadsOpen((v) => !v)}
                         className="inline-flex items-center gap-1 border border-ef-border-hi bg-ef-well px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-ef-yellow lg:hidden"
                       >
-                        {mobileSquadsOpen ? 'HIDE ALL' : `ALL ${displayedTeams.length}`}
+                        {mobileSquadsOpen ? 'HIDE ALL' : `ALL ${searchResult.teams.length}`}
                         {mobileSquadsOpen ? (
                           <ChevronUp className="h-3 w-3" />
                         ) : (
@@ -2334,19 +2143,11 @@ export default function App() {
                   }
                 />
 
-                {optimizerScope === 'global' && globalPolarity === 'worst' && displayedTeams.length > 0 && (
-                  <div className="border border-ef-danger/40 bg-ef-danger/10 px-3 py-1.5 font-mono text-[10px] text-ef-danger">
-                    LOWEST DPS EVEN WITH OPTIMAL PILOT, BiS WEAPONS &amp; 3+1 T4 GEAR · PURE ANTI-SYNERGY
-                  </div>
-                )}
-
-                {isActiveSearchBusy && displayedTeams.length === 0 ? (
+                {isSearching && searchResult.teams.length === 0 ? (
                   <div className="ef-scanline ef-frame border border-ef-border bg-ef-panel p-6 text-center font-mono text-xs uppercase tracking-wider text-ef-yellow">
-                    {optimizerScope === 'global'
-                      ? 'SCANNING ALL 4-OPERATOR COMBINATIONS FOR BEST & WORST EXTREMES...'
-                      : 'INITIALIZING TALOS-II SOLVER WORKER...'}
+                    INITIALIZING TALOS-II SOLVER WORKER...
                   </div>
-                ) : displayedTeams.length === 0 ? (
+                ) : searchResult.teams.length === 0 ? (
                   <div className="ef-frame border border-ef-border bg-ef-panel p-6 text-center font-mono text-xs text-ef-muted">
                     NO VALID 4-OPERATOR SQUADS FOUND WITH CURRENT CONSTRAINTS.
                     <div className="mt-2.5 flex justify-center gap-2">
@@ -2365,10 +2166,9 @@ export default function App() {
                     </div>
                   </div>
                 ) : (
-                  <div className={`space-y-2 transition-opacity ${isActiveSearchBusy ? 'opacity-70' : 'opacity-100'}`}>
-                    {displayedTeams.map((team, idx) => {
+                  <div className={`space-y-2 transition-opacity ${isSearching ? 'opacity-70' : 'opacity-100'}`}>
+                    {searchResult.teams.map((team, idx) => {
                       const active = selectedTeam?.id === team.id;
-                      const isWorstMode = optimizerScope === 'global' && globalPolarity === 'worst';
                       const hiddenOnMobile = !mobileSquadsOpen && !active && idx > 2;
                       const hiddenOnDesktop = !showAllSquads && !active && idx >= 5;
                       const pilotMember =
@@ -2384,9 +2184,7 @@ export default function App() {
                       const pilotShare = Math.round(
                         (pilotMember.dps.total / Math.max(1, team.totalDps)) * 100
                       );
-                      const combosTriggered = team.members.filter((m) => m.comboTriggered).length;
                       const relPct = Math.min(100, (team.totalDps / topTeamDps) * 100);
-                      const metaPct = Math.round((team.totalDps / Math.max(1, globalCeilingDps)) * 100);
                       const delta = baselineDps ? formatDeltaPct(team.totalDps, baselineDps) : null;
                       const rankLabel = String(idx + 1).padStart(2, '0');
 
@@ -2404,25 +2202,19 @@ export default function App() {
                                   : ''
                           } ${
                             active
-                              ? isWorstMode
-                                ? 'ef-frame border border-ef-danger bg-ef-elevated'
-                                : 'ef-frame border border-ef-yellow bg-ef-elevated'
+                              ? 'ef-frame border border-ef-yellow bg-ef-elevated'
                               : 'border border-ef-border/60 bg-ef-panel/90 hover:border-ef-border-hi hover:bg-ef-elevated/60'
                           }`}
                         >
-                          {/* Top Row: Index Square + Total DPS + % vs Baseline / % of Meta */}
+                          {/* Top Row: Index Square + Total DPS + % vs Baseline */}
                           <div className="flex items-center justify-between gap-2">
                             <div className="flex items-center gap-2.5">
                               <span
                                 className={`flex h-6 w-6 shrink-0 items-center justify-center font-mono text-xs font-bold tabular-nums ${
                                   idx === 0
-                                    ? isWorstMode
-                                      ? 'bg-ef-danger text-ef-void'
-                                      : 'bg-ef-yellow text-ef-void'
+                                    ? 'bg-ef-yellow text-ef-void'
                                     : active
-                                      ? isWorstMode
-                                        ? 'border border-ef-danger text-ef-danger'
-                                        : 'border border-ef-yellow text-ef-yellow'
+                                      ? 'border border-ef-yellow text-ef-yellow'
                                       : 'bg-ef-well text-ef-muted'
                                 }`}
                               >
@@ -2436,22 +2228,16 @@ export default function App() {
                               </span>
                             </div>
 
-                            {isWorstMode ? (
-                              <span className="bg-ef-danger/15 px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums text-ef-danger">
-                                {metaPct}% OF #1
+                            {delta && !delta.neutral && (
+                              <span
+                                className={`px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums ${
+                                  delta.positive
+                                    ? 'bg-ef-ok/15 text-ef-ok'
+                                    : 'bg-ef-danger/15 text-ef-danger'
+                                }`}
+                              >
+                                {delta.text}
                               </span>
-                            ) : (
-                              delta && !delta.neutral && (
-                                <span
-                                  className={`px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums ${
-                                    delta.positive
-                                      ? 'bg-ef-ok/15 text-ef-ok'
-                                      : 'bg-ef-danger/15 text-ef-danger'
-                                  }`}
-                                >
-                                  {delta.text}
-                                </span>
-                              )
                             )}
                           </div>
 
@@ -2460,13 +2246,11 @@ export default function App() {
                             <div
                               style={{ width: `${relPct}%` }}
                               className={`h-full transition-all duration-300 ${
-                                isWorstMode
-                                  ? 'bg-ef-danger'
-                                  : idx === 0
-                                    ? 'bg-ef-yellow'
-                                    : active
-                                      ? 'bg-ef-cyan'
-                                      : 'bg-ef-border-hi'
+                                idx === 0
+                                  ? 'bg-ef-yellow'
+                                  : active
+                                    ? 'bg-ef-cyan'
+                                    : 'bg-ef-border-hi'
                               }`}
                             />
                           </div>
@@ -2482,9 +2266,7 @@ export default function App() {
                                   key={m.operator.id}
                                   className={`min-w-0 px-1.5 py-1.5 ${
                                     isSquadPilot
-                                      ? isWorstMode
-                                        ? 'border-t-2 border-ef-danger bg-ef-danger/10'
-                                        : 'border-t-2 border-ef-yellow bg-ef-yellow/10'
+                                      ? 'border-t-2 border-ef-yellow bg-ef-yellow/10'
                                       : 'bg-ef-well/75'
                                   }`}
                                 >
@@ -2504,11 +2286,7 @@ export default function App() {
                                       />
                                     )}
                                     {isSquadPilot ? (
-                                      <span
-                                        className={`font-mono text-[8px] font-bold uppercase ${
-                                          isWorstMode ? 'text-ef-danger' : 'text-ef-yellow'
-                                        }`}
-                                      >
+                                      <span className="font-mono text-[8px] font-bold uppercase text-ef-yellow">
                                         PILOT
                                       </span>
                                     ) : (
@@ -2521,11 +2299,7 @@ export default function App() {
                                   </div>
                                   <div
                                     className={`mt-1 truncate font-display text-[10.5px] font-bold leading-tight tracking-tight ${
-                                      isSquadPilot
-                                        ? isWorstMode
-                                          ? 'text-ef-danger'
-                                          : 'text-ef-yellow'
-                                        : 'text-ef-ink'
+                                      isSquadPilot ? 'text-ef-yellow' : 'text-ef-ink'
                                     }`}
                                     title={m.operator.name}
                                   >
@@ -2540,15 +2314,9 @@ export default function App() {
                           <div className="mt-2 flex flex-wrap items-center justify-between gap-1 font-mono text-[10px] uppercase text-ef-muted">
                             <span className="truncate">
                               PILOT <strong className="text-ef-ink">{pilotShare}%</strong> ·{' '}
-                              {isWorstMode ? (
-                                <strong className={combosTriggered <= 1 ? 'text-ef-danger' : 'text-ef-muted'}>
-                                  {combosTriggered}/4 COMBOS
-                                </strong>
-                              ) : pilotMember.gear.activeSuit ? (
-                                `3PC ${pilotMember.gear.activeSuit.name}`
-                              ) : (
-                                'FLEX'
-                              )}
+                              {pilotMember.gear.activeSuit
+                                ? `3PC ${pilotMember.gear.activeSuit.name}`
+                                : 'FLEX'}
                             </span>
                             <span className="shrink-0 tabular-nums">
                               SP +{team.synergy.spGeneratedPerSec}/s
@@ -2559,7 +2327,7 @@ export default function App() {
                       );
                     })}
 
-                    {displayedTeams.length > 5 && (
+                    {searchResult.teams.length > 5 && (
                       <button
                         onClick={() => setShowAllSquads((v) => !v)}
                         className="hidden w-full items-center justify-center gap-1.5 border border-ef-border/70 bg-ef-well/70 py-2 font-mono text-[10px] font-bold uppercase tracking-wider text-ef-muted transition hover:border-ef-yellow/60 hover:text-ef-yellow lg:flex"
@@ -2570,7 +2338,7 @@ export default function App() {
                           </>
                         ) : (
                           <>
-                            SHOW ALL {displayedTeams.length} RANKED SQUADS{' '}
+                            SHOW ALL {searchResult.teams.length} RANKED SQUADS{' '}
                             <ChevronDown className="h-3.5 w-3.5" />
                           </>
                         )}
@@ -2585,7 +2353,7 @@ export default function App() {
                 {selectedTeam ? (
                   <TeamDetail
                     team={selectedTeam}
-                    settings={optimizerScope === 'global' ? globalSettings : settings}
+                    settings={settings}
                     baselineDps={baselineDps}
                     baselineLabel="Baseline"
                     onSetAsBaseline={handlePinTeamAsBaseline}
@@ -2593,14 +2361,13 @@ export default function App() {
                     shareCopied={shareCopied}
                     onSelectPilot={(id) => {
                       setControlledId(id);
-                      setOptimizerScope('focus');
                       setSelectedTeamId('');
                     }}
                     onInspectKit={(id) => setInspectKitOpId(id)}
                   />
                 ) : (
                   <div className="ef-frame border border-ef-border bg-ef-panel p-10 text-center font-mono text-xs uppercase text-ef-dim">
-                    {isActiveSearchBusy ? 'AWAITING SOLVER TELEMETRY...' : 'NO SQUAD SELECTED.'}
+                    {isSearching ? 'AWAITING SOLVER TELEMETRY...' : 'NO SQUAD SELECTED.'}
                   </div>
                 )}
               </div>

@@ -652,9 +652,13 @@ function endfieldSeoRoutesPlugin(): Plugin {
             `$1<p>${escapeHtmlAttr(spec.summary)}</p>`
           );
 
-        const routeDir = path.resolve(outDir, spec.route);
-        fs.mkdirSync(routeDir, { recursive: true });
-        fs.writeFileSync(path.join(routeDir, 'index.html'), html, 'utf8');
+        // Emit flat `<route>.html` so Cloudflare Workers Static Assets serves `/meta`, `/base`,
+        // `/squad`, and `/manifest` directly as HTTP 200 OK (no 307 trailing-slash redirect!).
+        const legacyDir = path.resolve(outDir, spec.route);
+        if (fs.existsSync(legacyDir)) {
+          fs.rmSync(legacyDir, { recursive: true, force: true });
+        }
+        fs.writeFileSync(path.resolve(outDir, `${spec.route}.html`), html, 'utf8');
       }
     },
   };

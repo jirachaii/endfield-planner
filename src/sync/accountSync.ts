@@ -1332,7 +1332,9 @@ export function parseSkportCard(raw: { role?: unknown; detail?: unknown } | unkn
           const st = asRecord(rawStm);
           if (!st) continue;
           const sid = String(st.id ?? '').trim();
-          if (sid) {
+          const stLevel =
+            st.level !== undefined ? Number(st.level) : 1;
+          if (sid && (!Number.isFinite(stLevel) || stLevel > 0)) {
             if (!unlockedOutpostIds.includes(sid)) unlockedOutpostIds.push(sid);
             if (st.isFinalMaxLevel === true && !maxedOutpostIds.includes(sid)) {
               maxedOutpostIds.push(sid);

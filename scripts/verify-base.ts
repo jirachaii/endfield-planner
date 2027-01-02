@@ -126,7 +126,11 @@ const mockSkport = parseSkportCard({
       },
       {
         domainId: 'domain_2',
-        settlements: [{ id: 'stm_hongs_1', isFinalMaxLevel: false }],
+        settlements: [
+          { id: 'stm_hongs_1', level: 3, isFinalMaxLevel: false },
+          { id: 'stm_hongs_2', level: 0, isFinalMaxLevel: false },
+          { id: 'stm_hongs_3', level: 0, isFinalMaxLevel: false },
+        ],
       },
     ],
     chars: [
@@ -196,8 +200,10 @@ assert(
 );
 assert(
   JSON.stringify(mockSkport.outpostSync?.unlockedRegions) === '["Valley IV","Wuling"]' &&
+    JSON.stringify(mockSkport.outpostSync?.unlockedOutpostIds) ===
+      '["stm_tundra_1","stm_tundra_2","stm_tundra_3","stm_hongs_1"]' &&
     JSON.stringify(mockSkport.outpostSync?.maxedOutpostIds) === '["stm_tundra_1","stm_tundra_2"]',
-  `SKPORT sync parses unlocked regions & isFinalMaxLevel outposts`
+  `SKPORT sync parses unlocked regions, skips level: 0 locked outposts, and parses isFinalMaxLevel outposts`
 );
 
 // Load Jordan's 22-op roster from skport-manifest.json if present, else synthesize

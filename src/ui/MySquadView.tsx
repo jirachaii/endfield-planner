@@ -127,7 +127,6 @@ export interface MySquadViewProps {
   operatorInvestments: Record<string, OperatorInvestment>;
   subView: SquadSubView;
   onChangeSubView: (next: SquadSubView) => void;
-  onToggleAccountInvestment: (next: boolean) => void;
   onChangeBaseline: (next: BaselineSquad) => void;
   onEditOperatorBuild: (opId: string) => void;
   onInspectKit?: (opId: string) => void;
@@ -157,7 +156,6 @@ export function MySquadView({
   operatorInvestments,
   subView,
   onChangeSubView,
-  onToggleAccountInvestment,
   onChangeBaseline,
   onEditOperatorBuild,
   onInspectKit,
@@ -359,37 +357,8 @@ export function MySquadView({
             </h2>
           </div>
 
-          {/* Right Controls: Account Reality Toggle + Sync UID */}
+          {/* Right Controls: Sync UID */}
           <div className="flex flex-wrap items-center gap-2">
-            <div
-              role="group"
-              aria-label="Investment baseline mode"
-              className="inline-flex items-center border border-ef-border-hi bg-ef-void p-0.5"
-            >
-              <button
-                type="button"
-                onClick={() => onToggleAccountInvestment(true)}
-                className={`px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider transition ${
-                  useAccountInvestment
-                    ? 'ef-chamfer-sm bg-ef-yellow text-ef-void'
-                    : 'text-ef-muted hover:bg-ef-elevated hover:text-ef-ink'
-                }`}
-              >
-                ACCOUNT REALITY
-              </button>
-              <button
-                type="button"
-                onClick={() => onToggleAccountInvestment(false)}
-                className={`px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider transition ${
-                  !useAccountInvestment
-                    ? 'ef-chamfer-sm bg-ef-cyan text-ef-void'
-                    : 'text-ef-muted hover:bg-ef-elevated hover:text-ef-ink'
-                }`}
-              >
-                UNIFORM PRESET
-              </button>
-            </div>
-
             <button
               type="button"
               onClick={onOpenSyncModal}
@@ -401,11 +370,11 @@ export function MySquadView({
           </div>
         </div>
 
-        {useAccountInvestment && !hasSyncedInvestment && (
+        {!hasSyncedInvestment && (
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border border-ef-cyan/40 bg-ef-cyan/8 px-3 py-2 font-mono text-[11px] text-ef-cyan">
             <span>
-              ACCOUNT REALITY ACTIVE — Sync UID/SKPORT or click EDIT BUILD on any operator to enter
-              your exact levels, skill ranks, weapon, essence &amp; artifice.
+              Sync UID/SKPORT or click EDIT on any operator below to calculate your exact levels,
+              skill ranks, weapons, essence &amp; artifice.
             </span>
             <button
               type="button"
@@ -602,8 +571,8 @@ export function MySquadView({
             </div>
             <p className="mt-2.5 font-mono text-[10px] text-ef-dim">
               {useAccountInvestment
-                ? 'Your real synced levels, skills, weapons & artifice.'
-                : 'Uniform preset baseline for these 4 operators.'}
+                ? 'Your real synced levels, skills, weapons, gear & artifice.'
+                : 'Default Lv90/Sk12 baseline — sync UID or click EDIT to enter your builds.'}
             </p>
           </button>
 
@@ -895,7 +864,6 @@ export function MySquadView({
           useAccountInvestment={useAccountInvestment}
           hasSyncedInvestment={hasSyncedInvestment}
           operatorInvestments={operatorInvestments}
-          onToggleAccountInvestment={onToggleAccountInvestment}
           onOpenSyncModal={onOpenSyncModal}
           onInspectKit={onInspectKit}
           onApplySwapOperator={onApplySwapOperator}

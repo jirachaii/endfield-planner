@@ -684,7 +684,7 @@ export default function App() {
       targetMode: 'boss',
       levelPreset: 'lv90',
       operatorInvestments,
-      useAccountInvestment,
+      useAccountInvestment: hasSyncedInvestment,
     }),
     [
       ownedOperators,
@@ -694,7 +694,7 @@ export default function App() {
       weaponCopies,
       weaponCopyPotentials,
       operatorInvestments,
-      useAccountInvestment,
+      hasSyncedInvestment,
     ]
   );
 
@@ -1897,12 +1897,11 @@ export default function App() {
             upgradeResult={upgradeResult}
             isUpgradesComputing={isUpgradesComputing}
             settings={mySquadSettings}
-            useAccountInvestment={useAccountInvestment}
+            useAccountInvestment={hasSyncedInvestment}
             hasSyncedInvestment={hasSyncedInvestment}
             operatorInvestments={operatorInvestments}
             subView={squadSubView}
             onChangeSubView={setSquadSubView}
-            onToggleAccountInvestment={setUseAccountInvestment}
             onChangeBaseline={(next) => {
               setBaseline(next);
               setActivePresetId(null);

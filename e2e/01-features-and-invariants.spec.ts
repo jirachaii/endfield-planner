@@ -188,11 +188,8 @@ test.describe('Endmin.dev Full Feature & Invariant E2E Suite', () => {
     const d4Owned = parseDpsNumber((await c4.innerText()).split('04 // BEST NEW SQUAD')[1] || '');
     expect(d4All).toBeGreaterThanOrEqual(d4Owned);
 
-    // Switch between ACCOUNT REALITY & UNIFORM PRESET
-    await page.getByRole('button', { name: /^ACCOUNT REALITY$/i }).click();
-    await waitForSolverIdle(page);
-    await page.getByRole('button', { name: /^UNIFORM PRESET$/i }).click();
-    await waitForSolverIdle(page);
+    // Verify redundant UNIFORM PRESET toggle is gone & 01 CURRENT SETUP uses synced builds automatically
+    await expect(page.getByRole('button', { name: /^UNIFORM PRESET$/i })).toHaveCount(0);
 
     // Switch to UPGRADE ROADMAP and back
     await page.getByRole('button', { name: /UPGRADE ROADMAP/i }).click();
@@ -452,30 +449,40 @@ test.describe('Endmin.dev Full Feature & Invariant E2E Suite', () => {
     await expect(panel.getByText(/SIMULATED 30S DPS/i)).toBeVisible();
     await expect(panel.getByText(/PEAK 5S BURST/i)).toBeVisible();
     await expect(panel.getByText(/SP POOL \(0–300\)/i)).toBeVisible();
-    await expect(panel.getByText(/COMBAT LOG/i)).toBeVisible();
+    await expect(panel.getByTestId('combat-beat-card').first()).toBeVisible();
 
-    // Verify QTE markers exist and clicking a QTE updates the Event Inspector
+    // Verify QTE markers exist, clicking a QTE updates the Beat Card, and next-beat navigation works
     const qteButtons = panel.locator('button').filter({ hasText: /^QTE$/ });
     await expect(qteButtons.first()).toBeVisible();
     await qteButtons.first().click();
-    await expect(panel.getByText(/ENEMY:/i)).toBeVisible();
+    await expect(panel.getByText(/ENEMY:/i).first()).toBeVisible();
+    await panel.getByLabel('Next combat beat').click();
+    await expect(panel.getByTestId('combat-beat-card').first()).toBeVisible();
 
-    // Toggle BASIC-FIRST opener & verify it computes cleanly
+    // Test 2× WIDE zoom toggle, ALL BEATS view, and COMBAT LOG filter
+    await panel.getByRole('button', { name: /1× FIT/i }).click();
+    await expect(panel.getByRole('button', { name: /2× WIDE/i })).toBeVisible();
+    await panel.getByRole('button', { name: /2× WIDE/i }).click();
+
+    await panel.getByRole('button', { name: /ALL BEATS/i }).click();
+    expect(await panel.getByTestId('combat-beat-card').count()).toBeGreaterThanOrEqual(2);
+    await panel.getByRole('button', { name: /COMBAT LOG/i }).click();
+    await panel.getByRole('button', { name: /^REACTIONS$/i }).click();
+    await expect(panel.getByText(/RAW EVENT LOG/i)).toBeVisible();
+    await panel.getByRole('button', { name: /^FOCUSED BEAT$/i }).click();
+
+    // Toggle BASIC-FIRST opener, 60S fight length & 0 SP cold start
     await panel.getByRole('button', { name: /^BASIC-FIRST$/i }).click();
     await expect(panel.getByText(/VS SMART:/i)).toBeVisible();
-
-    // Toggle 60S fight length & 0 SP cold start
     await panel.getByRole('button', { name: /^60S$/i }).click();
     await expect(panel.getByText(/SIMULATED 60S DPS/i)).toBeVisible();
     await panel.getByRole('button', { name: /^0 SP$/i }).click();
     await expect(panel.getByText(/SIMULATED 60S DPS/i)).toBeVisible();
 
-    // Switch back to SMART OPENER + 30S + 200 SP & filter Combat Log by REACTIONS
+    // Switch back to SMART OPENER + 30S + 200 SP
     await panel.getByRole('button', { name: /^SMART OPENER$/i }).click();
     await panel.getByRole('button', { name: /^30S$/i }).click();
     await panel.getByRole('button', { name: /^200 SP$/i }).click();
-    await panel.getByRole('button', { name: /^REACTIONS$/i }).click();
-    await expect(panel.getByText(/COMBAT LOG/i)).toBeVisible();
 
     await assertCleanPage(page, wd, 'combat-timeline-simulator');
   });

@@ -5718,14 +5718,15 @@ export function evaluateBaselineSquad(
   const mergedWeapons: Record<string, string> = { ...(baseline.customWeapons || {}) };
   const mergedGear: Record<string, CustomGearOverride> = { ...(baseline.customGear || {}) };
 
-  if (settings.useAccountInvestment && settings.operatorInvestments) {
+  if (settings.operatorInvestments) {
     for (const opId of uniqueIds) {
       const inv = settings.operatorInvestments[opId];
       if (!inv) continue;
-      if (inv.equippedWeaponId && WEAPONS_BY_ID.has(inv.equippedWeaponId)) {
+      if (!mergedWeapons[opId] && inv.equippedWeaponId && WEAPONS_BY_ID.has(inv.equippedWeaponId)) {
         mergedWeapons[opId] = inv.equippedWeaponId;
       }
       if (
+        !mergedGear[opId] &&
         inv.equippedGear &&
         (inv.equippedGear.bodyId ||
           inv.equippedGear.glovesId ||

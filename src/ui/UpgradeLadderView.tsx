@@ -37,7 +37,7 @@ export interface UpgradeLadderViewProps {
   isComputing: boolean;
   useAccountInvestment: boolean;
   hasSyncedInvestment: boolean;
-  onToggleAccountInvestment: (next: boolean) => void;
+  onToggleAccountInvestment?: (next: boolean) => void;
   onOpenSyncModal: () => void;
   onInspectKit?: (opId: string) => void;
   onApplySwapOperator?: (oldOpId: string | undefined, newOpId: string) => void;
@@ -973,7 +973,7 @@ export function UpgradeLadderView({
               >
                 <button
                   type="button"
-                  onClick={() => onToggleAccountInvestment(true)}
+                  onClick={() => onToggleAccountInvestment?.(true)}
                   className={`flex-1 px-2.5 py-1.5 font-mono text-[10px] font-bold uppercase tracking-wider transition sm:flex-initial ${
                     useAccountInvestment
                       ? 'ef-chamfer-sm bg-ef-yellow text-ef-void'
@@ -984,7 +984,7 @@ export function UpgradeLadderView({
                 </button>
                 <button
                   type="button"
-                  onClick={() => onToggleAccountInvestment(false)}
+                  onClick={() => onToggleAccountInvestment?.(false)}
                   className={`flex-1 px-2.5 py-1.5 font-mono text-[10px] font-bold uppercase tracking-wider transition sm:flex-initial ${
                     !useAccountInvestment
                       ? 'ef-chamfer-sm bg-ef-cyan text-ef-void'

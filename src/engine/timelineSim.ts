@@ -1861,7 +1861,8 @@ export function simulateTeamTimeline(
     actorIdx: number,
     reactionType: 'electrification' | 'combustion' | 'solidification' | 'corrosion',
     level: number,
-    t: number
+    t: number,
+    deferCombos = false
   ): void {
     reactionCounts[reactionType] = (reactionCounts[reactionType] ?? 0) + 1;
     const m = members[actorIdx];
@@ -1900,7 +1901,9 @@ export function simulateTeamTimeline(
       }
     }
 
-    dispatchCombosForEvent('REACTION_APPLIED', t, actorIdx, { reactionType, level });
+    if (!deferCombos) {
+      dispatchCombosForEvent('REACTION_APPLIED', t, actorIdx, { reactionType, level });
+    }
   }
 
   function onReactionConsumedHooks(
@@ -1938,7 +1941,8 @@ export function simulateTeamTimeline(
     reactionType: 'electrification' | 'combustion' | 'solidification' | 'corrosion',
     level: number,
     durSec: number,
-    t: number
+    t: number,
+    deferCombos = false
   ): void {
     const m = members[actorIdx];
     const inst = buildInstantStats(actorIdx, t);
@@ -1990,7 +1994,7 @@ export function simulateTeamTimeline(
       recordBuffWindow('enemy_corrosion', `Corrosion L${enemy.corrosion.level}`, m.op.id, 'enemy', t, enemy.corrosion.expiresAt, 'nature');
     }
 
-    onReactionAppliedHooks(actorIdx, reactionType, level, t);
+    onReactionAppliedHooks(actorIdx, reactionType, level, t, deferCombos);
   }
 
   function applyArtsInfliction(
@@ -2718,10 +2722,12 @@ export function simulateTeamTimeline(
 
     onSkillCastGearWeaponHooks(actorIdx, 'combo', m.cbInflictMask, t);
 
-    // Operator-specific pre-hit & scaling logic
+    // Operator-specific pre-hit & scaling logic (defer downstream reaction QTEs until AFTER this Combo logs so causal log order is crystal-clear!)
+    let deferredReaction: { type: 'electrification' | 'combustion' | 'solidification' | 'corrosion'; level: number } | null = null;
     if (m.op.id === 'chr_0004_pelica') {
       const dur = m.pot >= 1 ? 8.75 : 5.0;
-      applyForcedReaction(actorIdx, 'electrification', 1, dur, t);
+      applyForcedReaction(actorIdx, 'electrification', 1, dur, t, true);
+      deferredReaction = { type: 'electrification', level: 1 };
       detail = `Forced Electrification (${dur}s)`;
     } else if (m.op.id === 'chr_0012_avywen') {
       const lanceDur = m.pot >= 2 ? 50 : 30;
@@ -2735,12 +2741,14 @@ export function simulateTeamTimeline(
         dispatchCombosForEvent('ARTS_INFLICT_CONSUMED', t, actorIdx, { el: 'Electric', stacks: consumed });
       }
       const nextLv = enemy.electrification ? Math.min(4, enemy.electrification.level + 1) : consumed;
-      applyForcedReaction(actorIdx, 'electrification', nextLv, 6 + 6 * nextLv, t);
+      applyForcedReaction(actorIdx, 'electrification', nextLv, 6 + 6 * nextLv, t, true);
+      deferredReaction = { type: 'electrification', level: nextLv };
       uspGain = 10 + 10 * consumed;
       detail = `Consumed ${consumed} ElecInf → Electrification L${nextLv}`;
     } else if (m.op.id === 'chr_0025_ardelia') {
       const dur = m.pot >= 5 ? 11.0 : 7.0;
-      applyForcedReaction(actorIdx, 'corrosion', 1, dur, t);
+      applyForcedReaction(actorIdx, 'corrosion', 1, dur, t, true);
+      deferredReaction = { type: 'corrosion', level: 1 };
       detail = `Clean opener → Forced Corrosion (${dur}s)`;
     } else if (m.op.id === 'chr_0029_pograni') {
       const s = Math.max(1, Math.min(4, payload?.consumedStacks ?? 1));
@@ -2862,6 +2870,14 @@ export function simulateTeamTimeline(
       rawNonCrit,
       0.35
     );
+
+    // Dispatch any deferred reaction QTEs AFTER logging this Combo so causal order is preserved (e.g. Perlica QTE -> Arclight QTE -> Gilberta QTE)!
+    if (deferredReaction) {
+      dispatchCombosForEvent('REACTION_APPLIED', Math.min(durationSec, t + 0.02), actorIdx, {
+        reactionType: deferredReaction.type,
+        level: deferredReaction.level,
+      });
+    }
 
     // Post-hit status inflictions from Combo
     if (m.op.id === 'chr_0013_aglina' || m.op.id === 'chr_0021_whiten') {

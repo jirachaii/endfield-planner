@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { BookOpen, Check, RotateCcw, Save, Shield, Sparkles, Swords, X } from 'lucide-react';
+import { BASE_DATA, levelToBreakStage } from '../../engine/dijiangOptimizer';
 import { GAME_DATA, WEAPONS_BY_ID } from '../../engine/optimizer';
 import type {
   AttributeKey,
@@ -72,6 +73,31 @@ function formatPromoBonus(stageBonus: Record<AttributeKey, number> | undefined):
   return parts.length > 0 ? parts.join(' · ') : 'Base (0)';
 }
 
+function inferDijiangNodes(
+  opId: string | undefined,
+  inv: OperatorInvestment | undefined
+): [number, number] {
+  if (inv?.dijiangSkillNodes) {
+    return [
+      Math.max(0, Math.min(2, Math.round(inv.dijiangSkillNodes[0]))),
+      Math.max(0, Math.min(2, Math.round(inv.dijiangSkillNodes[1]))),
+    ];
+  }
+  const slots = opId ? BASE_DATA.operatorShipSkills[opId] : undefined;
+  if (!slots || slots.length === 0) return [0, 0];
+  const lv = inv?.level ?? 90;
+  const brk = inv?.promotion !== undefined ? inv.promotion : levelToBreakStage(lv);
+  const out: [number, number] = [0, 0];
+  for (const sl of slots) {
+    let best = 0;
+    for (const t of sl.tiers) {
+      if (brk >= t.breakStage) best = Math.max(best, t.level);
+    }
+    if (sl.slotIndex === 0 || sl.slotIndex === 1) out[sl.slotIndex] = best;
+  }
+  return out;
+}
+
 export function OperatorBuildModal({
   operator,
   owned,
@@ -91,6 +117,9 @@ export function OperatorBuildModal({
       (investment?.level ?? 90) >= 20,
       (investment?.level ?? 90) >= 60,
     ]
+  );
+  const [dijiangNodes, setDijiangNodes] = useState<[number, number]>(() =>
+    inferDijiangNodes(operator?.id, investment)
   );
   const [skills, setSkills] = useState({
     basic: investment?.skillLevels.basic ?? 9,
@@ -130,6 +159,7 @@ export function OperatorBuildModal({
     setLevel(lv);
     setAttrStage(inferAttrNodeStage(investment));
     setUnlockedTalents(investment?.unlockedTalents ?? [lv >= 20, lv >= 60]);
+    setDijiangNodes(inferDijiangNodes(operator.id, investment));
     setSkills({
       basic: investment?.skillLevels.basic ?? 9,
       battle: investment?.skillLevels.battle ?? 9,
@@ -204,11 +234,15 @@ export function OperatorBuildModal({
     const clampSk = (v: number) => Math.max(1, Math.min(12, Math.round(v) || 1));
     const promo = clampedLv >= 85 ? 4 : clampedLv >= 80 ? 3 : clampedLv >= 60 ? 2 : clampedLv >= 40 ? 1 : 0;
 
+    const shipSlots = BASE_DATA.operatorShipSkills[operator.id];
     const nextInv: OperatorInvestment = {
       level: clampedLv,
       promotion: Math.max(promo, attrStage),
       attributeNodeStage: attrStage,
       unlockedTalents,
+      ...(shipSlots && shipSlots.length > 0
+        ? { dijiangSkillNodes: [dijiangNodes[0], dijiangNodes[1]] as [number, number] }
+        : {}),
       skillLevels: {
         basic: clampSk(skills.basic),
         battle: clampSk(skills.battle),
@@ -474,6 +508,78 @@ export function OperatorBuildModal({
                   })}
                 </div>
               )}
+
+              {/* Dijiang Ship Talent Nodes (0..2 per skill slot) */}
+              {(BASE_DATA.operatorShipSkills[operator.id]?.length ?? 0) > 0 && (
+                <div className="space-y-1.5 border-t border-ef-border/70 pt-2.5">
+                  <div className="flex items-center justify-between gap-2 font-mono text-[10px]">
+                    <span className="uppercase text-ef-muted">DIJIANG SHIP TALENT NODES</span>
+                    {investment?.dijiangSkillNodes && (
+                      <span className="text-[9px] font-bold uppercase text-ef-ok">
+                        SYNCED / CUSTOM
+                      </span>
+                    )}
+                  </div>
+                  {BASE_DATA.operatorShipSkills[operator.id].map((sl) => {
+                    const curLv = dijiangNodes[sl.slotIndex] ?? 0;
+                    const activeTier = sl.tiers.find((t) => t.level === curLv);
+                    const previewTier = activeTier ?? sl.tiers[0];
+                    const roomTag =
+                      previewTier.roomType === 'control_nexus'
+                        ? 'NEXUS'
+                        : previewTier.roomType === 'mfg'
+                          ? 'MFG'
+                          : previewTier.roomType === 'growth'
+                            ? 'GROWTH'
+                            : 'RECEPTION';
+                    return (
+                      <div
+                        key={sl.slotIndex}
+                        title={previewTier.desc}
+                        className="flex items-center justify-between gap-2 border border-ef-border bg-ef-panel/80 px-2.5 py-1.5 font-mono text-[10px]"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span className="shrink-0 border border-ef-border-hi bg-ef-well px-1 py-0.2 text-[8.5px] font-bold uppercase text-ef-cyan">
+                              {roomTag}
+                            </span>
+                            <span className="truncate font-semibold text-ef-ink">
+                              {previewTier.name}
+                            </span>
+                          </div>
+                          <div className="mt-0.5 truncate text-[9px] text-ef-muted">
+                            {activeTier
+                              ? activeTier.desc
+                              : `Locked — ${sl.tiers[0].desc}`}
+                          </div>
+                        </div>
+                        <div className="flex shrink-0 gap-0.5">
+                          {[0, 1, 2].map((lv) => (
+                            <button
+                              key={lv}
+                              type="button"
+                              onClick={() =>
+                                setDijiangNodes((prev) =>
+                                  sl.slotIndex === 0 ? [lv, prev[1]] : [prev[0], lv]
+                                )
+                              }
+                              className={`border px-1.5 py-0.5 text-[9px] font-bold transition ${
+                                curLv === lv
+                                  ? lv === 0
+                                    ? 'border-ef-border-hi bg-ef-elevated text-ef-ink'
+                                    : 'border-ef-yellow bg-ef-yellow text-ef-void'
+                                  : 'border-ef-border bg-ef-well text-ef-muted hover:text-ef-ink'
+                              }`}
+                            >
+                              {lv === 0 ? 'OFF' : `LV${lv}`}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
             {/* Skill Levels 1..12 (7/12) */}
@@ -561,7 +667,7 @@ export function OperatorBuildModal({
                               [row.key]: Number(e.target.value),
                             }))
                           }
-                          className="flex-1 accent-ef-yellow"
+                          className="min-w-0 w-full flex-1 accent-ef-yellow"
                         />
                         <button
                           type="button"

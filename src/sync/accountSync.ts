@@ -590,6 +590,66 @@ function extractEnkaEquips(charObj: Record<string, unknown>): {
 }
 
 /**
+ * Extracts exact unlocked OMV Dijiang skill-tree nodes (`[slot0Lv, slot1Lv]`, each 0..2)
+ * from Enka (`talent.latestFactorySkillNodes`) or SKPORT (`talent`/`ownTalentNodes`/`factorySkill`).
+ * Returns `undefined` when the payload does not expose factory/ship skill node data at all.
+ */
+function extractDijiangSkillNodes(
+  charObj: Record<string, unknown>
+): [number, number] | undefined {
+  const talent = asRecord(charObj.talent);
+  const rawListCandidates: unknown[] = [
+    talent?.latestFactorySkillNodes,
+    charObj.latestFactorySkillNodes,
+    charObj.factorySkillNodes,
+    charObj.ownTalentNodes,
+    charObj.talentNodes,
+    charObj.factorySkill,
+    charObj.spaceshipSkills,
+  ];
+
+  let foundArray = false;
+  const levels: [number, number] = [0, 0];
+
+  for (const cand of rawListCandidates) {
+    if (!Array.isArray(cand)) continue;
+    // Empty `latestFactorySkillNodes: []` explicitly confirms 0 unlocked Dijiang nodes!
+    if (cand === talent?.latestFactorySkillNodes || cand === charObj.latestFactorySkillNodes || cand.length > 0) {
+      foundArray = true;
+    }
+    for (const item of cand) {
+      const str =
+        typeof item === 'string'
+          ? item
+          : String(
+              asRecord(item)?.nodeId ??
+                asRecord(item)?.skillId ??
+                asRecord(item)?.id ??
+                ''
+            );
+      if (!str) continue;
+      // Enka / CharGrowthTable format: `fac_chr_0004_pelica_0_2` (slot 0..1, lv 1..2)
+      const facMatch = str.match(/^fac_.+_([01])_([12])$/i);
+      if (facMatch) {
+        const slot = Number(facMatch[1]) as 0 | 1;
+        const lv = Number(facMatch[2]);
+        levels[slot] = Math.max(levels[slot], lv);
+        continue;
+      }
+      // SpaceshipSkillTable format: `spaceship_skill_chr_0004_pelica_1_2` (slot 1..2 -> 0..1, lv 1..2)
+      const spMatch = str.match(/^spaceship_skill_.+_([12])_([12])$/i);
+      if (spMatch) {
+        const slot = (Number(spMatch[1]) - 1) as 0 | 1;
+        const lv = Number(spMatch[2]);
+        levels[slot] = Math.max(levels[slot], lv);
+      }
+    }
+  }
+
+  return foundArray ? levels : undefined;
+}
+
+/**
  * Parses a raw Enka.Network Endfield UID payload (`/api/ef/uid/:uid`) into an `AccountSyncProfile`.
  */
 export function parseEnkaProfile(raw: unknown): AccountSyncProfile {
@@ -759,8 +819,9 @@ export function parseEnkaProfile(raw: unknown): AccountSyncProfile {
       }
     }
 
-    // 4. Resolve 4 equip slots + per-slot artifice rank
+    // 4. Resolve 4 equip slots + per-slot artifice rank + unlocked Dijiang skill-tree nodes
     const { equippedGear, gearArtificeBySlot } = extractEnkaEquips(c);
+    const dijiangSkillNodes = extractDijiangSkillNodes(c);
 
     if (!ownedOperators.includes(op.id)) {
       ownedOperators.push(op.id);
@@ -770,6 +831,7 @@ export function parseEnkaProfile(raw: unknown): AccountSyncProfile {
     operatorInvestments[op.id] = {
       level,
       promotion,
+      ...(dijiangSkillNodes ? { dijiangSkillNodes } : {}),
       skillLevels,
       equippedWeaponId: validWpn?.id,
       equippedWeaponLevel,
@@ -1123,6 +1185,8 @@ export function parseSkportCard(raw: { role?: unknown; detail?: unknown } | unkn
       }
     }
 
+    const dijiangSkillNodes = extractDijiangSkillNodes(c);
+
     if (!ownedOperators.includes(op.id)) {
       ownedOperators.push(op.id);
     }
@@ -1131,6 +1195,7 @@ export function parseSkportCard(raw: { role?: unknown; detail?: unknown } | unkn
     operatorInvestments[op.id] = {
       level,
       promotion,
+      ...(dijiangSkillNodes ? { dijiangSkillNodes } : {}),
       skillLevels,
       equippedWeaponId: validWpn?.id,
       equippedWeaponLevel,
@@ -1400,12 +1465,15 @@ export function mergeSyncIntoRoster(
         : nextInv.essenceRanks;
     const preserveArtifice =
       nextInv.gearArtificeBySlot ?? prevInv?.gearArtificeBySlot;
+    const preserveDijiangNodes =
+      nextInv.dijiangSkillNodes ?? prevInv?.dijiangSkillNodes;
 
     operatorInvestments[opId] = {
       ...prevInv,
       ...nextInv,
       essenceRanks: preserveEssence,
       gearArtificeBySlot: preserveArtifice,
+      ...(preserveDijiangNodes ? { dijiangSkillNodes: preserveDijiangNodes } : {}),
     };
   }
 

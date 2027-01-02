@@ -517,11 +517,11 @@ test.describe('Endmin.dev Full Feature & Invariant E2E Suite', () => {
     await page.getByRole('button', { name: /05 BASE/i }).click();
     await expect(page.getByText(/TRUST FARMING LOCKS \(CONTROL NEXUS · 3\/6\)/i)).toBeVisible();
 
-    // Toggle Skill-Tree Unlock modes (MY UNLOCKS -> MAX E4 -> BY LEVEL) & priority focus
+    // Toggle Skill-Tree Unlock modes (MY UNLOCKS -> MAX E4 -> SYNCED / LV) & priority focus
     await page.getByRole('button', { name: /^MY UNLOCKS$/i }).click();
     await expect(page.getByRole('button', { name: /NODE MATRIX|SKILL-TREE NODES/i })).toBeVisible();
     await page.getByRole('button', { name: /^MAX E4$/i }).click();
-    await page.getByRole('button', { name: /^BY LEVEL$/i }).click();
+    await page.getByRole('button', { name: /^SYNCED \/ LV$/i }).click();
     await page.getByRole('button', { name: /^MAX GROWTH$/i }).click();
     await page.getByRole('button', { name: /^BALANCED$/i }).click();
 

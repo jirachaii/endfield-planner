@@ -174,6 +174,14 @@ function ShiftColumn({
                     <span className="font-mono text-[9.5px] text-ef-muted">
                       E{op.breakStage}
                     </span>
+                    {op.hasSyncedNodes && (
+                      <span
+                        title="Exact Dijiang skill-tree unlocks synced from Enka/SKPORT"
+                        className="border border-ef-ok/50 bg-ef-ok/12 px-1 py-0.2 font-mono text-[8.5px] font-bold uppercase text-ef-ok"
+                      >
+                        SYNCED
+                      </span>
+                    )}
                     {op.isTrustLocked && (
                       <span className="inline-flex items-center gap-0.5 border border-ef-yellow/60 bg-ef-yellow/15 px-1 py-0.2 font-mono text-[9px] font-bold uppercase text-ef-yellow">
                         <Heart className="h-2.5 w-2.5" />
@@ -749,7 +757,7 @@ export function BaseView({
                 <div className="flex border border-ef-border bg-ef-well p-0.5 font-mono text-[10px]">
                   {(
                     [
-                      { id: 'by_level', label: 'BY LEVEL' },
+                      { id: 'by_level', label: 'SYNCED / LV' },
                       { id: 'custom_nodes', label: 'MY UNLOCKS' },
                       { id: 'max_e4', label: 'MAX E4' },
                     ] as Array<{ id: DijiangSkillUnlockMode; label: string }>
@@ -1147,7 +1155,7 @@ export function BaseView({
             <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-ef-border/60 pt-2.5 font-mono text-[10px] text-ef-muted">
               <span>
                 {dijiangSettings.skillUnlockMode === 'by_level' &&
-                  'SKILL TREE NOTE: Uses each operator’s synced Promotion (E1–E4) from Manifest — remember to unlock their Dijiang nodes in-game!'}
+                  'SKILL TREE NOTE: Uses exact synced Dijiang skill-tree nodes from Enka/SKPORT where available (marked SYNCED), and Promotion (E1–E4) otherwise — switch to MY UNLOCKS to override individual bench ops.'}
                 {dijiangSettings.skillUnlockMode === 'custom_nodes' &&
                   'CUSTOM UNLOCK MODE: Toggle exact unlocked Dijiang skill-tree nodes (0 / 1 / 2) per operator below.'}
                 {dijiangSettings.skillUnlockMode === 'max_e4' &&

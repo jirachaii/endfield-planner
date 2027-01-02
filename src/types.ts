@@ -332,6 +332,8 @@ export interface OperatorInvestment {
   level: number;
   /** Promotion / breakthrough phase (0..4) */
   promotion?: number;
+  /** Synced unlocked OMV Dijiang skill-tree nodes [slot0Level(0..2), slot1Level(0..2)] from Enka/SKPORT */
+  dijiangSkillNodes?: [number, number];
   /** Individual skill levels (1..12) */
   skillLevels: OperatorSkillLevels;
   /** Currently equipped weapon ID */

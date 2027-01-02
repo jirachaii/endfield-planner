@@ -78,6 +78,7 @@ export interface DijiangShiftStats {
     level: number;
     breakStage: number;
     isTrustLocked: boolean;
+    hasSyncedNodes: boolean;
     matchingSkill: DijiangSkillTierRaw | null;
     allActiveSkills: DijiangSkillTierRaw[];
   }>;
@@ -222,6 +223,7 @@ export function getOperatorActiveShipSkills(
     operatorInvestments,
     hasAnySyncedInvestment
   );
+  const syncedNodes = operatorInvestments[opId]?.dijiangSkillNodes;
 
   return slots.map((slot) => {
     const tiers = slot.tiers;
@@ -234,6 +236,8 @@ export function getOperatorActiveShipSkills(
       const custom = settings.customNodeUnlocks[opId];
       if (custom && custom[slot.slotIndex] !== undefined) {
         unlockedLevel = Math.max(0, Math.min(2, custom[slot.slotIndex]));
+      } else if (syncedNodes && syncedNodes[slot.slotIndex] !== undefined) {
+        unlockedLevel = Math.max(0, Math.min(2, syncedNodes[slot.slotIndex]));
       } else {
         // Default custom_nodes to current promotion level until customized
         for (const t of tiers) {
@@ -241,9 +245,13 @@ export function getOperatorActiveShipSkills(
         }
       }
     } else {
-      // by_level
-      for (const t of tiers) {
-        if (breakStage >= t.breakStage) unlockedLevel = Math.max(unlockedLevel, t.level);
+      // by_level (SYNCED / LV): honor exact synced skill-tree nodes when imported from Enka/SKPORT
+      if (syncedNodes && syncedNodes[slot.slotIndex] !== undefined) {
+        unlockedLevel = Math.max(0, Math.min(2, syncedNodes[slot.slotIndex]));
+      } else {
+        for (const t of tiers) {
+          if (breakStage >= t.breakStage) unlockedLevel = Math.max(unlockedLevel, t.level);
+        }
       }
     }
 
@@ -374,6 +382,7 @@ interface PrecomputedOp {
   rarity: number;
   level: number;
   breakStage: number;
+  hasSyncedNodes: boolean;
   activeSkills: DijiangSkillTierRaw[];
   slots: ActiveShipSkillInfo[];
 }
@@ -453,6 +462,7 @@ function evaluateShift(
       level: op.level,
       breakStage: op.breakStage,
       isTrustLocked,
+      hasSyncedNodes: op.hasSyncedNodes,
       matchingSkill,
       allActiveSkills: op.activeSkills,
     });
@@ -758,6 +768,7 @@ export function optimizeDijiang(
       rarity: op.rarity,
       level,
       breakStage,
+      hasSyncedNodes: Boolean(operatorInvestments[op.id]?.dijiangSkillNodes),
       activeSkills,
       slots,
     };

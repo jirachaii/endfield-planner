@@ -6,6 +6,7 @@ import {
   formatHoursMinutes,
   getBaseMoodDropPctPerHr,
   getBaseMoodRegenPctPerHr,
+  getOperatorActiveShipSkills,
   optimizeDijiang,
 } from '../src/engine/dijiangOptimizer';
 import {
@@ -13,6 +14,7 @@ import {
   optimizeOutposts,
 } from '../src/engine/outpostOptimizer';
 import { GAME_DATA } from '../src/engine/optimizer';
+import { parseEnkaProfile } from '../src/sync/accountSync';
 import type { DijiangSettings, OperatorInvestment, OutpostSettings } from '../src/types';
 
 let passed = 0;
@@ -48,6 +50,56 @@ assert(
 );
 assert(BASE_DATA.clues.length === 7, `7 Reception clues compiled`);
 assert(BASE_DATA.outposts.length === 6, `6 Regional Outposts compiled (3 Valley IV + 3 Wuling)`);
+
+// 1b. Enka latestFactorySkillNodes parsing + synced override verification
+const mockEnka = parseEnkaProfile({
+  uid: '6645092085',
+  playerInfo: {
+    businessCard: { name: 'Jirachai' },
+    charData: [
+      {
+        templateId: '10', // Perlica
+        level: 90,
+        potentialLevel: 5,
+        talent: { latestFactorySkillNodes: ['fac_chr_0004_pelica_0_2', 'fac_chr_0004_pelica_1_2'] },
+      },
+      {
+        templateId: '11', // Avywenna
+        level: 90,
+        potentialLevel: 5,
+        talent: { latestFactorySkillNodes: ['fac_chr_0012_avywen_0_2', 'fac_chr_0012_avywen_1_1'] },
+      },
+      {
+        templateId: '4', // Arclight
+        level: 90,
+        potentialLevel: 5,
+        talent: { latestFactorySkillNodes: [] },
+      },
+    ],
+  },
+});
+assert(
+  JSON.stringify(mockEnka.operatorInvestments['chr_0004_pelica']?.dijiangSkillNodes) === '[2,2]',
+  `Enka sync parses Perlica latestFactorySkillNodes -> [2, 2]`
+);
+assert(
+  JSON.stringify(mockEnka.operatorInvestments['chr_0012_avywen']?.dijiangSkillNodes) === '[2,1]',
+  `Enka sync parses Avywenna latestFactorySkillNodes -> [2, 1]`
+);
+assert(
+  JSON.stringify(mockEnka.operatorInvestments['chr_0007_ikut']?.dijiangSkillNodes) === '[0,0]',
+  `Enka sync parses empty latestFactorySkillNodes: [] -> [0, 0]`
+);
+const syncedArclightSkills = getOperatorActiveShipSkills(
+  'chr_0007_ikut',
+  DEFAULT_DIJIANG_SETTINGS,
+  mockEnka.operatorInvestments,
+  true
+);
+assert(
+  syncedArclightSkills.every((s) => s.activeTier === null),
+  `Dijiang engine honors synced [0, 0] nodes even on a Lv90 E4 operator`
+);
 
 // Load Jordan's 22-op roster from skport-manifest.json if present, else synthesize
 const manifestPath = path.resolve('skport-manifest.json');

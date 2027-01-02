@@ -176,10 +176,16 @@ export function SavedPresetsBar({
             </button>
           </div>
 
-          {/* Scrollable Saved Presets Strip */}
+          {/* Scrollable Saved Presets Strip (oldest first so 01, 02, 03 stay in natural order) */}
           {presets.length > 0 ? (
             <div className="ef-scroll-x flex min-w-0 flex-1 items-center gap-1.5 py-0.5">
-              {presets.map((preset) => {
+              {[...presets]
+                .sort((a, b) =>
+                  a.createdAt && b.createdAt
+                    ? a.createdAt.localeCompare(b.createdAt)
+                    : a.name.localeCompare(b.name, undefined, { numeric: true })
+                )
+                .map((preset) => {
                 const isActive = preset.id === activePresetId;
                 const slotIds = [preset.controlledId, ...preset.teammateIds.slice(0, 3)];
                 const ops = slotIds

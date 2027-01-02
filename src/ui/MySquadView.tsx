@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   ArrowLeftRight,
   BookOpen,
@@ -11,7 +11,6 @@ import {
 } from 'lucide-react';
 import rawGlobalMetaSnapshot from '../data/global-meta-snapshot.json';
 import { evaluateSquadMaxed, OPERATORS_BY_ID } from '../engine/optimizer';
-import { findBestTeamsAsync } from '../engine/workerClient';
 import type {
   BaselineEvalResult,
   BaselineSquad,
@@ -112,7 +111,7 @@ function formatSlotInvBadge(
   };
 }
 
-export type SquadStageKey = 'current' | 'same_opt' | 'same_maxed' | 'best_new';
+export type SquadStageKey = 'current' | 'same_opt' | 'same_maxed';
 export type SquadSubView = 'upgrades' | 'dossier';
 
 export interface MySquadViewProps {
@@ -174,53 +173,7 @@ export function MySquadView({
 }: MySquadViewProps) {
   const [inspectStage, setInspectStage] = useState<SquadStageKey>('same_maxed');
   const [maxedPotMode, setMaxedPotMode] = useState<'mine' | 'all_p0' | 'all_p5'>('mine');
-  const [bestNewScope, setBestNewScope] = useState<'all' | 'owned'>('all');
   const [pickingSlotIdx, setPickingSlotIdx] = useState<number | null>(null);
-  const [bestForPilot, setBestForPilot] = useState<TeamResult | null>(null);
-  const [isBestComputing, setIsBestComputing] = useState<boolean>(false);
-
-  // Dedicated settings for Card 04 (Best New Squad) — completely independent of 01 OPTIMIZER!
-  const bestNewSettings: OptimizerSettings = useMemo(
-    () => ({
-      ...settings,
-      rosterMode: bestNewScope === 'owned' && settings.ownedOperators.length >= 4 ? 'owned' : 'all',
-      weaponMode: bestNewScope === 'owned' && settings.ownedWeapons.length > 0 ? 'owned' : 'all',
-      potentialMode: 'mine',
-      levelPreset: 'lv90',
-      gearArtifice: 'max',
-      weaponHasEssence: true,
-      weaponInvestment: 'p0_essence',
-      useAccountInvestment: false,
-      roleMode: 'pilot',
-      uniqueSixStarWeapons: true,
-      lockedTeammates: [],
-      excludedOperators: [],
-    }),
-    [settings, bestNewScope]
-  );
-
-  // Compute best roster swap for baseline pilot asynchronously via Web Worker
-  useEffect(() => {
-    if (!baseline.controlledId || !OPERATORS_BY_ID.has(baseline.controlledId)) {
-      setBestForPilot(null);
-      setIsBestComputing(false);
-      return;
-    }
-    let cancelled = false;
-    setIsBestComputing(true);
-    findBestTeamsAsync(baseline.controlledId, bestNewSettings, 3)
-      .then((res) => {
-        if (cancelled || !res) return;
-        setBestForPilot(res.teams[0] || null);
-        setIsBestComputing(false);
-      })
-      .catch(() => {
-        if (!cancelled) setIsBestComputing(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [baseline.controlledId, bestNewSettings]);
 
   // Compute exact Stage-2 Fully Maxed ceiling for the current 4 operators (~2ms synchronously!)
   const maxedEval = useMemo(
@@ -279,12 +232,10 @@ export function MySquadView({
   const currentDps = baselineEval?.currentAsIs.totalDps || 0;
   const sameOptDps = baselineEval?.sameTeamOptimized.totalDps || 0;
   const sameMaxedDps = maxedEval?.team.totalDps || 0;
-  const bestNewDps = bestForPilot?.totalDps || 0;
-  const maxBarDps = Math.max(currentDps, sameOptDps, sameMaxedDps, bestNewDps, 1);
+  const maxBarDps = Math.max(currentDps, sameOptDps, sameMaxedDps, 1);
 
   const deltaSameOpt = formatDeltaPct(sameOptDps, currentDps);
   const deltaSameMaxed = formatDeltaPct(sameMaxedDps, currentDps);
-  const deltaBestNew = formatDeltaPct(bestNewDps, currentDps);
 
   const currentMembersById = useMemo(() => {
     const map = new Map<string, MemberResult>();
@@ -304,31 +255,23 @@ export function MySquadView({
       ? baselineEval?.currentAsIs ?? null
       : inspectStage === 'same_opt'
         ? baselineEval?.sameTeamOptimized ?? null
-        : inspectStage === 'same_maxed'
-          ? maxedEval?.team ?? null
-          : bestForPilot;
+        : maxedEval?.team ?? null;
 
   const activeStageSettings: OptimizerSettings =
-    inspectStage === 'same_maxed' && maxedEval
-      ? maxedEval.maxedSettings
-      : inspectStage === 'best_new'
-        ? bestNewSettings
-        : settings;
+    inspectStage === 'same_maxed' && maxedEval ? maxedEval.maxedSettings : settings;
 
   const activeStageTitle =
     inspectStage === 'current'
       ? '01 CURRENT SETUP'
       : inspectStage === 'same_opt'
         ? '02 SAME SQUAD · OPTIMAL GEAR'
-        : inspectStage === 'same_maxed'
-          ? `03 SAME SQUAD · FULLY MAXED (${
-              maxedPotMode === 'all_p5'
-                ? 'ALL P5'
-                : maxedPotMode === 'all_p0'
-                  ? 'ALL P0'
-                  : 'MY POT'
-            })`
-          : '04 BEST NEW SQUAD';
+        : `03 SAME SQUAD · FULLY MAXED (${
+            maxedPotMode === 'all_p5'
+              ? 'ALL P5'
+              : maxedPotMode === 'all_p0'
+                ? 'ALL P0'
+                : 'MY POT'
+          })`;
 
   const handleSelectStage = (stage: SquadStageKey) => {
     setInspectStage(stage);
@@ -549,14 +492,14 @@ export function MySquadView({
         </div>
       </section>
 
-      {/* 02 · 4-STAGE SQUAD PROGRESSION BAR (CURRENT -> GEAR REFIT -> FULLY MAXED -> BEST NEW) */}
+      {/* 02 · 3-STAGE SQUAD PROGRESSION BAR (CURRENT -> OPTIMAL GEAR -> FULLY MAXED) */}
       <section className="ef-frame border border-ef-border bg-ef-panel p-4">
         <SectionHeader
           index="02"
           title="SQUAD PROGRESSION CEILING"
           subtitle="CLICK ANY STAGE TO INSPECT ITS FULL LOADOUT & ROTATION BELOW"
           right={
-            (isBaselineComputing || isBestComputing) && (
+            isBaselineComputing && (
               <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase text-ef-yellow">
                 <span className="ef-pulse-beacon h-1.5 w-1.5 bg-ef-yellow" />
                 CALCULATING
@@ -565,7 +508,7 @@ export function MySquadView({
           }
         />
 
-        <div className="mt-3.5 grid grid-cols-1 gap-2.5 md:grid-cols-2 xl:grid-cols-4">
+        <div className="mt-3.5 grid grid-cols-1 gap-3 md:grid-cols-3">
           {/* STAGE 01: CURRENT SETUP */}
           <button
             type="button"
@@ -738,86 +681,6 @@ export function MySquadView({
               </span>
             </div>
           </div>
-
-          {/* STAGE 04: BEST NEW SQUAD (SELF-CONTAINED OWNED | ALL OPS TOGGLE) */}
-          <div
-            role="button"
-            tabIndex={0}
-            onClick={() => handleSelectStage('best_new')}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                handleSelectStage('best_new');
-              }
-            }}
-            className={`flex cursor-pointer flex-col justify-between border p-3.5 text-left transition ${
-              subView === 'dossier' && inspectStage === 'best_new'
-                ? 'border-ef-ok bg-ef-elevated'
-                : 'border-ef-border bg-ef-well/90 hover:border-ef-ok/60'
-            }`}
-          >
-            <div>
-              <div className="flex items-center justify-between gap-2 font-mono text-[10px] uppercase">
-                <span className="font-bold text-ef-ok">04 // BEST NEW SQUAD</span>
-                <span className="bg-ef-ok/15 px-1.5 py-0.5 text-[9.5px] font-bold tabular-nums text-ef-ok">
-                  {deltaBestNew.text}
-                </span>
-              </div>
-              <div className="mt-2 font-mono text-2xl font-bold leading-none tabular-nums text-ef-ink">
-                {formatDps(bestNewDps)}
-                <span className="ml-1 text-[10px] font-normal text-ef-muted">DPS</span>
-              </div>
-              <div className="mt-2.5 h-1.5 w-full bg-ef-void">
-                <div
-                  style={{ width: `${Math.min(100, (bestNewDps / maxBarDps) * 100)}%` }}
-                  className="h-full bg-ef-ok transition-all duration-300"
-                />
-              </div>
-            </div>
-            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-1.5">
-              <div
-                className="inline-flex bg-ef-void p-0.5 font-mono text-[9px]"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <button
-                  type="button"
-                  onClick={() => {
-                    setBestNewScope('all');
-                    setInspectStage('best_new');
-                    onChangeSubView('dossier');
-                  }}
-                  className={`px-1.5 py-0.5 font-bold uppercase transition ${
-                    bestNewScope === 'all'
-                      ? 'bg-ef-ok text-ef-void'
-                      : 'text-ef-dim hover:text-ef-ink'
-                  }`}
-                >
-                  ALL OPS
-                </button>
-                <button
-                  type="button"
-                  disabled={settings.ownedOperators.length < 4}
-                  onClick={() => {
-                    setBestNewScope('owned');
-                    setInspectStage('best_new');
-                    onChangeSubView('dossier');
-                  }}
-                  className={`px-1.5 py-0.5 font-bold uppercase transition disabled:cursor-not-allowed disabled:opacity-40 ${
-                    bestNewScope === 'owned'
-                      ? 'bg-ef-ok text-ef-void'
-                      : 'text-ef-dim hover:text-ef-ink'
-                  }`}
-                >
-                  OWNED ({settings.ownedOperators.length})
-                </button>
-              </div>
-              <p className="min-w-0 flex-1 truncate text-right font-mono text-[9.5px] text-ef-muted">
-                {bestForPilot
-                  ? bestForPilot.members.map((m) => m.operator.name).join(' + ')
-                  : 'Computing...'}
-              </p>
-            </div>
-          </div>
         </div>
       </section>
 
@@ -858,7 +721,6 @@ export function MySquadView({
                 { id: 'current', label: '01 CURRENT' },
                 { id: 'same_opt', label: '02 OPT GEAR' },
                 { id: 'same_maxed', label: '03 MAXED' },
-                { id: 'best_new', label: '04 BEST NEW' },
               ] as const
             ).map((s) => (
               <button

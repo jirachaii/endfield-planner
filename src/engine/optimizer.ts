@@ -6292,18 +6292,11 @@ export function computeUpgradeLadder(
     }
   }
 
-  const ownedOpSet = new Set(
-    settings.ownedOperators && settings.ownedOperators.length > 0
-      ? settings.ownedOperators
-      : GAME_DATA.operators.map((o) => o.id)
-  );
   const ownedWeaponSet = new Set(
     settings.ownedWeapons && settings.ownedWeapons.length > 0
       ? settings.ownedWeapons
       : GAME_DATA.weapons.map((w) => w.id)
   );
-  const excludedSet = new Set(settings.excludedOperators || []);
-  const lockedSet = new Set(settings.lockedTeammates || []);
 
   const effWeapons: Record<string, string> = {};
   const effGear: Record<string, CustomGearOverride> = {};
@@ -6466,124 +6459,7 @@ export function computeUpgradeLadder(
     }
   };
 
-  // Helper to evaluate replacing 1 squad slot with a candidate operator
-  const evaluateSlotReplacement = (
-    candOp: OperatorRaw,
-    slotIdx: number,
-    candPot: number,
-    evalSettingsForCand: OptimizerSettings,
-    weaponPoolFilter: (w: WeaponRaw) => boolean
-  ): { newDps: number; pickedWeapon: WeaponRaw; pickedGear: GearLoadout; newPilotIdx: number } | null => {
-    const newMemberIds = [...teamMemberIds];
-    newMemberIds[slotIdx] = candOp.id;
-    const newOpIndices = [...baseOpIndices];
-    newOpIndices[slotIdx] = OP_INDEX_BY_ID.get(candOp.id)!;
-
-    if (
-      evalSettingsForCand.requireSustain &&
-      !SUSTAIN_OP_FLAGS[newOpIndices[0]] &&
-      !SUSTAIN_OP_FLAGS[newOpIndices[1]] &&
-      !SUSTAIN_OP_FLAGS[newOpIndices[2]] &&
-      !SUSTAIN_OP_FLAGS[newOpIndices[3]]
-    ) {
-      return null;
-    }
-
-    const byType = (WEAPONS_BY_TYPE.get(candOp.weaponType) || []).filter(weaponPoolFilter);
-    if (byType.length === 0) return null;
-
-    const availWeapons = byType.filter((w) => {
-      const cap = maxCopiesForWeapon(w, evalSettingsForCand);
-      let usedByKept = 0;
-      for (let j = 0; j < 4; j++) {
-        if (j !== slotIdx && baseWeapons[j].id === w.id) usedByKept++;
-      }
-      return usedByKept < cap;
-    });
-    const wPool = availWeapons.length > 0 ? availWeapons : byType;
-    // Keep top candidate weapons (preferring cand's equippedWeaponId + top rarity/recommended)
-    const candInv = evalSettingsForCand.operatorInvestments?.[candOp.id];
-    const wShortlist = wPool.slice(0, 6);
-    if (candInv?.equippedWeaponId) {
-      const eqW = wPool.find((w) => w.id === candInv.equippedWeaponId);
-      if (eqW && !wShortlist.some((w) => w.id === eqW.id)) wShortlist.unshift(eqW);
-    }
-
-    const pilotSlotsToTry =
-      evalSettingsForCand.roleMode === 'auto_pilot'
-        ? slotIdx === pilotIdx
-          ? [0, 1, 2, 3]
-          : [pilotIdx, slotIdx]
-        : [pilotIdx];
-
-    const customKits = [...basePrecomputedKits];
-    customKits[newOpIndices[slotIdx]] = applyOperatorPotential(
-      getOperatorKit(candOp.id),
-      candOp,
-      candPot,
-      targetMode
-    );
-
-    const testWeapons = [...baseWeapons];
-    const testWPots = [...baseWPots];
-    const testGear = [...baseGear];
-    const testVecs = [...baseVecs];
-
-    let bestScore = -1;
-    let bestW: WeaponRaw | null = null;
-    let bestG: GearLoadout | null = null;
-    let bestPIdx = pilotIdx;
-
-    for (const pTry of pilotSlotsToTry) {
-      const isCandPilot = pTry === slotIdx;
-      let gCands = getFastGearCandidates(candOp, evalSettingsForCand.gearArtifice, isCandPilot);
-      if (
-        evalSettingsForCand.useAccountInvestment &&
-        candInv?.equippedGear &&
-        (candInv.equippedGear.bodyId ||
-          candInv.equippedGear.glovesId ||
-          candInv.equippedGear.kit1Id ||
-          candInv.equippedGear.kit2Id)
-      ) {
-        const pinned = buildPartialCustomGearCandidates(
-          gCands,
-          candInv.equippedGear,
-          evalSettingsForCand.gearArtifice
-        );
-        gCands = [...pinned, ...gCands];
-      }
-
-      for (const w of wShortlist) {
-        testWeapons[slotIdx] = w;
-        testWPots[slotIdx] = resolveWeaponPotential(w.id, evalSettingsForCand);
-        for (const gc of gCands) {
-          testGear[slotIdx] = gc.loadout;
-          testVecs[slotIdx] = getBakedGearStatsForOp(candOp.id, gc.loadout, evalSettingsForCand);
-          const sc = evalCustom(
-            pTry,
-            newOpIndices,
-            testWeapons,
-            testWPots,
-            testGear,
-            testVecs,
-            evalSettingsForCand,
-            customKits
-          );
-          if (sc > bestScore) {
-            bestScore = sc;
-            bestW = w;
-            bestG = gc.loadout;
-            bestPIdx = pTry;
-          }
-        }
-      }
-    }
-
-    if (!bestW || !bestG) return null;
-    return { newDps: bestScore, pickedWeapon: bestW, pickedGear: bestG, newPilotIdx: bestPIdx };
-  };
-
-  // ==================== TIER 1: FREE / INSTANT ====================
+  // ==================== TIER 1: FREE / INSTANT (OWNED WEAPON & GEAR SWAPS FOR THESE 4 OPS) ====================
   // 1a. Best owned weapon swap for each of the 4 members
   for (let mIdx = 0; mIdx < 4; mIdx++) {
     const member = currentTeam.members[mIdx];
@@ -6782,70 +6658,6 @@ export function computeUpgradeLadder(
       if (rec) freeRecs.push(rec);
     }
   }
-
-  // 1c. Best single-slot swap with an already-owned, ready-to-play operator (>=Lv80 if useAccountInvestment, else any owned bench op)
-  const replaceableSlots: number[] = [];
-  for (let s = 0; s < 4; s++) {
-    if (s === pilotIdx && currentEvalSettings.roleMode !== 'auto_pilot') continue;
-    if (lockedSet.has(teamMemberIds[s])) continue;
-    replaceableSlots.push(s);
-  }
-
-  const readyOwnedBenchOps = GAME_DATA.operators.filter((op) => {
-    if (teamMemberIds.includes(op.id) || excludedSet.has(op.id) || !ownedOpSet.has(op.id)) {
-      return false;
-    }
-    if (useInv) {
-      const inv = currentEvalSettings.operatorInvestments?.[op.id];
-      return Boolean(inv && inv.level >= 80);
-    }
-    return true;
-  });
-
-  const swapOpCandidates: UpgradeRecommendation[] = [];
-  for (const candOp of readyOwnedBenchOps) {
-    const candPot = resolveOperatorPotential(candOp.id, currentEvalSettings);
-    let bestForCand: {
-      slotIdx: number;
-      newDps: number;
-      pickedWeapon: WeaponRaw;
-      pickedGear: GearLoadout;
-    } | null = null;
-
-    for (const slotIdx of replaceableSlots) {
-      const res = evaluateSlotReplacement(
-        candOp,
-        slotIdx,
-        candPot,
-        currentEvalSettings,
-        (w) =>
-          ownedWeaponSet.has(w.id) &&
-          (currentEvalSettings.weaponMode !== 'no_6star' || w.rarity <= 5)
-      );
-      if (res && (!bestForCand || res.newDps > bestForCand.newDps)) {
-        bestForCand = { slotIdx, ...res };
-      }
-    }
-
-    if (bestForCand) {
-      const replacedOp = currentTeam.members[bestForCand.slotIdx].operator;
-      const candInv = currentEvalSettings.operatorInvestments?.[candOp.id];
-      const lvTag = useInv && candInv ? ` Lv${candInv.level}` : '';
-      const rec = makeRec(
-        'free',
-        'swap_op',
-        `swap_op__${candOp.id}__for__${replacedOp.id}`,
-        bestForCand.newDps,
-        `Swap ${replacedOp.name} → ${candOp.name} (P${candPot}${lvTag})`,
-        `Owned ${candOp.rarity}★ ${candOp.element} ${candOp.profession} · ${bestForCand.pickedWeapon.name} + ${bestForCand.pickedGear.activeSuit?.name || 'Flex T4'}`,
-        '0 Sanity · Owned Roster Swap',
-        { operatorId: candOp.id, weaponId: bestForCand.pickedWeapon.id }
-      );
-      if (rec) swapOpCandidates.push(rec);
-    }
-  }
-  swapOpCandidates.sort((a, b) => b.dpsGain - a.dpsGain);
-  freeRecs.push(...swapOpCandidates.slice(0, 3));
 
   // ==================== TIER 2: LOW EFFORT (SANITY / ARTIFICE / ESSENCE / SKILLS) ====================
   // 2a. Per-slot Gear Artifice (currentRank/3 -> 3/3, testing JUST 1 piece at a time!)
@@ -7049,84 +6861,7 @@ export function computeUpgradeLadder(
     if (rec) lowRecs.push(rec);
   }
 
-  // ==================== TIER 3: MEDIUM EFFORT (BUILD OWNED BENCH UNIT) ====================
-  if (useInv) {
-    const unbuiltOwnedBenchOps = GAME_DATA.operators.filter((op) => {
-      if (teamMemberIds.includes(op.id) || excludedSet.has(op.id) || !ownedOpSet.has(op.id)) {
-        return false;
-      }
-      const inv = currentEvalSettings.operatorInvestments?.[op.id];
-      return !inv || inv.level < 80;
-    });
-
-    const buildBenchCandidates: UpgradeRecommendation[] = [];
-    for (const candOp of unbuiltOwnedBenchOps) {
-      const prevInv = currentEvalSettings.operatorInvestments?.[candOp.id];
-      const simInv: OperatorInvestment = {
-        level: 90,
-        promotion: 4,
-        skillLevels: { basic: 12, battle: 12, combo: 12, ultimate: 12 },
-        equippedWeaponLevel: 90,
-        gearArtificeBySlot: prevInv?.gearArtificeBySlot ?? {
-          body: 0,
-          gloves: 0,
-          kit1: 0,
-          kit2: 0,
-        },
-        essenceRanks: prevInv?.essenceRanks ?? [0, 0, 0],
-      };
-      const simSettings: OptimizerSettings = {
-        ...currentEvalSettings,
-        operatorInvestments: {
-          ...currentEvalSettings.operatorInvestments,
-          [candOp.id]: simInv,
-        },
-      };
-      const candPot = resolveOperatorPotential(candOp.id, simSettings);
-
-      let bestForCand: {
-        slotIdx: number;
-        newDps: number;
-        pickedWeapon: WeaponRaw;
-        pickedGear: GearLoadout;
-      } | null = null;
-
-      for (const slotIdx of replaceableSlots) {
-        const res = evaluateSlotReplacement(
-          candOp,
-          slotIdx,
-          candPot,
-          simSettings,
-          (w) =>
-            ownedWeaponSet.has(w.id) &&
-            (currentEvalSettings.weaponMode !== 'no_6star' || w.rarity <= 5)
-        );
-        if (res && (!bestForCand || res.newDps > bestForCand.newDps)) {
-          bestForCand = { slotIdx, ...res };
-        }
-      }
-
-      if (bestForCand) {
-        const replacedOp = currentTeam.members[bestForCand.slotIdx].operator;
-        const fromLv = prevInv?.level ?? 1;
-        const rec = makeRec(
-          'medium',
-          'build_owned',
-          `build_owned__${candOp.id}__for__${replacedOp.id}`,
-          bestForCand.newDps,
-          `Build Owned ${candOp.name} (Lv${fromLv} → Lv90/Sk12) & Replace ${replacedOp.name}`,
-          `Owned ${candOp.rarity}★ ${candOp.element} ${candOp.profession} on bench (P${candPot}) · ${bestForCand.pickedWeapon.name} + ${bestForCand.pickedGear.activeSuit?.name || 'Flex T4'}`,
-          'Multi-Day Sanity · Build Bench Unit',
-          { operatorId: candOp.id, weaponId: bestForCand.pickedWeapon.id }
-        );
-        if (rec) buildBenchCandidates.push(rec);
-      }
-    }
-    buildBenchCandidates.sort((a, b) => b.dpsGain - a.dpsGain);
-    mediumRecs.push(...buildBenchCandidates.slice(0, 3));
-  }
-
-  // ==================== TIER 4: HIGH EFFORT (GACHA PULLS & DUPES) ====================
+  // ==================== TIER 3: HIGH EFFORT (OPTIONAL 6★ WEAPON & POTENTIAL PULLS FOR THESE 4 OPS) ====================
   // 4a. Pull Unowned 6★ Weapon (test top unowned 6★ weapons of each member's weaponType at P0)
   const pullWpnBestByMember: UpgradeRecommendation[] = [];
   const pullWpnRunnerUps: UpgradeRecommendation[] = [];
@@ -7202,80 +6937,7 @@ export function computeUpgradeLadder(
   pullWpnRunnerUps.sort((a, b) => b.dpsGain - a.dpsGain);
   highRecs.push(...[...pullWpnBestByMember, ...pullWpnRunnerUps].slice(0, 4));
 
-  // 4b. Pull Unowned 6★ Operator (P0)
-  const unownedSixStarOps = GAME_DATA.operators.filter(
-    (op) => op.rarity >= 6 && !ownedOpSet.has(op.id) && !excludedSet.has(op.id) && !teamMemberIds.includes(op.id)
-  );
-  const pullOpCandidates: UpgradeRecommendation[] = [];
-
-  for (const candOp of unownedSixStarOps) {
-    let bestForCand: {
-      slotIdx: number;
-      newDps: number;
-      pickedWeapon: WeaponRaw;
-      pickedGear: GearLoadout;
-    } | null = null;
-
-    for (const slotIdx of replaceableSlots) {
-      const replacedId = teamMemberIds[slotIdx];
-      let simSettings = currentEvalSettings;
-      if (useInv) {
-        const repInv = currentEvalSettings.operatorInvestments?.[replacedId];
-        const simInv: OperatorInvestment = {
-          level: 90,
-          promotion: 4,
-          skillLevels: { basic: 12, battle: 12, combo: 12, ultimate: 12 },
-          equippedWeaponLevel: 90,
-          gearArtificeBySlot: repInv?.gearArtificeBySlot ?? {
-            body: 0,
-            gloves: 0,
-            kit1: 0,
-            kit2: 0,
-          },
-          essenceRanks: repInv?.essenceRanks ?? [2, 2, 2],
-        };
-        simSettings = {
-          ...currentEvalSettings,
-          operatorInvestments: {
-            ...currentEvalSettings.operatorInvestments,
-            [candOp.id]: simInv,
-          },
-        };
-      }
-
-      const res = evaluateSlotReplacement(
-        candOp,
-        slotIdx,
-        0, // P0 unowned 6★ pull
-        simSettings,
-        (w) =>
-          (ownedWeaponSet.has(w.id) || w.rarity <= 5) &&
-          (currentEvalSettings.weaponMode !== 'no_6star' || w.rarity <= 5)
-      );
-      if (res && (!bestForCand || res.newDps > bestForCand.newDps)) {
-        bestForCand = { slotIdx, ...res };
-      }
-    }
-
-    if (bestForCand) {
-      const replacedOp = currentTeam.members[bestForCand.slotIdx].operator;
-      const rec = makeRec(
-        'high',
-        'pull_op',
-        `pull_op__${candOp.id}__for__${replacedOp.id}`,
-        bestForCand.newDps,
-        `Pull 6★ ${candOp.name} (P0) & Replace ${replacedOp.name}`,
-        `Unowned 6★ ${candOp.element} ${candOp.profession} · Paired with ${bestForCand.pickedWeapon.name} + ${bestForCand.pickedGear.activeSuit?.name || 'Flex T4'}`,
-        'Headhunting · 6★ Operator',
-        { operatorId: candOp.id, weaponId: bestForCand.pickedWeapon.id }
-      );
-      if (rec) pullOpCandidates.push(rec);
-    }
-  }
-  pullOpCandidates.sort((a, b) => b.dpsGain - a.dpsGain);
-  highRecs.push(...pullOpCandidates.slice(0, 4));
-
-  // 4c. Next Operator Potential (P(n) -> P(n+1)) & Full P0..P5 Breakpoint Curve for all 4 members
+  // 3b. Next Operator Potential (P(n) -> P(n+1)) & Full P0..P5 Breakpoint Curve for all 4 members
   const potentialBreakpoints: PotentialBreakpoint[] = [];
 
   for (let mIdx = 0; mIdx < 4; mIdx++) {

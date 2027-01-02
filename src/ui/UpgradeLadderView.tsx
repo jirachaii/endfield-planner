@@ -75,7 +75,7 @@ const TIER_THEMES: Record<UpgradeEffortTier, TierTheme> = {
     shortCode: 'T1',
     filterLabel: 'T1 · FREE SWAPS',
     title: 'T1 // FREE SWAPS & OWNED RE-EQUIPS',
-    subtitle: '0 SANITY · INSTANT LOADOUT & ROSTER REASSIGNMENT',
+    subtitle: '0 SANITY · OWNED WEAPON & 3+1 T4 GEAR SWAPS FOR THIS SQUAD',
     headerAccent: 'muted',
     leftBar: 'bg-ef-ok',
     progressFill: 'bg-ef-ok',
@@ -88,9 +88,9 @@ const TIER_THEMES: Record<UpgradeEffortTier, TierTheme> = {
     tier: 'low',
     index: '02',
     shortCode: 'T2',
-    filterLabel: 'T2 · LOW (SANITY)',
-    title: 'T2 // LOW EFFORT · SANITY, ARTIFICE & ESSENCE',
-    subtitle: 'FARMABLE SKILL RANKS · GEAR ARTIFICE · ESSENCE ETCHING',
+    filterLabel: 'T2 · FARMABLE (SANITY)',
+    title: 'T2 // FARMABLE · LEVELS, SKILLS, ARTIFICE & ESSENCE',
+    subtitle: 'LV90 · SKILL MASTERY · GEAR ARTIFICE · ENERGY ALLUVIUM ESSENCE',
     headerAccent: 'yellow',
     leftBar: 'bg-ef-yellow',
     progressFill: 'bg-ef-yellow',
@@ -104,9 +104,9 @@ const TIER_THEMES: Record<UpgradeEffortTier, TierTheme> = {
     tier: 'medium',
     index: '03',
     shortCode: 'T3',
-    filterLabel: 'T3 · MEDIUM (BUILD BENCH)',
-    title: 'T3 // MEDIUM EFFORT · BUILD OWNED BENCH',
-    subtitle: 'RAISE UNBUILT OWNED OPERATORS & ARSENAL WEAPONS',
+    filterLabel: 'T3 · MEDIUM',
+    title: 'T3 // MEDIUM EFFORT',
+    subtitle: 'MULTI-DAY SANITY INVESTMENTS',
     headerAccent: 'cyan',
     leftBar: 'bg-ef-cyan',
     progressFill: 'bg-ef-cyan',
@@ -118,11 +118,11 @@ const TIER_THEMES: Record<UpgradeEffortTier, TierTheme> = {
   },
   high: {
     tier: 'high',
-    index: '04',
-    shortCode: 'T4',
-    filterLabel: 'T4 · HIGH (PULLS)',
-    title: 'T4 // HIGH EFFORT · HEADHUNTING & ARSENAL PULLS',
-    subtitle: 'UNOWNED 6★ OPERATORS · SIGNATURE WEAPONS · POTENTIALS',
+    index: '03',
+    shortCode: 'T3',
+    filterLabel: 'T3 · PULLS (OPTIONAL)',
+    title: 'T3 // OPTIONAL PULLS · 6★ WEAPONS & POTENTIALS',
+    subtitle: 'UNOWNED 6★ WEAPONS & POTENTIAL DUPES FOR THESE 4 OPERATORS',
     headerAccent: 'muted',
     leftBar: 'bg-rar-6',
     progressFill: 'bg-rar-6',
@@ -134,7 +134,7 @@ const TIER_THEMES: Record<UpgradeEffortTier, TierTheme> = {
   },
 };
 
-const ORDERED_TIERS: UpgradeEffortTier[] = ['free', 'low', 'medium', 'high'];
+const ORDERED_TIERS: UpgradeEffortTier[] = ['free', 'low', 'high'];
 
 const CATEGORY_LABELS: Record<UpgradeCategory, string> = {
   swap_op: 'ROSTER SWAP',

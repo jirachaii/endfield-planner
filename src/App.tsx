@@ -844,7 +844,7 @@ export default function App() {
       customGear: { ...baseline.customGear },
       createdAt: new Date().toISOString(),
     };
-    setSavedPresets((prev) => [preset, ...prev.slice(0, 11)]);
+    setSavedPresets((prev) => [...prev.slice(-11), preset]);
     setActivePresetId(preset.id);
   };
 

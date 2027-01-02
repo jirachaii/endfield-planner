@@ -105,14 +105,14 @@ test.describe('Endmin.dev Full Feature & Invariant E2E Suite', () => {
     await page.getByRole('button', { name: /02 MY SQUAD/i }).click();
     await waitForSolverIdle(page);
     const card01Before = await page.locator('button', { hasText: '01 // CURRENT SETUP' }).innerText();
+    const card02Before = await page.locator('button', { hasText: '02 // OPTIMAL GEAR' }).innerText();
     const card03Before = await page.locator('[role="button"]', { hasText: '03 // FULLY MAXED' }).innerText();
-    const card04Before = await page.locator('[role="button"]', { hasText: '04 // BEST NEW SQUAD' }).innerText();
     const dps01Before = parseDpsNumber(card01Before.split('01 // CURRENT SETUP')[1] || '');
+    const dps02Before = parseDpsNumber(card02Before.split('02 // OPTIMAL GEAR')[1] || '');
     const dps03Before = parseDpsNumber(card03Before.split('03 // FULLY MAXED')[1] || '');
-    const dps04Before = parseDpsNumber(card04Before.split('04 // BEST NEW SQUAD')[1] || '');
     expect(dps01Before).toBeGreaterThan(20_000);
-    expect(dps03Before).toBeGreaterThanOrEqual(dps01Before);
-    expect(dps04Before).toBeGreaterThan(50_000);
+    expect(dps02Before).toBeGreaterThanOrEqual(dps01Before);
+    expect(dps03Before).toBeGreaterThanOrEqual(dps02Before);
 
     // Capture 04 META #1
     await page.getByRole('button', { name: /04 META/i }).click();
@@ -132,11 +132,11 @@ test.describe('Endmin.dev Full Feature & Invariant E2E Suite', () => {
     await page.getByRole('button', { name: /02 MY SQUAD/i }).click();
     await waitForSolverIdle(page);
     const card01After = await page.locator('button', { hasText: '01 // CURRENT SETUP' }).innerText();
+    const card02After = await page.locator('button', { hasText: '02 // OPTIMAL GEAR' }).innerText();
     const card03After = await page.locator('[role="button"]', { hasText: '03 // FULLY MAXED' }).innerText();
-    const card04After = await page.locator('[role="button"]', { hasText: '04 // BEST NEW SQUAD' }).innerText();
     expect(parseDpsNumber(card01After.split('01 // CURRENT SETUP')[1] || '')).toBe(dps01Before);
+    expect(parseDpsNumber(card02After.split('02 // OPTIMAL GEAR')[1] || '')).toBe(dps02Before);
     expect(parseDpsNumber(card03After.split('03 // FULLY MAXED')[1] || '')).toBe(dps03Before);
-    expect(parseDpsNumber(card04After.split('04 // BEST NEW SQUAD')[1] || '')).toBe(dps04Before);
 
     // Return to 04 META -> still pure 116,717!
     await page.getByRole('button', { name: /04 META/i }).click();
@@ -157,11 +157,11 @@ test.describe('Endmin.dev Full Feature & Invariant E2E Suite', () => {
     // Must default to BUILD DOSSIER (not Upgrade Roadmap)
     await expect(page.getByText(/DEPLOYMENT MANIFEST/i)).toBeVisible();
 
-    // Test all 4 Progression Cards & mathematical monotonicity (01 <= 02 <= 03)
+    // Test all 3 Progression Cards & mathematical monotonicity (01 <= 02 <= 03) and verify 04 BEST NEW SQUAD is removed
     const c1 = page.locator('button', { hasText: '01 // CURRENT SETUP' });
     const c2 = page.locator('button', { hasText: '02 // OPTIMAL GEAR' });
     const c3 = page.locator('[role="button"]', { hasText: '03 // FULLY MAXED' });
-    const c4 = page.locator('[role="button"]', { hasText: '04 // BEST NEW SQUAD' });
+    await expect(page.getByText('04 // BEST NEW SQUAD')).toHaveCount(0);
 
     const d1 = parseDpsNumber((await c1.innerText()).split('01 // CURRENT SETUP')[1] || '');
     const d2 = parseDpsNumber((await c2.innerText()).split('02 // OPTIMAL GEAR')[1] || '');
@@ -179,15 +179,6 @@ test.describe('Endmin.dev Full Feature & Invariant E2E Suite', () => {
     const d3P5 = parseDpsNumber((await c3.innerText()).split('03 // FULLY MAXED')[1] || '');
     expect(d3P5).toBeGreaterThan(d3P0);
 
-    // Click Card 04 scope toggle (ALL OPS >= OWNED)
-    await c4.click();
-    await waitForSolverIdle(page);
-    const d4All = parseDpsNumber((await c4.innerText()).split('04 // BEST NEW SQUAD')[1] || '');
-    await c4.getByRole('button', { name: /OWNED/i }).click();
-    await waitForSolverIdle(page);
-    const d4Owned = parseDpsNumber((await c4.innerText()).split('04 // BEST NEW SQUAD')[1] || '');
-    expect(d4All).toBeGreaterThanOrEqual(d4Owned);
-
     // Verify redundant UNIFORM PRESET toggle is gone & 01 CURRENT SETUP uses synced builds automatically
     await expect(page.getByRole('button', { name: /^UNIFORM PRESET$/i })).toHaveCount(0);
 
@@ -199,9 +190,10 @@ test.describe('Endmin.dev Full Feature & Invariant E2E Suite', () => {
     await waitForSolverIdle(page);
     await expect(page.getByLabel('Swap Avywenna to Pilot')).toBeVisible();
 
-    // Switch to UPGRADE ROADMAP and back
+    // Switch to UPGRADE ROADMAP -> verify zero operator-replacement suggestions & clean 3-tier filters
     await page.getByRole('button', { name: /UPGRADE ROADMAP/i }).click();
     await expect(page.getByRole('button', { name: /ALL TIERS/i })).toBeVisible();
+    await expect(page.getByText(/ROSTER SWAP|BENCH BUILD|HEADHUNT OP/i)).toHaveCount(0);
     await page.getByRole('button', { name: /BUILD DOSSIER/i }).click();
 
     // Save a Squad Preset, reload page to verify persistence, then delete it

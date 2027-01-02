@@ -372,10 +372,18 @@ export function CopilotPopover({
 
           {/* POPOVER BODY */}
           <div className="max-h-[min(76vh,540px)] space-y-3 overflow-y-auto p-3">
-            {/* ERROR BANNER */}
+            {/* ERROR / EXPIRED NOTICE BANNER */}
             {error && (
-              <div className="border border-ef-danger/50 bg-ef-danger/10 px-2.5 py-2 font-mono text-[10.5px] leading-snug text-ef-danger">
-                <div className="font-bold uppercase tracking-wider">LINK ERROR</div>
+              <div
+                className={`border px-2.5 py-2 font-mono text-[10.5px] leading-snug ${
+                  status === 'error'
+                    ? 'border-ef-danger/50 bg-ef-danger/10 text-ef-danger'
+                    : 'border-ef-yellow/40 bg-ef-yellow/8 text-ef-yellow'
+                }`}
+              >
+                <div className="font-bold uppercase tracking-wider">
+                  {status === 'error' ? 'LINK ERROR' : 'SESSION EXPIRED'}
+                </div>
                 <div className="mt-0.5 text-ef-ink/90">{error}</div>
               </div>
             )}

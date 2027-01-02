@@ -1674,15 +1674,19 @@ export default function App() {
           <div className="h-full flex-1 bg-ef-border" />
         </div>
 
-        <div className="mx-auto flex min-h-[54px] max-w-[1600px] flex-wrap items-center justify-between gap-2 px-3 py-1.5 xl:flex-nowrap xl:gap-3 xl:px-4">
+        <div className="mx-auto flex min-h-[54px] max-w-[1600px] flex-wrap items-center justify-between gap-2 px-3 py-1.5 lg:flex-nowrap lg:gap-2 xl:gap-3 xl:px-4">
           {/* Left: Endfield Protocol Terminal Brand */}
-          <div className="flex shrink-0 items-center gap-2.5">
+          <div className="flex shrink-0 items-center gap-2">
             <div className="ef-chamfer-sm flex h-8 w-8 shrink-0 items-center justify-center bg-ef-yellow text-ef-void 2xl:h-9 2xl:w-9">
               <EndfieldLogoMark size={18} />
             </div>
             <div className="min-w-0">
-              <h1 className="whitespace-nowrap font-display text-sm font-bold uppercase tracking-[0.1em] text-ef-ink 2xl:text-base 2xl:tracking-[0.12em]">
-                ENDMIN.DEV <span className="text-ef-yellow">//</span> PROTOCOL TERMINAL
+              <h1 className="whitespace-nowrap font-display text-sm font-bold uppercase tracking-[0.08em] text-ef-ink xl:tracking-[0.1em] 2xl:text-base 2xl:tracking-[0.12em]">
+                ENDMIN.DEV
+                <span className="hidden xl:inline">
+                  {' '}
+                  <span className="text-ef-yellow">//</span> PROTOCOL TERMINAL
+                </span>
               </h1>
               <p className="hidden font-mono text-[10px] uppercase tracking-[0.14em] text-ef-muted 2xl:block">
                 ARKNIGHTS: ENDFIELD · TALOS-II SQUAD SOLVER · {GAME_DATA.meta.operatorCount} OPS
@@ -1694,7 +1698,7 @@ export default function App() {
           <nav className="ef-scroll-x flex max-w-full items-center gap-0.5 border border-ef-border bg-ef-panel p-0.5">
             <button
               onClick={() => setTab('optimizer')}
-              className={`shrink-0 whitespace-nowrap px-2.5 py-1.5 font-mono text-[10.5px] font-bold uppercase tracking-wider transition 2xl:px-3 2xl:text-[11px] ${
+              className={`shrink-0 whitespace-nowrap px-1.5 py-1.5 font-mono text-[9.5px] font-bold uppercase tracking-wider transition sm:px-2 sm:text-[10px] xl:px-2.5 xl:text-[10.5px] 2xl:px-3 2xl:text-[11px] ${
                 tab === 'optimizer'
                   ? 'ef-chamfer-tr bg-ef-yellow text-ef-void'
                   : 'text-ef-muted hover:bg-ef-elevated hover:text-ef-ink'
@@ -1704,7 +1708,7 @@ export default function App() {
             </button>
             <button
               onClick={() => setTab('squad')}
-              className={`shrink-0 whitespace-nowrap px-2.5 py-1.5 font-mono text-[10.5px] font-bold uppercase tracking-wider transition 2xl:px-3 2xl:text-[11px] ${
+              className={`shrink-0 whitespace-nowrap px-1.5 py-1.5 font-mono text-[9.5px] font-bold uppercase tracking-wider transition sm:px-2 sm:text-[10px] xl:px-2.5 xl:text-[10.5px] 2xl:px-3 2xl:text-[11px] ${
                 tab === 'squad'
                   ? 'ef-chamfer-tr bg-ef-yellow text-ef-void'
                   : 'text-ef-muted hover:bg-ef-elevated hover:text-ef-ink'
@@ -1714,17 +1718,21 @@ export default function App() {
             </button>
             <button
               onClick={() => setTab('roster')}
-              className={`shrink-0 whitespace-nowrap px-2.5 py-1.5 font-mono text-[10.5px] font-bold uppercase tracking-wider transition 2xl:px-3 2xl:text-[11px] ${
+              className={`shrink-0 whitespace-nowrap px-1.5 py-1.5 font-mono text-[9.5px] font-bold uppercase tracking-wider transition sm:px-2 sm:text-[10px] xl:px-2.5 xl:text-[10.5px] 2xl:px-3 2xl:text-[11px] ${
                 tab === 'roster'
                   ? 'ef-chamfer-tr bg-ef-yellow text-ef-void'
                   : 'text-ef-muted hover:bg-ef-elevated hover:text-ef-ink'
               }`}
             >
-              03 MANIFEST [{ownedOperators.length}/{GAME_DATA.meta.operatorCount}]
+              03 MANIFEST
+              <span className="hidden sm:inline">
+                {' '}
+                [{ownedOperators.length}/{GAME_DATA.meta.operatorCount}]
+              </span>
             </button>
             <button
               onClick={() => setTab('meta')}
-              className={`shrink-0 whitespace-nowrap px-2.5 py-1.5 font-mono text-[10.5px] font-bold uppercase tracking-wider transition 2xl:px-3 2xl:text-[11px] ${
+              className={`shrink-0 whitespace-nowrap px-1.5 py-1.5 font-mono text-[9.5px] font-bold uppercase tracking-wider transition sm:px-2 sm:text-[10px] xl:px-2.5 xl:text-[10.5px] 2xl:px-3 2xl:text-[11px] ${
                 tab === 'meta'
                   ? 'ef-chamfer-tr bg-ef-yellow text-ef-void'
                   : 'text-ef-muted hover:bg-ef-elevated hover:text-ef-ink'
@@ -1735,7 +1743,7 @@ export default function App() {
           </nav>
 
           {/* Right: Co-Pilot + Sync Button + Persistent Baseline Telemetry Pill (zero-jitter beacon) */}
-          <div className="ml-auto flex shrink-0 items-center gap-1.5 2xl:gap-2">
+          <div className="ml-auto flex shrink-0 items-center gap-1.5 lg:ml-0 2xl:gap-2">
             <CopilotPopover
               status={copilotState.status}
               pairToken={copilotState.pairToken}
@@ -1755,10 +1763,10 @@ export default function App() {
             <button
               onClick={() => setSyncModalOpen(true)}
               title="Sync account via Enka UID, SKPORT, or Phone Transfer Code"
-              className="ef-chamfer-sm inline-flex items-center gap-1.5 border border-ef-yellow/60 bg-ef-yellow/12 px-2.5 py-1.5 font-mono text-[10px] font-bold uppercase text-ef-yellow transition hover:bg-ef-yellow hover:text-ef-void"
+              className="ef-chamfer-sm inline-flex items-center gap-1.5 border border-ef-yellow/60 bg-ef-yellow/12 px-2 py-1.5 font-mono text-[10px] font-bold uppercase text-ef-yellow transition hover:bg-ef-yellow hover:text-ef-void xl:px-2.5"
             >
               <RefreshCw className="h-3 w-3 shrink-0" />
-              <span className="max-w-[96px] truncate">
+              <span className="max-w-[82px] truncate xl:max-w-[96px]">
                 {lastSyncProfile ? lastSyncProfile.playerName : 'SYNC UID'}
               </span>
             </button>
@@ -1770,7 +1778,7 @@ export default function App() {
                   ? 'Web Worker computing... Click to open My Squad'
                   : 'Open My Squad Progression & Upgrade Roadmap'
               }
-              className="ef-chamfer-sm hidden items-center gap-1.5 border border-ef-border-hi bg-ef-panel px-2.5 py-1.5 font-mono text-[10.5px] transition hover:border-ef-yellow sm:inline-flex 2xl:text-[11px]"
+              className="ef-chamfer-sm hidden items-center gap-1.5 border border-ef-border-hi bg-ef-panel px-2 py-1.5 font-mono text-[10px] transition hover:border-ef-yellow sm:inline-flex xl:px-2.5 xl:text-[10.5px] 2xl:text-[11px]"
             >
               <span
                 aria-hidden="true"
@@ -1778,7 +1786,7 @@ export default function App() {
                   isComputing ? 'ef-pulse-beacon bg-ef-yellow opacity-100' : 'bg-ef-ok/70 opacity-80'
                 }`}
               />
-              <span className="text-[10px] uppercase text-ef-dim">BASE</span>
+              <span className="hidden text-[10px] uppercase text-ef-dim xl:inline">BASE</span>
               <span className="font-bold tabular-nums text-ef-ink">
                 {baselineDps ? `${formatDps(baselineDps)} DPS` : '—'}
               </span>

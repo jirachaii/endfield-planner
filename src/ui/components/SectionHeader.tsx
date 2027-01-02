@@ -42,14 +42,14 @@ export function SectionHeader({
   const styles = ACCENT_STYLES[accent];
 
   return (
-    <div className={`flex min-w-0 items-center gap-2 ${className}`.trim()}>
+    <div className={`flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 sm:flex-nowrap ${className}`.trim()}>
       <div className="flex min-w-0 items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.1em]">
         <span className="shrink-0 text-ef-dim">[</span>
         <span className={`shrink-0 font-semibold ${styles.prefix}`}>
           //{formattedIndex ? ` ${formattedIndex}` : ''}
         </span>
         <span className="shrink-0 text-ef-dim">·</span>
-        <h2 className="shrink-0 font-display text-xs font-semibold uppercase tracking-[0.12em] text-ef-ink">
+        <h2 className="min-w-0 truncate font-display text-xs font-semibold uppercase tracking-[0.12em] text-ef-ink">
           {title}
         </h2>
         <span className="shrink-0 text-ef-dim">]</span>
@@ -64,14 +64,14 @@ export function SectionHeader({
       </div>
 
       {/* Hairline horizontal rule + node pip */}
-      <div className="flex min-w-[12px] flex-1 items-center" aria-hidden="true">
+      <div className="hidden min-w-[12px] flex-1 items-center sm:flex" aria-hidden="true">
         <div className="h-px flex-1 bg-ef-border" />
         <div className={`h-1.5 w-1.5 shrink-0 ${styles.pip}`} />
       </div>
 
       {/* Optional right-hand telemetry slot */}
       {right !== undefined && (
-        <div className="flex shrink-0 items-center gap-1.5 font-mono text-[10px] text-ef-muted">
+        <div className="ml-auto flex shrink-0 items-center gap-1.5 font-mono text-[10px] text-ef-muted sm:ml-0">
           {right}
         </div>
       )}

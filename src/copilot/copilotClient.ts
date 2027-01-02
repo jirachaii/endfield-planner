@@ -180,13 +180,45 @@ export class CopilotClient {
       error: null,
     });
 
+    this.attachWakeListeners();
     this.openWebSocket(gen);
     return this.getState();
+  }
+
+  private wakeHandler: (() => void) | null = null;
+
+  private attachWakeListeners(): void {
+    if (this.wakeHandler || typeof document === 'undefined') return;
+    this.wakeHandler = () => {
+      if (document.visibilityState === 'hidden') return;
+      if (this.intentionalClose || !this.wsPath) return;
+      // If socket dropped while tab slept or browser went offline, immediately retry once awake
+      if (!this.ws || this.ws.readyState === WebSocket.CLOSED) {
+        this.updateState({ reconnectAttempt: 0, error: null });
+        this.openWebSocket(this.sessionGen);
+      }
+    };
+    document.addEventListener('visibilitychange', this.wakeHandler);
+    if (typeof window !== 'undefined') {
+      window.addEventListener('online', this.wakeHandler);
+    }
+  }
+
+  private detachWakeListeners(): void {
+    if (!this.wakeHandler) return;
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', this.wakeHandler);
+    }
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('online', this.wakeHandler);
+    }
+    this.wakeHandler = null;
   }
 
   public stopSession(): void {
     this.sessionGen += 1;
     this.intentionalClose = true;
+    this.detachWakeListeners();
     // Revoke any active paired MCP session on the Durable Object before closing WS
     this.send({ type: 'disconnect_agent' });
     this.teardownSocket(true);
@@ -287,13 +319,22 @@ export class CopilotClient {
           this.openWebSocket(gen);
         }, delayMs);
       } else {
+        // Gracefully retire expired/idle sessions to offline instead of leaving a harsh red AI · ERR badge
+        this.detachWakeListeners();
+        this.browserSecret = null;
+        this.wsPath = null;
         const message =
-          'Connection to AI Co-Pilot relay lost after 5 reconnect attempts.';
+          'Previous Co-Pilot session expired while idle or disconnected — click Enable to start a fresh link.';
         this.updateState({
-          status: 'error',
+          status: 'offline',
+          roomId: null,
+          pairToken: null,
+          clientName: null,
+          pairedAt: null,
+          expiresInSec: null,
+          reconnectAttempt: 0,
           error: message,
         });
-        this.callbacks.onError?.(message);
       }
     };
   }

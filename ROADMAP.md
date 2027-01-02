@@ -8,21 +8,12 @@
 
 Goal: Catch regressions, UI glitches, state leaks, and broken numbers automatically before any deploy or game patch.
 
-- [ ] **Headless Browser E2E Suite (`npm run test:e2e` via Playwright):**
-  - Launch against built `vite preview` / `cf dev` at both **Desktop (`1440×900`)** and **Mobile (`390×844`)** viewports.
-  - Click through every tab, mode, toggle, modal, dropdown, and preset combination:
-    - `01 OPTIMIZER`: `PILOT THIS OP` / `AUTO-PILOT` / `MY ACCOUNT BEST` (`FARMABLE MAX` & `AS-BUILT NOW`), `ALL OPS` / `OWNED`, `ALL WPN` / `≤5★` / `OWNED`, `Account Reality`, `Require Sustain`, Lock/Exclude teammates, `Parameters` drawer, `1 PER PILOT`.
-    - `02 MY SQUAD`: `ACCOUNT REALITY` / `UNIFORM PRESET`, all 4 Operator Matrix slot pickers, all 4 Progression Ceiling cards (`01 CURRENT` → `02 OPTIMAL` → `03 FULLY MAXED` `MY POT | ALL P0 | ALL P5` → `04 BEST NEW SQUAD` `ALL OPS | OWNED`), `BUILD DOSSIER` / `UPGRADE ROADMAP` switch, `EDIT` modal, Presets save/load/delete.
-    - `03 MANIFEST`: Toggle ops/weapons, weapon copy counts & per-copy potentials, `OperatorBuildModal` edits (level, potential, attribute nodes, talents, skills, weapon, essence, 4-slot gear + artifice), SKPORT/Enka fixture import & merge.
-    - `04 META`: `All P0` / `All P5 Max`, `BEST EVER` / `WORST EVER` / `META DATA` (Bell Curve, Duo Synergies, 36-Op Tier List), `1 PER PILOT`, Operator Matrix filter (`ANY ROLE` vs `AS PILOT`), `META TEAMS` deep-link.
-  - **Hard Assertions on Every Flow:**
-    - Zero uncaught exceptions, console errors, `NaN` / `Infinity` / `undefined` in DOM, or broken images (`naturalWidth === 0`).
-    - Zero horizontal overflow or clipped buttons at both desktop and `390×844` mobile widths.
-    - **Zero cross-tab state bleed:** toggling `01 OPTIMIZER` filters never alters `02 MY SQUAD` or `04 META` numbers.
-    - **Strict `Account Reality`:** never equips unowned 6★ weapons or leaks free `3/3` Artifice / `6/6/3` Essence onto bench/swapped units.
-    - **Exact parity:** `04 META` `#1` DPS matches `META TEAMS` filtered `#1` DPS to the integer (never `> 100% OF META #1`).
-- [ ] **Permanent 4D Brute-Force Optimality Test (`npm run test:optimality`):**
-  - Promote our 12-squad 4D exhaustive weapon + gear brute-force audit (`687k+` weapon tuples & `159k+` gear-suit tuples) + random permutation invariance tests into `scripts/verify-optimality.ts`.
+- [x] **Headless Browser E2E Suite (`npm run test:e2e` via Playwright):**
+  - Launch against built `vite preview` / `cf dev` at **Desktop (`1440×900`)**, **Compact Desktop (`1024×768`)**, **Tablet (`768×1024`)**, and **Mobile (`390×844`)** viewports.
+  - Click through every tab, mode, toggle, modal, dropdown, and preset combination (`e2e/01-features-and-invariants.spec.ts`, `e2e/02-responsive-ui-matrix.spec.ts`).
+  - **Hard Assertions on Every Flow:** Zero console/page errors, zero `NaN`/`undefined`/broken images, zero horizontal overflow, single-row header at `>=1024px`, zero cross-tab state bleed, strict `Account Reality`, `04 META` ↔ live parity (`100%`), and live local MCP pair + 403 hijack rejection + Fiona `[ UNDO ]`.
+- [x] **Permanent 4D Brute-Force Optimality Test (`npm run test:optimality`):**
+  - Promoted our 12-squad 4D exhaustive weapon + gear brute-force audit (`677k+` weapon tuples & `159k+` gear-suit tuples) + 40-squad permutation invariance + snapshot parity into `scripts/verify-optimality.ts`.
 
 ---
 
@@ -77,8 +68,8 @@ Goal: Show exactly where every Gold T4 Gear Template Crate, regional crafting ma
 
 ## Priority 5 — Polish, Hygiene & Nice-to-Haves
 
-- [ ] **Mobile (`390×844`) Visual QA Pass:** Audit `02 MY SQUAD` 4-stage progression cards, `OperatorBuildModal`, and `04 META` tables on phone widths.
-- [ ] **Cold First-Visit (Incognito) UX Pass:** Verify clean onboarding flow for brand-new visitors with `0/36` operators before any SKPORT/Enka sync.
-- [ ] **Repo Hygiene:** Delete unused legacy `src/ui/BaselineCompareView.tsx` (replaced by `MySquadView.tsx`).
+- [x] **Mobile (`390×844`) & Compact Desktop (`1024×768`) Visual QA Pass:** Audited & fixed `1024px` single-row header, `390px` 4-tab nav fit, `SectionHeader` zero-overlap wrap, and `OperatorBuildModal` close button alignment (now enforced automatically in `e2e/02-responsive-ui-matrix.spec.ts`).
+- [x] **Cold First-Visit (Incognito) UX Pass:** Automated in `e2e/01-features-and-invariants.spec.ts` Test 01 (`0/36` ops, `NEW HERE?` banner, instant `04 META`).
+- [x] **Repo Hygiene:** Deleted unused legacy `src/ui/BaselineCompareView.tsx` (replaced by `MySquadView.tsx`).
 - [ ] **SKPORT Live Sanity Widget (Optional):** Surface live `curStamina/maxStamina` + cap ETA from SKPORT sync alongside Energy Alluvium farming recommendations.
 - [ ] **SKPORT Active Party Detection (If API Exposes It):** Auto-set active `02 MY SQUAD` baseline from SKPORT if/when the SKPORT card payload includes active party slot ordering.

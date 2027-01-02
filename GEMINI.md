@@ -3,9 +3,9 @@
 Local-first Arknights: Endfield zero-swap squad, weapon, and 3+1 Gold T4 gear optimizer deployed to **`https://endmin.dev`** (Cloudflare Workers + SQLite Durable Object `CopilotRoom` + KV `TRANSFER_KV`, GitHub: `https://github.com/jirachaii/endfield-planner.git`).
 
 ## Canonical Project Control Hub (Read Before Building or Auditing)
-- **Single Source of Truth:** Read `docs/PROJECT_HUB.json` before adding features, changing optimizer math, adding MCP tools, or auditing live health (covers feature coverage matrix, integration playbooks, hard invariants, live health/MCP audit commands, and test suites).
+- **Single Source of Truth:** Read `c:\\Users\\jcook\\Documents\\AI Projects\\hub\\data\\endfield-planner.json (or via project-hub MCP)` before adding features, changing optimizer math, adding MCP tools, or auditing live health (covers feature coverage matrix, integration playbooks, hard invariants, live health/MCP audit commands, and test suites).
 - **Roadmap:** See `ROADMAP.md` (auto-parsed into the Workspace Control Hub).
-- **Rebuild Root Hub After Changes:** Whenever features, telemetry, invariants, playbooks, or roadmap items change, update `docs/PROJECT_HUB.json` and run:
+- **Rebuild Root Hub After Changes:** Whenever features, telemetry, invariants, playbooks, or roadmap items change, update `c:\\Users\\jcook\\Documents\\AI Projects\\hub\\data\\endfield-planner.json (or via project-hub MCP)` and run:
   ```powershell
   py -3.13 "c:\Users\jcook\Documents\AI Projects\hub\build_hub.py"
   ```
@@ -38,6 +38,7 @@ Whenever a new Endfield patch drops (either via `.github/workflows/sync-game-dat
    - `npm run test:benchmarks` (`scripts/verify-benchmarks.ts`):
      - Verifies meta squad rankings, BiS weapon/gear consensus, contested 6★ weapon sharing, rotation guides, WorkerClient coalescing, and speed (<200ms avg across 6,545 teams).
    - `npm run build` (`tsc -b && vite build`).
+   - **Full Release Gate (`npm run verify:full`):** Runs `verify:all` + `npm run test:optimality` (836k+ 4D weapon/gear brute-force + permutation invariance + snapshot parity) + `npm run test:e2e` (Playwright headless Chrome feature matrix + 4-viewport responsive UI geometry checks at `1440×900`, `1024×768`, `768×1024`, `390×844`). Update `e2e/` specs whenever adding new features or tabs!
 3. **Inspect `check:coverage` checklist:**
    - New operators work Day-1 via `buildProvisionalKit`, and new weapons work Day-1 via the generic blackboard fallback, but add bespoke entries in `src/engine/operatorKits.ts`, `src/engine/operatorPotentials.ts`, and `src/engine/weaponGearEffects.ts` (for new 6★ Skill 3s & T4 3pc suits) as soon as full kits are confirmed.
 4. **Spot-check icons on newly added items:**

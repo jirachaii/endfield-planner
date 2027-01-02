@@ -274,8 +274,8 @@ export function OperatorBuildModal({
         </div>
 
         {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ef-border bg-ef-void/90 px-4 py-3">
-          <div className="flex min-w-0 items-center gap-3">
+        <div className="flex items-start justify-between gap-2.5 border-b border-ef-border bg-ef-void/90 px-4 py-3 sm:items-center">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
             <OperatorPlate operator={operator} size="md" unowned={!owned} />
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px]">
@@ -315,7 +315,7 @@ export function OperatorBuildModal({
             type="button"
             onClick={onClose}
             aria-label="Close build editor"
-            className="flex h-8 w-8 items-center justify-center border border-ef-border-hi bg-ef-well text-ef-muted transition hover:border-ef-yellow hover:text-ef-yellow"
+            className="flex h-8 w-8 shrink-0 items-center justify-center border border-ef-border-hi bg-ef-well text-ef-muted transition hover:border-ef-yellow hover:text-ef-yellow"
           >
             <X className="h-4 w-4" />
           </button>

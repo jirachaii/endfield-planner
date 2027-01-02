@@ -839,8 +839,9 @@ export function MySquadView({
                 : 'text-ef-muted hover:text-ef-ink'
             }`}
           >
-            <ClipboardList className="h-3.5 w-3.5" />
-            BUILD DOSSIER · {activeStageTitle}
+            <ClipboardList className="h-3.5 w-3.5 shrink-0" />
+            <span>BUILD DOSSIER</span>
+            <span className="hidden sm:inline"> · {activeStageTitle}</span>
           </button>
           <button
             type="button"

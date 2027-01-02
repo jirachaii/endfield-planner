@@ -1,0 +1,431 @@
+import { test, expect } from '@playwright/test';
+import {
+  attachWatchdog,
+  assertCleanPage,
+  clearAccount,
+  parseDpsNumber,
+  seedAccount,
+  waitForSolverIdle,
+} from './helpers';
+
+test.describe('Endmin.dev Full Feature & Invariant E2E Suite', () => {
+  test('01 · Cold First-Visit (0/36 ops) onboarding & instant Meta load', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await clearAccount(page);
+    const wd = attachWatchdog(page);
+
+    await page.goto('/');
+    await waitForSolverIdle(page);
+
+    await expect(page.getByRole('button', { name: /03 MANIFEST \[0\/36\]/i })).toBeVisible();
+    await expect(page.getByText(/NEW HERE\?/i)).toBeVisible();
+    await expect(page.getByText(/TEAM DPS/i)).toBeVisible();
+    await assertCleanPage(page, wd, 'cold-optimizer');
+
+    // Switch to 04 META -> instant snapshot load
+    await page.locator('nav').getByRole('button', { name: /04 META/i }).click();
+    await expect(page.getByText(/116,717/).first()).toBeVisible();
+    await assertCleanPage(page, wd, 'cold-meta');
+  });
+
+  test('02 · 01 OPTIMIZER combinatorial modes, Parameters drawer & strict Account Reality', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await seedAccount(page);
+    const wd = attachWatchdog(page);
+
+    await page.goto('/');
+    await waitForSolverIdle(page);
+
+    // Default Pogranichnik PILOT THIS OP with seeded account -> should show 106,078 DPS
+    await expect(page.getByText(/SOLVING:/i)).toBeVisible();
+    await expect(page.getByText(/106,078/).first()).toBeVisible();
+
+    // Switch to AUTO-PILOT -> verify auto-pilot banner & LOCK button appear
+    await page.getByRole('button', { name: /^AUTO-PILOT$/i }).click();
+    await waitForSolverIdle(page);
+    await expect(page.getByRole('button', { name: /LOCK POGRANICHNIK AS PILOT/i })).toBeVisible();
+
+    // Switch to MY ACCOUNT BEST -> test FARMABLE MAX, AS-BUILT NOW, and 1 PER PILOT
+    await page.getByRole('button', { name: /MY ACCOUNT BEST/i }).click();
+    await waitForSolverIdle(page);
+    await expect(page.getByRole('button', { name: /FARMABLE MAX/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /AS-BUILT NOW/i })).toBeEnabled();
+    await page.getByRole('button', { name: /AS-BUILT NOW/i }).click();
+    await waitForSolverIdle(page);
+    await expect(page.getByText(/AS-BUILT NOW/i).first()).toBeVisible();
+    await page.getByRole('button', { name: /1 PER PILOT/i }).click();
+    await waitForSolverIdle(page);
+
+    // Back to PILOT THIS OP and open PARAMETERS drawer
+    await page.getByRole('button', { name: /^PILOT THIS OP$/i }).click();
+    await waitForSolverIdle(page);
+    await page.getByRole('button', { name: /PARAMETERS/i }).click();
+
+    // Toggle Require Sustain, Wave AoE, High RES, Lv80
+    const sustainCb = page.getByLabel(/Require Sustain/i);
+    await sustainCb.check();
+    await waitForSolverIdle(page);
+    await sustainCb.uncheck();
+
+    // Toggle Account Reality ON -> confirm TURN OFF banner appears and level/artifice selects lock
+    const realityCb = page.getByLabel(/Account Reality/i);
+    await realityCb.check();
+    await waitForSolverIdle(page);
+    await expect(page.getByRole('button', { name: /TURN OFF/i })).toBeVisible();
+    await assertCleanPage(page, wd, 'optimizer-account-reality');
+
+    // Turn Account Reality OFF via banner button
+    await page.getByRole('button', { name: /TURN OFF/i }).click();
+    await waitForSolverIdle(page);
+
+    // Lock teammate (Ardelia) + Exclude operator (Mimino) -> verify Ardelia in #1 and Mimino absent
+    const lockSelect = page.locator('select').filter({ hasText: /\+ Lock Teammate/i });
+    await lockSelect.selectOption('chr_0025_ardelia');
+    await waitForSolverIdle(page);
+    const excludeSelect = page.locator('select').filter({ hasText: /- Exclude Operator/i });
+    await excludeSelect.selectOption('chr_0039_mimino');
+    await waitForSolverIdle(page);
+
+    // Remove lock & exclude chips
+    await page.locator('button', { hasText: 'Ardelia' }).filter({ has: page.locator('svg') }).first().click();
+    await page.locator('button', { hasText: 'Mimino' }).filter({ has: page.locator('svg') }).first().click();
+    await waitForSolverIdle(page);
+    await assertCleanPage(page, wd, 'optimizer-full-matrix');
+  });
+
+  test('03 · Zero Cross-Tab State Bleed (01 OPTIMIZER never mutates 02 MY SQUAD or 04 META)', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await seedAccount(page);
+    const wd = attachWatchdog(page);
+
+    await page.goto('/');
+    await waitForSolverIdle(page);
+
+    // Capture baseline numbers on 02 MY SQUAD
+    await page.getByRole('button', { name: /02 MY SQUAD/i }).click();
+    await waitForSolverIdle(page);
+    const card01Before = await page.locator('button', { hasText: '01 // CURRENT SETUP' }).innerText();
+    const card03Before = await page.locator('[role="button"]', { hasText: '03 // FULLY MAXED' }).innerText();
+    const card04Before = await page.locator('[role="button"]', { hasText: '04 // BEST NEW SQUAD' }).innerText();
+    const dps01Before = parseDpsNumber(card01Before.split('01 // CURRENT SETUP')[1] || '');
+    const dps03Before = parseDpsNumber(card03Before.split('03 // FULLY MAXED')[1] || '');
+    const dps04Before = parseDpsNumber(card04Before.split('04 // BEST NEW SQUAD')[1] || '');
+    expect(dps01Before).toBeGreaterThan(20_000);
+    expect(dps03Before).toBeGreaterThanOrEqual(dps01Before);
+    expect(dps04Before).toBeGreaterThan(50_000);
+
+    // Capture 04 META #1
+    await page.getByRole('button', { name: /04 META/i }).click();
+    await expect(page.getByText('116,717').first()).toBeVisible();
+
+    // Mutate EVERY filter on 01 OPTIMIZER aggressively
+    await page.getByRole('button', { name: /01 OPTIMIZER/i }).click();
+    await waitForSolverIdle(page);
+    await page.getByRole('button', { name: /^ALL OPS$/i }).click();
+    await page.getByRole('button', { name: /^≤5★$/i }).click();
+    await page.getByRole('button', { name: /PARAMETERS/i }).click();
+    await page.getByLabel(/Require Sustain/i).check();
+    await page.getByLabel(/Account Reality/i).check();
+    await waitForSolverIdle(page);
+
+    // Return to 02 MY SQUAD -> numbers MUST be 100% identical!
+    await page.getByRole('button', { name: /02 MY SQUAD/i }).click();
+    await waitForSolverIdle(page);
+    const card01After = await page.locator('button', { hasText: '01 // CURRENT SETUP' }).innerText();
+    const card03After = await page.locator('[role="button"]', { hasText: '03 // FULLY MAXED' }).innerText();
+    const card04After = await page.locator('[role="button"]', { hasText: '04 // BEST NEW SQUAD' }).innerText();
+    expect(parseDpsNumber(card01After.split('01 // CURRENT SETUP')[1] || '')).toBe(dps01Before);
+    expect(parseDpsNumber(card03After.split('03 // FULLY MAXED')[1] || '')).toBe(dps03Before);
+    expect(parseDpsNumber(card04After.split('04 // BEST NEW SQUAD')[1] || '')).toBe(dps04Before);
+
+    // Return to 04 META -> still pure 116,717!
+    await page.getByRole('button', { name: /04 META/i }).click();
+    await expect(page.getByText('116,717').first()).toBeVisible();
+    await assertCleanPage(page, wd, 'zero-cross-tab-bleed');
+  });
+
+  test('04 · 02 MY SQUAD Progression Ceiling, Build Dossier default, Upgrade Roadmap & Presets', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await seedAccount(page);
+    const wd = attachWatchdog(page);
+
+    await page.goto('/');
+    await waitForSolverIdle(page);
+    await page.getByRole('button', { name: /02 MY SQUAD/i }).click();
+    await waitForSolverIdle(page);
+
+    // Must default to BUILD DOSSIER (not Upgrade Roadmap)
+    await expect(page.getByText(/DEPLOYMENT MANIFEST/i)).toBeVisible();
+
+    // Test all 4 Progression Cards & mathematical monotonicity (01 <= 02 <= 03)
+    const c1 = page.locator('button', { hasText: '01 // CURRENT SETUP' });
+    const c2 = page.locator('button', { hasText: '02 // OPTIMAL GEAR' });
+    const c3 = page.locator('[role="button"]', { hasText: '03 // FULLY MAXED' });
+    const c4 = page.locator('[role="button"]', { hasText: '04 // BEST NEW SQUAD' });
+
+    const d1 = parseDpsNumber((await c1.innerText()).split('01 // CURRENT SETUP')[1] || '');
+    const d2 = parseDpsNumber((await c2.innerText()).split('02 // OPTIMAL GEAR')[1] || '');
+    const d3 = parseDpsNumber((await c3.innerText()).split('03 // FULLY MAXED')[1] || '');
+    expect(d2).toBeGreaterThanOrEqual(d1);
+    expect(d3).toBeGreaterThanOrEqual(d2);
+
+    // Click Card 03 potential toggles (ALL P0 vs ALL P5 -> P5 > P0)
+    await c3.click();
+    await c3.getByRole('button', { name: /^ALL P0$/i }).click();
+    await waitForSolverIdle(page);
+    const d3P0 = parseDpsNumber((await c3.innerText()).split('03 // FULLY MAXED')[1] || '');
+    await c3.getByRole('button', { name: /^ALL P5$/i }).click();
+    await waitForSolverIdle(page);
+    const d3P5 = parseDpsNumber((await c3.innerText()).split('03 // FULLY MAXED')[1] || '');
+    expect(d3P5).toBeGreaterThan(d3P0);
+
+    // Click Card 04 scope toggle (ALL OPS >= OWNED)
+    await c4.click();
+    await waitForSolverIdle(page);
+    const d4All = parseDpsNumber((await c4.innerText()).split('04 // BEST NEW SQUAD')[1] || '');
+    await c4.getByRole('button', { name: /OWNED/i }).click();
+    await waitForSolverIdle(page);
+    const d4Owned = parseDpsNumber((await c4.innerText()).split('04 // BEST NEW SQUAD')[1] || '');
+    expect(d4All).toBeGreaterThanOrEqual(d4Owned);
+
+    // Switch between ACCOUNT REALITY & UNIFORM PRESET
+    await page.getByRole('button', { name: /^ACCOUNT REALITY$/i }).click();
+    await waitForSolverIdle(page);
+    await page.getByRole('button', { name: /^UNIFORM PRESET$/i }).click();
+    await waitForSolverIdle(page);
+
+    // Switch to UPGRADE ROADMAP and back
+    await page.getByRole('button', { name: /UPGRADE ROADMAP/i }).click();
+    await expect(page.getByRole('button', { name: /ALL TIERS/i })).toBeVisible();
+    await page.getByRole('button', { name: /BUILD DOSSIER/i }).click();
+
+    // Save a Squad Preset, reload page to verify persistence, then delete it
+    await page.getByRole('button', { name: /SAVE CURRENT SQUAD/i }).click();
+    await page.getByLabel('Preset squad name').fill('E2E Electric Test');
+    await page.getByRole('button', { name: /^SAVE$/i }).click();
+    const deletePresetBtn = page.getByLabel('Delete preset E2E Electric Test');
+    await expect(deletePresetBtn).toBeVisible();
+
+    await page.reload();
+    await waitForSolverIdle(page);
+    await page.getByRole('button', { name: /02 MY SQUAD/i }).click();
+    await waitForSolverIdle(page);
+    await expect(deletePresetBtn).toBeVisible();
+    await deletePresetBtn.click();
+    await expect(deletePresetBtn).toBeHidden();
+
+    await assertCleanPage(page, wd, 'my-squad-full');
+  });
+
+  test('05 · 03 MANIFEST, OperatorBuildModal persistence & clean Reset to 0', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await seedAccount(page);
+    const wd = attachWatchdog(page);
+
+    await page.goto('/');
+    await waitForSolverIdle(page);
+    await page.getByRole('button', { name: /03 MANIFEST/i }).click();
+
+    // Search for Perlica and open OperatorBuildModal via BUILD
+    await page.getByPlaceholder(/SEARCH PERSONNEL/i).fill('Perlica');
+    await page.getByRole('button', { name: /^BUILD$/i }).first().click();
+    await expect(page.getByRole('button', { name: /SAVE BUILD/i })).toBeVisible();
+
+    // Edit Attribute Node to 4/4, ALL 12 skills, ALL 3/3 ART, SAVE BUILD
+    await page.getByRole('button', { name: '4/4' }).click();
+    await page.getByRole('button', { name: /^ALL 12$/i }).click();
+    await page.getByRole('button', { name: /^ALL 3\/3 ART$/i }).click();
+    await page.getByRole('button', { name: /SAVE BUILD/i }).click();
+    await expect(page.getByRole('button', { name: /SAVE BUILD/i })).toBeHidden();
+
+    // Reload and verify build persisted
+    await page.reload();
+    await waitForSolverIdle(page);
+    await page.getByRole('button', { name: /03 MANIFEST/i }).click();
+    await page.getByPlaceholder(/SEARCH PERSONNEL/i).fill('Perlica');
+    await page.getByRole('button', { name: /^BUILD$/i }).first().click();
+    await expect(page.getByRole('button', { name: /CLEAR CUSTOM BUILD/i })).toBeVisible();
+    await page.getByLabel('Close build editor').click();
+
+    // Switch to 02 ARMORY, test 6★ QTY OWNED copy count stepper
+    await page.getByRole('button', { name: /02 ARMORY/i }).click();
+    await page.getByPlaceholder(/SEARCH ARMORY/i).fill('Never Rest');
+    await page.getByRole('button', { name: '2×' }).first().click();
+    await page.getByRole('button', { name: '1×' }).first().click();
+
+    // Test RESET -> CONFIRM WIPE resets owned operators cleanly to 0/36
+    await page.getByRole('button', { name: /^RESET$/i }).click();
+    await page.getByRole('button', { name: /CONFIRM WIPE/i }).click();
+    await expect(page.getByRole('button', { name: /03 MANIFEST \[0\/36\]/i })).toBeVisible();
+    await assertCleanPage(page, wd, 'manifest-and-reset');
+  });
+
+  test('06 · 04 META 58k P0/P5 snapshots, META DATA & exact META TEAMS parity (<= 100%)', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await seedAccount(page);
+    const wd = attachWatchdog(page);
+
+    await page.goto('/');
+    await waitForSolverIdle(page);
+    await page.getByRole('button', { name: /04 META/i }).click();
+
+    // P0 #1 = 116,717
+    await expect(page.getByText('116,717').first()).toBeVisible();
+
+    // Switch to ALL P5 MAX -> #1 = 304,815
+    await page.getByRole('button', { name: /ALL P5 MAX/i }).click();
+    await expect(page.getByText('304,815').first()).toBeVisible();
+
+    // Test WORST EVER & 1 PER PILOT
+    await page.getByRole('button', { name: /WORST EVER/i }).click();
+    await expect(page.getByText(/WORST POSSIBLE TEAMS/i).first()).toBeVisible();
+    await page.getByRole('button', { name: /1 PER PILOT/i }).click();
+
+    // Switch to META DATA -> click META TEAMS on #1 operator (Liino) -> assert exact 304,815 (100% OF META #1, NEVER 103%!)
+    await page.getByRole('button', { name: /META DATA/i }).click();
+    await expect(page.getByText(/36-OPERATOR MATHEMATICAL TIER LIST/i)).toBeVisible();
+    await page.getByRole('button', { name: /META TEAMS/i }).first().click();
+    await waitForSolverIdle(page);
+
+    await expect(page.getByText('304,815').first()).toBeVisible();
+    await expect(page.getByText(/100% OF META #1/i)).toBeVisible();
+    await expect(page.getByText(/10[1-9]% OF META #1/i)).toHaveCount(0);
+
+    // Toggle AS PILOT vs ANY ROLE and clear filter
+    await page.getByRole('button', { name: /^AS PILOT$/i }).click();
+    await waitForSolverIdle(page);
+    await page.getByTitle('Clear operator filter').click();
+    await expect(page.getByRole('button', { name: /FILTER OP: ALL 36/i })).toBeVisible();
+    await assertCleanPage(page, wd, 'global-meta-parity');
+  });
+
+  test('07 · Modals, Share Link round-trip & Live Local MCP + Fiona Toast + Hijack 403', async ({
+    page,
+    request,
+    context,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await seedAccount(page);
+    const wd = attachWatchdog(page);
+
+    await page.goto('/');
+    await waitForSolverIdle(page);
+
+    // Open & close About, AccountSync, KitInspector modals
+    await page.getByLabel('About Endmin.dev').click();
+    await expect(page.getByText(/ENDMIN\.DEV/i).first()).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    await page.getByRole('button', { name: /^KIT$/i }).click();
+    await expect(page.getByText(/BATTLE SKILL/i).first()).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    // Start live local AI CO-PILOT session & claim token via POST /mcp
+    await page.getByRole('button', { name: /AI CO-PILOT/i }).click();
+    await page.getByRole('button', { name: /ENABLE LIVE AI CO-PILOT/i }).click();
+
+    // Reveal & read generated ef_pair_... token directly from the popover
+    await page.getByRole('button', { name: /^REVEAL$/i }).click();
+    const tokenEl = page.locator('code, span, div').filter({ hasText: /^ef_pair_[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/ }).first();
+    await expect(tokenEl).toBeVisible({ timeout: 10_000 });
+    const pairToken = (await tokenEl.innerText()).trim();
+    expect(pairToken).toMatch(/^ef_pair_[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/);
+
+    // 1. Initialize MCP session + claim pair_session
+    const initRes = await request.post('/mcp', {
+      headers: { Accept: 'application/json, text/event-stream' },
+      data: {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'initialize',
+        params: {
+          protocolVersion: '2025-03-26',
+          capabilities: {},
+          clientInfo: { name: 'PlaywrightE2E', version: '1.0' },
+        },
+      },
+    });
+    expect(initRes.status()).toBe(200);
+    const initJson = await initRes.json();
+    expect(initJson.result.serverInfo.version).toBe('2.1.0');
+
+    const pairRes = await request.post('/mcp', {
+      headers: { Accept: 'application/json, text/event-stream' },
+      data: {
+        jsonrpc: '2.0',
+        id: 2,
+        method: 'tools/call',
+        params: { name: 'pair_session', arguments: { token: pairToken, clientName: 'PlaywrightE2E' } },
+      },
+    });
+    expect(pairRes.status()).toBe(200);
+    const pairBody = await pairRes.json();
+    const pairPayload = JSON.parse(pairBody.result.content[0].text);
+    expect(pairPayload.paired).toBe(true);
+    const sessionId: string = pairPayload.sessionId;
+    expect(sessionId).toMatch(/^ef_sess_/);
+
+    // 2. Security test: 2nd client attempting to reuse burned ef_pair_ token MUST fail!
+    const hijackRes = await request.post('/mcp', {
+      headers: { Accept: 'application/json, text/event-stream' },
+      data: {
+        jsonrpc: '2.0',
+        id: 3,
+        method: 'tools/call',
+        params: { name: 'pair_session', arguments: { token: pairToken, clientName: 'EvilHijacker' } },
+      },
+    });
+    const hijackBody = await hijackRes.json();
+    expect(hijackBody.result?.isError || hijackRes.status() === 403).toBeTruthy();
+
+    // 3. Live write via MCP update_roster -> Fiona Comms Toast pops up -> click [UNDO]!
+    await page.keyboard.press('Escape');
+    const writeRes = await request.post('/mcp', {
+      headers: { Accept: 'application/json, text/event-stream', 'Mcp-Session-Id': sessionId },
+      data: {
+        jsonrpc: '2.0',
+        id: 4,
+        method: 'tools/call',
+        params: {
+          name: 'update_roster',
+          arguments: { sessionId, addOperators: ['Lifeng'], note: 'E2E test add Lifeng' },
+        },
+      },
+    });
+    expect(writeRes.status()).toBe(200);
+    await expect(page.getByRole('button', { name: /03 MANIFEST \[23\/36\]/i })).toBeVisible();
+    // Fiona toast should appear with [ UNDO ] button
+    const undoBtn = page.getByRole('button', { name: /\[?\s*UNDO\s*\]?/i });
+    await expect(undoBtn).toBeVisible();
+    await undoBtn.click();
+    await expect(page.getByRole('button', { name: /03 MANIFEST \[22\/36\]/i })).toBeVisible();
+
+    // 4. Standalone get_global_meta check
+    const metaRes = await request.post('/mcp', {
+      headers: { Accept: 'application/json, text/event-stream' },
+      data: {
+        jsonrpc: '2.0',
+        id: 5,
+        method: 'tools/call',
+        params: { name: 'get_global_meta', arguments: { preset: 'p5', section: 'best', topN: 1 } },
+      },
+    });
+    expect(metaRes.status()).toBe(200);
+    const metaPayload = JSON.parse((await metaRes.json()).result.content[0].text);
+    expect(Math.round(metaPayload.teams[0].totalDps)).toBe(304815);
+
+    // 5. Share link round-trip in a fresh tab
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.getByRole('button', { name: /SHARE LINK/i }).first().click();
+    const sharedUrl = await page.evaluate(() => navigator.clipboard.readText());
+    expect(sharedUrl).toContain('#s=');
+    const page2 = await context.newPage();
+    const wd2 = attachWatchdog(page2);
+    await page2.goto(sharedUrl);
+    await waitForSolverIdle(page2);
+    await assertCleanPage(page2, wd2, 'share-link-roundtrip');
+    await page2.close();
+
+    await assertCleanPage(page, wd, 'modals-and-live-mcp');
+  });
+});

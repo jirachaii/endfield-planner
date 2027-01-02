@@ -10,7 +10,6 @@ import {
   RefreshCw,
   ShieldCheck,
   Smartphone,
-  Terminal,
   Upload,
   X,
 } from 'lucide-react';
@@ -79,7 +78,6 @@ export interface AccountSyncModalProps {
 const LAST_UID_STORAGE_KEY = 'endfield-last-enka-uid';
 const SKPORT_TOKEN_URL = 'https://web-api.skport.com/cookie_store/account_token';
 const SKPORT_HOME_URL = 'https://www.skport.com/';
-const CLI_CMD = 'node scripts/sync-skport.mjs';
 
 function formatCountdown(totalSec: number): string {
   const clamped = Math.max(0, Math.floor(totalSec));
@@ -250,7 +248,6 @@ export function AccountSyncModal({
 
   // Tab 02 — SKPORT token state (never persisted!)
   const [skportInput, setSkportInput] = useState<string>('');
-  const [copiedCli, setCopiedCli] = useState<boolean>(false);
 
   // Tab 03 — PC <-> Phone Transfer & File state
   const [generatedCode, setGeneratedCode] = useState<string | null>(null);
@@ -432,16 +429,6 @@ export function AccountSyncModal({
       await navigator.clipboard.writeText(generatedCode);
       setCopiedCode(true);
       window.setTimeout(() => setCopiedCode(false), 2000);
-    } catch {
-      // Clipboard API unavailable
-    }
-  };
-
-  const handleCopyCli = async () => {
-    try {
-      await navigator.clipboard.writeText(CLI_CMD);
-      setCopiedCli(true);
-      window.setTimeout(() => setCopiedCli(false), 2000);
     } catch {
       // Clipboard API unavailable
     }
@@ -912,26 +899,12 @@ export function AccountSyncModal({
                 </div>
               </form>
 
-              {/* Offline Local CLI Fallback */}
-              <div className="flex flex-wrap items-center justify-between gap-2 border border-ef-border bg-ef-void/60 px-3.5 py-2.5 text-[11px] text-ef-muted">
-                <div className="flex items-center gap-2">
-                  <Terminal size={14} className="shrink-0 text-ef-muted" />
-                  <span>
-                    Prefer 100% local offline export? Run{' '}
-                    <code className="border border-ef-border bg-ef-panel px-1.5 py-0.5 font-mono text-[10px] text-ef-ink">
-                      {CLI_CMD}
-                    </code>{' '}
-                    to write a token-free <code className="text-ef-cyan">skport-manifest.json</code>, then upload in Tab 03.
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleCopyCli}
-                  className="inline-flex items-center gap-1 border border-ef-border-hi bg-ef-panel px-2 py-1 font-mono text-[10px] uppercase text-ef-muted transition hover:border-ef-yellow hover:text-ef-yellow"
-                >
-                  {copiedCli ? <Check size={11} /> : <Copy size={11} />}
-                  <span>{copiedCli ? 'COPIED' : 'COPY CMD'}</span>
-                </button>
+              {/* Stateless Privacy Note */}
+              <div className="flex items-center gap-2 border border-ef-border bg-ef-void/60 px-3.5 py-2.5 text-[11px] text-ef-muted">
+                <ShieldCheck size={14} className="shrink-0 text-ef-ok" />
+                <span>
+                  100% stateless in-memory exchange — your SKPORT token is never saved, cached, or logged, and is wiped immediately after fetching your roster.
+                </span>
               </div>
             </div>
           )}

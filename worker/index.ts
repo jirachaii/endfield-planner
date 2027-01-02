@@ -179,6 +179,46 @@ export async function signSkportV2(
   return md5Hex(hmacHex);
 }
 
+const API_SECURITY_HEADERS: Record<string, string> = {
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer',
+  'X-Robots-Tag': 'noindex, nofollow',
+};
+
+const VALID_TRANSFER_KEYS = new Set([
+  'ownedOperators',
+  'ownedWeapons',
+  'operatorPotentials',
+  'weaponPotentials',
+  'operatorInvestments',
+  'baseline',
+  'savedPresets',
+  'dijiangSettings',
+  'outpostSettings',
+  'playerInfo',
+  'detail',
+  'source',
+  'version',
+]);
+
+function isSameOriginRequest(request: Request, url: URL): boolean {
+  const origin = request.headers.get('Origin');
+  if (!origin) return true;
+  if (origin === url.origin) return true;
+  try {
+    const o = new URL(origin);
+    if (
+      (o.hostname === 'localhost' || o.hostname === '127.0.0.1') &&
+      (url.hostname === 'localhost' || url.hostname === '127.0.0.1')
+    ) {
+      return true;
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}
+
 function jsonResponse(
   body: unknown,
   status = 200,
@@ -188,6 +228,7 @@ function jsonResponse(
     status,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
+      ...API_SECURITY_HEADERS,
       ...extraHeaders,
     },
   });
@@ -569,7 +610,7 @@ async function handleTransfer(request: Request, url: URL, env: Env): Promise<Res
       return jsonResponse({ error: 'Invalid JSON payload.' }, 400, noStore);
     }
 
-    if (!parsed || typeof parsed !== 'object') {
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
       return jsonResponse({ error: 'Transfer payload must be a JSON object.' }, 400, noStore);
     }
 
@@ -578,6 +619,21 @@ async function handleTransfer(request: Request, url: URL, env: Env): Promise<Res
       Object.keys(parsed as Record<string, unknown>).length === 1
         ? (parsed as { payload: unknown }).payload
         : parsed;
+
+    if (
+      !unwrapped ||
+      typeof unwrapped !== 'object' ||
+      Array.isArray(unwrapped) ||
+      !Object.keys(unwrapped as Record<string, unknown>).some((k) =>
+        VALID_TRANSFER_KEYS.has(k)
+      )
+    ) {
+      return jsonResponse(
+        { error: 'Transfer payload must be a valid Endmin.dev roster or sync manifest.' },
+        400,
+        noStore
+      );
+    }
 
     const serialized = JSON.stringify(unwrapped);
     if (new TextEncoder().encode(serialized).byteLength > MAX_TRANSFER_BYTES) {
@@ -626,7 +682,7 @@ async function handleTransfer(request: Request, url: URL, env: Env): Promise<Res
 }
 
 async function handleCopilotCreate(env: Env): Promise<Response> {
-  const headers = { 'Cache-Control': 'no-store', ...COPILOT_CORS_HEADERS };
+  const headers = { 'Cache-Control': 'no-store' };
   if (!env.COPILOT_ROOM) {
     return jsonResponse(
       {
@@ -683,7 +739,7 @@ async function handleCopilotWs(
   url: URL,
   env: Env
 ): Promise<Response> {
-  const headers = { 'Cache-Control': 'no-store', ...COPILOT_CORS_HEADERS };
+  const headers = { 'Cache-Control': 'no-store' };
   if (!env.COPILOT_ROOM) {
     return jsonResponse(
       {
@@ -727,14 +783,17 @@ export default {
     }
 
     if (pathname.startsWith('/api/copilot/')) {
-      if (request.method === 'OPTIONS') {
-        return new Response(null, { status: 204, headers: COPILOT_CORS_HEADERS });
+      if (!isSameOriginRequest(request, url)) {
+        return jsonResponse(
+          { error: 'Cross-origin requests to /api/copilot/* are not permitted.' },
+          403,
+          { 'Cache-Control': 'no-store' }
+        );
       }
       if (pathname === '/api/copilot/create') {
         if (request.method !== 'POST') {
           return jsonResponse({ error: 'Method not allowed' }, 405, {
             'Cache-Control': 'no-store',
-            ...COPILOT_CORS_HEADERS,
           });
         }
         return handleCopilotCreate(env);
@@ -743,7 +802,6 @@ export default {
         if (request.method !== 'GET') {
           return jsonResponse({ error: 'Method not allowed' }, 405, {
             'Cache-Control': 'no-store',
-            ...COPILOT_CORS_HEADERS,
           });
         }
         return handleCopilotWs(request, url, env);
@@ -758,6 +816,13 @@ export default {
     }
 
     if (pathname === '/api/skport') {
+      if (!isSameOriginRequest(request, url)) {
+        return jsonResponse(
+          { error: 'Cross-origin requests to /api/skport are not permitted.' },
+          403,
+          { 'Cache-Control': 'no-store' }
+        );
+      }
       if (request.method !== 'POST') {
         return jsonResponse({ error: 'Method not allowed' }, 405, { 'Cache-Control': 'no-store' });
       }
@@ -765,6 +830,13 @@ export default {
     }
 
     if (pathname === '/api/transfer') {
+      if (request.method === 'POST' && !isSameOriginRequest(request, url)) {
+        return jsonResponse(
+          { error: 'Cross-origin POST requests to /api/transfer are not permitted.' },
+          403,
+          { 'Cache-Control': 'no-store' }
+        );
+      }
       return handleTransfer(request, url, env);
     }
 
@@ -772,7 +844,19 @@ export default {
       return jsonResponse({ error: 'API route not found' }, 404, { 'Cache-Control': 'no-store' });
     }
 
-    // Static assets & SPA fallback via Cloudflare Workers Static Assets binding
+    // Canonical no-trailing-slash redirects for our 4 primary sub-routes
+    if (
+      pathname === '/squad/' ||
+      pathname === '/manifest/' ||
+      pathname === '/meta/' ||
+      pathname === '/base/'
+    ) {
+      const cleanUrl = new URL(request.url);
+      cleanUrl.pathname = pathname.slice(0, -1);
+      return Response.redirect(cleanUrl.toString(), 301);
+    }
+
+    // Static assets & pre-rendered SEO routes via Cloudflare Workers Static Assets binding
     if (env.ASSETS) {
       return env.ASSETS.fetch(request);
     }

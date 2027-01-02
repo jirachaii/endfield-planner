@@ -29,6 +29,8 @@ interface OperatorBuildModalProps {
   }) => void;
   onClearInvestment: (opId: string) => void;
   onInspectKit?: (opId: string) => void;
+  /** True when a higher-priority modal (like Kit Inspector) is stacked on top */
+  escapeDisabled?: boolean;
   onClose: () => void;
 }
 
@@ -204,6 +206,7 @@ export function OperatorBuildModal({
   onSave,
   onClearInvestment,
   onInspectKit,
+  escapeDisabled = false,
   onClose,
 }: OperatorBuildModalProps) {
   const [pot, setPot] = useState<number>(potential);
@@ -281,15 +284,15 @@ export function OperatorBuildModal({
     });
   }, [operator?.id, investment, potential, weaponPotentials]);
 
-  // Close on Escape
+  // Close on Escape (only when no stacked child modal like Kit Inspector is open above us)
   useEffect(() => {
-    if (!operator) return;
+    if (!operator || escapeDisabled) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [operator, onClose]);
+  }, [operator, escapeDisabled, onClose]);
 
   const compatibleWeapons = useMemo(() => {
     if (!operator) return [];
@@ -399,6 +402,9 @@ export function OperatorBuildModal({
       onClick={onClose}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Edit build for ${operator.name}`}
         className="ef-frame flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden border border-ef-yellow/55 bg-ef-panel shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >

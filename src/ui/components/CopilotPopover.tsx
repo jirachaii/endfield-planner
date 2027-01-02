@@ -131,7 +131,7 @@ export function CopilotPopover({
       JSON.stringify(
         {
           mcpServers: {
-            'endfield-planner': {
+            'endmin-dev': {
               url: mcpEndpointUrl,
             },
           },

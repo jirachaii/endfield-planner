@@ -17,7 +17,7 @@
   --color-ef-yellow-hot: #FFFA00;
   --color-ef-ink: #F2F4F7;
   --color-ef-muted: #949BA6;
-  --color-ef-dim: #5E6572;
+  --color-ef-dim: #78808F;
   --color-ef-ok: #2CE59B;
   --color-ef-danger: #FF4D5E;
   --color-ef-cyan: #38BDF8;
@@ -528,6 +528,50 @@
   animation: ef-dot-strobe 720ms steps(2, end) infinite;
 }
 
+/* Fiona Comms Toast Enter & Waveform (hoisted from inline <style> for strict CSP) */
+@keyframes fiona-comms-enter {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes fiona-wave-pulse {
+  0%, 100% {
+    transform: scaleY(0.32);
+  }
+  45% {
+    transform: scaleY(1);
+  }
+  75% {
+    transform: scaleY(0.55);
+  }
+}
+
+.fiona-comms-animate {
+  animation: fiona-comms-enter 220ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.fiona-wave-bar {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation-name: fiona-wave-pulse;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 280ms ease;
+}
+
+.fiona-wave-settled {
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scaleY(0.14);
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1), opacity 320ms ease;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ef-fiona-spotlight,
   .ef-scanline::after,
@@ -540,7 +584,9 @@
   .ef-row-stagger,
   .ef-uplink-shuttle,
   .ef-rule-expand,
-  .ef-dot-strobe {
+  .ef-dot-strobe,
+  .fiona-comms-animate,
+  .fiona-wave-bar {
     animation: none !important;
   }
 }

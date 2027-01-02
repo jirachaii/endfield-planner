@@ -181,6 +181,7 @@ interface SimMember {
   staticBag: StatBag;
   staticInt: number;
   staticWil: number;
+  talentScale: number;
   wpnAtk: number;
   skBasic: number;
   skBattle: number;
@@ -498,15 +499,47 @@ export function simulateTeamTimeline(
     );
     applyPotentialBonusToBag(staticBag, potAdj.bonusStats);
 
-    // Unconditional self passive buffs from talents
-    if (kit.talents.passiveBuffs) {
+    // Resolve Account Reality multi-level Combat Talent scale (matches optimizer.ts S_TALENT_SCALE)
+    const inv = settings.useAccountInvestment
+      ? settings.operatorInvestments?.[op.id]
+      : undefined;
+    let talentScale = 1;
+    if (inv && op.talents.length > 0 && (inv.talentLevels || inv.unlockedTalents)) {
+      let ratioSum = 0;
+      const cnt = Math.min(2, op.talents.length);
+      for (let tIdx = 0; tIdx < cnt; tIdx++) {
+        const maxLv = Math.max(1, op.talents[tIdx].maxLevel ?? 2);
+        const curLv = inv.talentLevels
+          ? Math.max(0, Math.min(maxLv, inv.talentLevels[tIdx] ?? maxLv))
+          : inv.unlockedTalents
+            ? inv.unlockedTalents[tIdx]
+              ? maxLv
+              : 0
+            : maxLv;
+        ratioSum += curLv / maxLv;
+      }
+      talentScale = ratioSum / cnt;
+    }
+
+    // Unconditional self passive buffs from talents (non-attribute-scaled first)
+    if (kit.talents.passiveBuffs && talentScale > 0) {
       for (const bf of kit.talents.passiveBuffs) {
-        if (bf.target === 'self') {
-          applyBuffToBag(staticBag, bf.stat, bf.value);
+        if (bf.target === 'self' && !bf.scaleAttr) {
+          applyBuffToBag(staticBag, bf.stat, bf.value * talentScale);
         }
       }
     }
 
+    const staticStr =
+      (baseInfo.baseStats.str + staticBag.str) *
+      (1 +
+        staticBag.allAttrPct +
+        (op.mainAttr === 'str' ? staticBag.mainAttrPct : op.subAttr === 'str' ? staticBag.subAttrPct : 0));
+    const staticAgi =
+      (baseInfo.baseStats.agi + staticBag.agi) *
+      (1 +
+        staticBag.allAttrPct +
+        (op.mainAttr === 'agi' ? staticBag.mainAttrPct : op.subAttr === 'agi' ? staticBag.subAttrPct : 0));
     const staticInt =
       (baseInfo.baseStats.int + staticBag.int) *
       (1 +
@@ -517,6 +550,24 @@ export function simulateTeamTimeline(
       (1 +
         staticBag.allAttrPct +
         (op.mainAttr === 'wil' ? staticBag.mainAttrPct : op.subAttr === 'wil' ? staticBag.subAttrPct : 0));
+
+    // Attribute-scaled self passive talents (e.g. Lifeng Illumination INT+WIL -> ATK%)
+    if (kit.talents.passiveBuffs && talentScale > 0) {
+      for (const bf of kit.talents.passiveBuffs) {
+        if (bf.target === 'self' && bf.scaleAttr && bf.scalePerPoint) {
+          const attrV =
+            bf.scaleAttr === 'str'
+              ? staticStr
+              : bf.scaleAttr === 'agi'
+                ? staticAgi
+                : bf.scaleAttr === 'int'
+                  ? staticInt
+                  : staticWil;
+          const val = Math.min(bf.scaleMax ?? 10, attrV * bf.scalePerPoint) * talentScale;
+          applyBuffToBag(staticBag, bf.stat, val);
+        }
+      }
+    }
 
     return {
       origIdx: idx,
@@ -533,6 +584,7 @@ export function simulateTeamTimeline(
       staticBag,
       staticInt,
       staticWil,
+      talentScale,
       wpnAtk: baseInfo.wpnAtk,
       skBasic: baseInfo.skBasic,
       skBattle: baseInfo.skBattle,
@@ -608,7 +660,7 @@ export function simulateTeamTimeline(
   for (let i = 0; i < members.length; i++) {
     const src = members[i];
     const passives = src.kit.talents.passiveBuffs;
-    if (!passives) continue;
+    if (!passives || src.talentScale <= 0) continue;
     for (const bf of passives) {
       if (bf.target === 'self' || bf.target === 'enemy') continue;
       for (let j = 0; j < members.length; j++) {
@@ -617,7 +669,7 @@ export function simulateTeamTimeline(
         if (bf.professions && !bf.professions.includes(members[j].op.profession)) continue;
         // Skip Si's steady-state 0.18 comboCdr proxy since her Ult literally cuts Pilot Combo CD by -20s
         if (src.op.id === 'chr_0036_jsspsi' && bf.stat === 'comboCdr') continue;
-        applyBuffToBag(members[j].staticBag, bf.stat, bf.value);
+        applyBuffToBag(members[j].staticBag, bf.stat, bf.value * src.talentScale);
       }
     }
   }
@@ -1216,8 +1268,8 @@ export function simulateTeamTimeline(
     const critMult = 1 + critRate * critDmg;
 
     let resIgnoreSelf = 0;
-    if (m.op.id === 'chr_0016_laevat' && t < m.meltingFlameResIgnoreUntil) {
-      resIgnoreSelf += 20;
+    if (m.op.id === 'chr_0016_laevat' && t < m.meltingFlameResIgnoreUntil && m.talentScale > 0) {
+      resIgnoreSelf += 20 * m.talentScale;
       addTag('Melting Flame (-20 Heat RES)');
     }
 

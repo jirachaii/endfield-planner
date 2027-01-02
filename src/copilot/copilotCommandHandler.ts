@@ -1694,7 +1694,8 @@ export async function executeCopilotCommand(
         mode,
       });
 
-      const navigateToTab = args.navigateToTab !== false;
+      const isReadOnly = snap.permissionMode === 'read_only';
+      const navigateToTab = !isReadOnly && args.navigateToTab !== false;
       if (navigateToTab) {
         actions.setTab('squad');
         actions.triggerFionaSpotlight();
@@ -1843,13 +1844,17 @@ export async function executeCopilotCommand(
       }
 
       const plan = optimizeDijiang(next, snap.ownedOperators, snap.operatorInvestments);
-      const navigateToTab = args.navigateToTab !== false;
-      const undoId = actions.pushUndoSnapshot(`Dijiang shifts (${next.priorityPreset})`);
-      actions.setDijiangSettings(next);
-      if (navigateToTab) {
-        actions.setTab('base');
-        actions.setBaseSubView('dijiang');
-        actions.triggerFionaSpotlight();
+      const isReadOnly = snap.permissionMode === 'read_only';
+      const navigateToTab = !isReadOnly && args.navigateToTab !== false;
+      let undoId: string | undefined;
+      if (!isReadOnly) {
+        undoId = actions.pushUndoSnapshot(`Dijiang shifts (${next.priorityPreset})`);
+        actions.setDijiangSettings(next);
+        if (navigateToTab) {
+          actions.setTab('base');
+          actions.setBaseSubView('dijiang');
+          actions.triggerFionaSpotlight();
+        }
       }
 
       const trustNames = next.trustOperatorIds.map((id) => OPERATORS_BY_ID.get(id)?.name ?? id);
@@ -1940,7 +1945,12 @@ export async function executeCopilotCommand(
         const valid = args.unlockedRegions.filter(
           (r): r is string => r === 'Valley IV' || r === 'Wuling'
         );
-        if (valid.length > 0) next.unlockedRegions = valid;
+        if (valid.length > 0) {
+          next.unlockedRegions = valid;
+          if (!Array.isArray(args.unlockedOutposts)) {
+            next.unlockedOutpostIds = undefined;
+          }
+        }
       }
       if (Array.isArray(args.maxedOutposts)) {
         const matchedIds: string[] = [];
@@ -1978,13 +1988,17 @@ export async function executeCopilotCommand(
       }
 
       const plan = optimizeOutposts(next, snap.ownedOperators);
-      const navigateToTab = args.navigateToTab !== false;
-      const undoId = actions.pushUndoSnapshot(`Outpost liaisons (${plan.assignments.length} outposts)`);
-      actions.setOutpostSettings(next);
-      if (navigateToTab) {
-        actions.setTab('base');
-        actions.setBaseSubView('outposts');
-        actions.triggerFionaSpotlight();
+      const isReadOnly = snap.permissionMode === 'read_only';
+      const navigateToTab = !isReadOnly && args.navigateToTab !== false;
+      let undoId: string | undefined;
+      if (!isReadOnly) {
+        undoId = actions.pushUndoSnapshot(`Outpost liaisons (${plan.assignments.length} outposts)`);
+        actions.setOutpostSettings(next);
+        if (navigateToTab) {
+          actions.setTab('base');
+          actions.setBaseSubView('outposts');
+          actions.triggerFionaSpotlight();
+        }
       }
 
       actions.emitFiona({

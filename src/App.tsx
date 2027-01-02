@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Ban,
   BookOpen,
@@ -12,11 +12,10 @@ import {
   X,
 } from 'lucide-react';
 import { CopilotClient, type CopilotClientState } from './copilot/copilotClient';
-import {
-  executeCopilotCommand,
-  type CopilotDispatchActions,
-  type CopilotPlannerSnapshot,
-  type UndoSnapshot,
+import type {
+  CopilotDispatchActions,
+  CopilotPlannerSnapshot,
+  UndoSnapshot,
 } from './copilot/copilotCommandHandler';
 import type {
   CopilotActionLogEntry,
@@ -79,11 +78,48 @@ import {
   EndfieldLogoMark,
   ProfessionIcon,
 } from './ui/icons/EndfieldIcons';
-import { BaseView, type BaseSubView } from './ui/BaseView';
-import { GlobalMetaView } from './ui/GlobalMetaView';
-import { MySquadView, type SquadSubView } from './ui/MySquadView';
-import { RosterView } from './ui/RosterView';
+import type { BaseSubView } from './ui/BaseView';
+import type { SquadSubView } from './ui/MySquadView';
 import { TeamDetail } from './ui/TeamDetail';
+
+const BaseView = lazy(() => import('./ui/BaseView').then((m) => ({ default: m.BaseView })));
+const GlobalMetaView = lazy(() =>
+  import('./ui/GlobalMetaView').then((m) => ({ default: m.GlobalMetaView }))
+);
+const MySquadView = lazy(() =>
+  import('./ui/MySquadView').then((m) => ({ default: m.MySquadView }))
+);
+const RosterView = lazy(() =>
+  import('./ui/RosterView').then((m) => ({ default: m.RosterView }))
+);
+
+type AppTab = 'optimizer' | 'squad' | 'roster' | 'meta' | 'base';
+
+const TAB_TO_PATH: Record<AppTab, string> = {
+  optimizer: '/',
+  squad: '/squad',
+  roster: '/manifest',
+  meta: '/meta',
+  base: '/base',
+};
+
+const TAB_TITLES: Record<AppTab, string> = {
+  optimizer:
+    'Endmin.dev — Arknights: Endfield Team Optimizer, Tier List & OMV Dijiang Base Calculator',
+  squad: 'My Squad & Upgrade ROI Planner — Endmin.dev | Arknights: Endfield',
+  roster: 'Operator & Armory Manifest (Enka / SKPORT Sync) — Endmin.dev | Arknights: Endfield',
+  meta: 'Arknights: Endfield Tier List & 58,905-Squad Meta Leaderboard — Endmin.dev',
+  base: 'OMV Dijiang 24h Shift & Outpost Liaison Calculator — Endmin.dev | Arknights: Endfield',
+};
+
+function pathnameToTab(pathname: string): AppTab {
+  const clean = pathname.replace(/\/+$/, '') || '/';
+  if (clean === '/squad') return 'squad';
+  if (clean === '/manifest') return 'roster';
+  if (clean === '/meta') return 'meta';
+  if (clean === '/base') return 'base';
+  return 'optimizer';
+}
 
 const STORAGE_KEY_V2 = 'endfield-planner-state-v2';
 const STORAGE_KEY_V1 = 'endfield-planner-state-v1';
@@ -322,6 +358,11 @@ function loadSavedState(): SavedState {
                 p.outpostSettings.unlockedRegions.length > 0
                   ? p.outpostSettings.unlockedRegions
                   : DEFAULT_OUTPOST_SETTINGS.unlockedRegions,
+              unlockedOutpostIds: Array.isArray(p.outpostSettings.unlockedOutpostIds)
+                ? p.outpostSettings.unlockedOutpostIds.filter(
+                    (id: unknown): id is string => typeof id === 'string' && id.trim().length > 0
+                  )
+                : undefined,
             }
           : DEFAULT_OUTPOST_SETTINGS,
     };
@@ -332,7 +373,9 @@ function loadSavedState(): SavedState {
 
 export default function App() {
   const initial = useMemo(() => loadSavedState(), []);
-  const [tab, setTab] = useState<'optimizer' | 'squad' | 'roster' | 'meta' | 'base'>('optimizer');
+  const [tab, setTab] = useState<AppTab>(() =>
+    typeof window !== 'undefined' ? pathnameToTab(window.location.pathname) : 'optimizer'
+  );
   const [squadSubView, setSquadSubView] = useState<SquadSubView>('dossier');
   const [baseSubView, setBaseSubView] = useState<BaseSubView>('dijiang');
   const [dijiangSettings, setDijiangSettings] = useState<DijiangSettings>(
@@ -342,6 +385,37 @@ export default function App() {
     initial.outpostSettings ?? DEFAULT_OUTPOST_SETTINGS
   );
   const [fionaHighlightKey, setFionaHighlightKey] = useState<number>(0);
+  const fionaHighlightTimerRef = useRef<number | null>(null);
+  const triggerFionaHighlight = useCallback(() => {
+    if (fionaHighlightTimerRef.current !== null) {
+      window.clearTimeout(fionaHighlightTimerRef.current);
+    }
+    setFionaHighlightKey((k) => k + 1);
+    fionaHighlightTimerRef.current = window.setTimeout(() => {
+      setFionaHighlightKey(0);
+      fionaHighlightTimerRef.current = null;
+    }, 1350);
+  }, []);
+
+  // Sync clean 5-route pathnames (/, /squad, /manifest, /meta, /base) without page reload
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    document.title = TAB_TITLES[tab];
+    const targetPath = TAB_TO_PATH[tab];
+    const currentPath = window.location.pathname.replace(/\/+$/, '') || '/';
+    if (currentPath !== targetPath) {
+      window.history.pushState({ tab }, '', `${targetPath}${window.location.search}${window.location.hash}`);
+    }
+  }, [tab]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onPopState = () => {
+      setTab(pathnameToTab(window.location.pathname));
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
   const [activeUplink, setActiveUplink] = useState<{
     tool: string;
     phase: 'executing' | 'synced';
@@ -1096,6 +1170,41 @@ export default function App() {
         .slice(0, 12);
       setSavedPresets(cleanPresets);
     }
+    if (d.dijiangSettings && typeof d.dijiangSettings === 'object') {
+      setDijiangSettings({
+        ...DEFAULT_DIJIANG_SETTINGS,
+        ...d.dijiangSettings,
+        roomLevels: {
+          ...DEFAULT_DIJIANG_SETTINGS.roomLevels,
+          ...(d.dijiangSettings.roomLevels || {}),
+        },
+        trustOperatorIds: Array.isArray(d.dijiangSettings.trustOperatorIds)
+          ? d.dijiangSettings.trustOperatorIds.filter((id) => typeof id === 'string')
+          : [],
+        customNodeUnlocks:
+          d.dijiangSettings.customNodeUnlocks &&
+          typeof d.dijiangSettings.customNodeUnlocks === 'object'
+            ? d.dijiangSettings.customNodeUnlocks
+            : {},
+      });
+    }
+    if (d.outpostSettings && typeof d.outpostSettings === 'object') {
+      setOutpostSettings({
+        ...DEFAULT_OUTPOST_SETTINGS,
+        ...d.outpostSettings,
+        maxedOutpostIds: Array.isArray(d.outpostSettings.maxedOutpostIds)
+          ? d.outpostSettings.maxedOutpostIds.filter((id) => typeof id === 'string')
+          : [],
+        unlockedRegions:
+          Array.isArray(d.outpostSettings.unlockedRegions) &&
+          d.outpostSettings.unlockedRegions.length > 0
+            ? d.outpostSettings.unlockedRegions
+            : DEFAULT_OUTPOST_SETTINGS.unlockedRegions,
+        unlockedOutpostIds: Array.isArray(d.outpostSettings.unlockedOutpostIds)
+          ? d.outpostSettings.unlockedOutpostIds.filter((id) => typeof id === 'string')
+          : undefined,
+      });
+    }
     setSyncModalOpen(false);
     setSharedBanner('ACCOUNT DATA IMPORTED SUCCESSFULLY');
   };
@@ -1365,7 +1474,7 @@ export default function App() {
       setOutpostSettings(next);
     },
     triggerFionaSpotlight: () => {
-      setFionaHighlightKey((k) => k + 1);
+      triggerFionaHighlight();
     },
     setControlledId: (next) => {
       copilotSnapshotRef.current.controlledId = next;
@@ -1553,6 +1662,7 @@ export default function App() {
             diffs: [{ label: toolLabel, tone: 'yellow' }],
           });
           try {
+            const { executeCopilotCommand } = await import('./copilot/copilotCommandHandler');
             const res = await executeCopilotCommand(
               msg,
               copilotSnapshotRef.current,
@@ -1573,8 +1683,9 @@ export default function App() {
       'view_edit'
     );
     copilotClientRef.current = client;
+    client.resumeStoredSession();
     return () => {
-      client.stopSession();
+      client.detach();
       copilotClientRef.current = null;
     };
   }, [pushFiona]);
@@ -1631,6 +1742,11 @@ export default function App() {
     setLockedTeammates([]);
     setExcludedOperators([]);
     setSelectedTeamId('');
+    setDijiangSettings(DEFAULT_DIJIANG_SETTINGS);
+    setOutpostSettings(DEFAULT_OUTPOST_SETTINGS);
+    setOptimizerMode('focus');
+    setOptimizerAccountReality(false);
+    setAccountBestUniquePilots(false);
     setActionLog([]);
     undoStackRef.current = [];
     setUndoStack([]);
@@ -1652,7 +1768,7 @@ export default function App() {
       diffs: [{ label: 'SYNCING', tone: 'yellow' }],
     });
     uplinkClearTimerRef.current = window.setTimeout(() => {
-      setFionaHighlightKey((k) => k + 1);
+      triggerFionaHighlight();
       setActiveUplink({ tool: 'COMMS CHANNEL TEST', phase: 'synced' });
       pushFiona({
         mood: 'loadout_updated',
@@ -1877,7 +1993,10 @@ export default function App() {
           </div>
 
           {/* Center: Sharp Chamfered Navigation Tabs */}
-          <nav className="ef-scroll-x flex max-w-full items-center gap-0.5 border border-ef-border bg-ef-panel p-0.5">
+          <nav
+            aria-label="Primary"
+            className="ef-scroll-x flex max-w-full items-center gap-0.5 border border-ef-border bg-ef-panel p-0.5"
+          >
             <button
               onClick={() => setTab('optimizer')}
               className={`shrink-0 whitespace-nowrap px-1.5 py-1.5 font-mono text-[9.5px] font-bold uppercase tracking-wider transition sm:px-2 sm:text-[10px] xl:px-2.5 xl:text-[10.5px] 2xl:px-3 2xl:text-[11px] ${
@@ -2053,116 +2172,148 @@ export default function App() {
         )}
 
         {tab === 'roster' && (
-          <RosterView
-            ownedOperators={ownedOperators}
-            ownedWeapons={ownedWeapons}
-            operatorPotentials={operatorPotentials}
-            weaponPotentials={weaponPotentials}
-            weaponCopies={weaponCopies}
-            weaponCopyPotentials={weaponCopyPotentials}
-            operatorInvestments={operatorInvestments}
-            onChangeOperators={setOwnedOperators}
-            onChangeWeapons={setOwnedWeapons}
-            onChangeOperatorPotential={(opId, pot) =>
-              setOperatorPotentials((prev) => ({ ...prev, [opId]: pot }))
+          <Suspense
+            fallback={
+              <div className="ef-scanline ef-frame border border-ef-border bg-ef-panel p-8 text-center font-mono text-xs uppercase tracking-wider text-ef-yellow">
+                LOADING MANIFEST MODULE...
+              </div>
             }
-            onChangeWeaponPotential={(wId, pot) =>
-              setWeaponPotentials((prev) => ({ ...prev, [wId]: pot }))
-            }
-            onChangeWeaponCopies={handleChangeWeaponCopies}
-            onChangeWeaponCopyPotential={handleChangeWeaponCopyPotential}
-            onInspectKit={(opId) => setInspectKitOpId(opId)}
-            onEditOperatorBuild={(opId) => setEditBuildOpId(opId)}
-            onInspectWeapon={(wId) => setInspectWeaponId(wId)}
-            onOpenSyncModal={() => setSyncModalOpen(true)}
-            onImportAll={(d) => handleImportTransferOrFile(d)}
-            onResetLocalData={handleResetAllLocalData}
-          />
+          >
+            <RosterView
+              ownedOperators={ownedOperators}
+              ownedWeapons={ownedWeapons}
+              operatorPotentials={operatorPotentials}
+              weaponPotentials={weaponPotentials}
+              weaponCopies={weaponCopies}
+              weaponCopyPotentials={weaponCopyPotentials}
+              operatorInvestments={operatorInvestments}
+              onChangeOperators={setOwnedOperators}
+              onChangeWeapons={setOwnedWeapons}
+              onChangeOperatorPotential={(opId, pot) =>
+                setOperatorPotentials((prev) => ({ ...prev, [opId]: pot }))
+              }
+              onChangeWeaponPotential={(wId, pot) =>
+                setWeaponPotentials((prev) => ({ ...prev, [wId]: pot }))
+              }
+              onChangeWeaponCopies={handleChangeWeaponCopies}
+              onChangeWeaponCopyPotential={handleChangeWeaponCopyPotential}
+              onInspectKit={(opId) => setInspectKitOpId(opId)}
+              onEditOperatorBuild={(opId) => setEditBuildOpId(opId)}
+              onInspectWeapon={(wId) => setInspectWeaponId(wId)}
+              onOpenSyncModal={() => setSyncModalOpen(true)}
+              onImportAll={(d) => handleImportTransferOrFile(d)}
+              onResetLocalData={handleResetAllLocalData}
+            />
+          </Suspense>
         )}
 
         {tab === 'squad' && (
-          <MySquadView
-            squadName={activePresetName}
-            baseline={baseline}
-            baselineEval={baselineEval}
-            isBaselineComputing={isBaselineComputing}
-            upgradeResult={upgradeResult}
-            isUpgradesComputing={isUpgradesComputing}
-            settings={mySquadSettings}
-            useAccountInvestment={hasSyncedInvestment}
-            hasSyncedInvestment={hasSyncedInvestment}
-            operatorInvestments={operatorInvestments}
-            subView={squadSubView}
-            onChangeSubView={setSquadSubView}
-            onChangeBaseline={(next) => {
-              setBaseline(next);
-              setActivePresetId(null);
-            }}
-            onEditOperatorBuild={(opId) => setEditBuildOpId(opId)}
-            onInspectKit={(opId) => setInspectKitOpId(opId)}
-            onSelectPilot={(opId) => {
-              setControlledId(opId);
-              setOptimizerMode('focus');
-              setSelectedTeamId('');
-              setTab('optimizer');
-            }}
-            onOpenSyncModal={() => setSyncModalOpen(true)}
-            onApplySwapOperator={(oldOpId, newOpId) => {
-              if (!OPERATORS_BY_ID.has(newOpId)) return;
-              const mates = [...baseline.teammateIds];
-              const idx = oldOpId ? mates.indexOf(oldOpId) : -1;
-              if (idx >= 0) {
-                mates[idx] = newOpId;
-              } else if (oldOpId === baseline.controlledId) {
-                setBaseline({ ...baseline, controlledId: newOpId });
-                return;
-              } else {
-                mates[mates.length - 1] = newOpId;
-              }
-              setBaseline({ ...baseline, teammateIds: mates });
-              setActivePresetId(null);
-            }}
-            savedPresets={savedPresets}
-            activePresetId={activePresetId}
-            onLoadPreset={handleLoadPreset}
-            onSavePreset={handleSavePreset}
-            onDeletePreset={handleDeletePreset}
-            onCopyShareLink={handleShareBaseline}
-            shareCopied={shareCopied}
-            onShareTeam={handleShareTeam}
-            fionaHighlightKey={fionaHighlightKey}
-          />
+          <Suspense
+            fallback={
+              <div className="ef-scanline ef-frame border border-ef-border bg-ef-panel p-8 text-center font-mono text-xs uppercase tracking-wider text-ef-yellow">
+                LOADING SQUAD PROGRESSION MODULE...
+              </div>
+            }
+          >
+            <MySquadView
+              squadName={activePresetName}
+              baseline={baseline}
+              baselineEval={baselineEval}
+              isBaselineComputing={isBaselineComputing}
+              upgradeResult={upgradeResult}
+              isUpgradesComputing={isUpgradesComputing}
+              settings={mySquadSettings}
+              useAccountInvestment={hasSyncedInvestment}
+              hasSyncedInvestment={hasSyncedInvestment}
+              operatorInvestments={operatorInvestments}
+              subView={squadSubView}
+              onChangeSubView={setSquadSubView}
+              onChangeBaseline={(next) => {
+                setBaseline(next);
+                setActivePresetId(null);
+              }}
+              onEditOperatorBuild={(opId) => setEditBuildOpId(opId)}
+              onInspectKit={(opId) => setInspectKitOpId(opId)}
+              onSelectPilot={(opId) => {
+                setControlledId(opId);
+                setOptimizerMode('focus');
+                setSelectedTeamId('');
+                setTab('optimizer');
+              }}
+              onOpenSyncModal={() => setSyncModalOpen(true)}
+              onApplySwapOperator={(oldOpId, newOpId) => {
+                if (!OPERATORS_BY_ID.has(newOpId)) return;
+                const mates = [...baseline.teammateIds];
+                const idx = oldOpId ? mates.indexOf(oldOpId) : -1;
+                if (idx >= 0) {
+                  mates[idx] = newOpId;
+                } else if (oldOpId === baseline.controlledId) {
+                  setBaseline({ ...baseline, controlledId: newOpId });
+                  return;
+                } else {
+                  mates[mates.length - 1] = newOpId;
+                }
+                setBaseline({ ...baseline, teammateIds: mates });
+                setActivePresetId(null);
+              }}
+              savedPresets={savedPresets}
+              activePresetId={activePresetId}
+              onLoadPreset={handleLoadPreset}
+              onSavePreset={handleSavePreset}
+              onDeletePreset={handleDeletePreset}
+              onCopyShareLink={handleShareBaseline}
+              shareCopied={shareCopied}
+              onShareTeam={handleShareTeam}
+              fionaHighlightKey={fionaHighlightKey}
+            />
+          </Suspense>
         )}
 
         {tab === 'base' && (
-          <BaseView
-            subView={baseSubView}
-            onChangeSubView={setBaseSubView}
-            dijiangSettings={dijiangSettings}
-            onChangeDijiangSettings={setDijiangSettings}
-            outpostSettings={outpostSettings}
-            onChangeOutpostSettings={setOutpostSettings}
-            ownedOperators={ownedOperators}
-            operatorInvestments={operatorInvestments}
-            onInspectOperator={(opId) => setInspectKitOpId(opId)}
-            fionaHighlightKey={fionaHighlightKey}
-          />
+          <Suspense
+            fallback={
+              <div className="ef-scanline ef-frame border border-ef-border bg-ef-panel p-8 text-center font-mono text-xs uppercase tracking-wider text-ef-yellow">
+                LOADING OMV DIJIANG &amp; OUTPOSTS MODULE...
+              </div>
+            }
+          >
+            <BaseView
+              subView={baseSubView}
+              onChangeSubView={setBaseSubView}
+              dijiangSettings={dijiangSettings}
+              onChangeDijiangSettings={setDijiangSettings}
+              outpostSettings={outpostSettings}
+              onChangeOutpostSettings={setOutpostSettings}
+              ownedOperators={ownedOperators}
+              operatorInvestments={operatorInvestments}
+              onInspectOperator={(opId) => setInspectKitOpId(opId)}
+              fionaHighlightKey={fionaHighlightKey}
+            />
+          </Suspense>
         )}
 
         {tab === 'meta' && (
-          <GlobalMetaView
-            baselineDps={baselineDps}
-            onPinTeamAsBaseline={handlePinTeamAsBaseline}
-            onShareTeam={handleShareTeam}
-            shareCopied={shareCopied}
-            onSelectPilotInOptimizer={(opId) => {
-              setControlledId(opId);
-              setOptimizerMode('focus');
-              setSelectedTeamId('');
-              setTab('optimizer');
-            }}
-            onInspectKit={(opId) => setInspectKitOpId(opId)}
-          />
+          <Suspense
+            fallback={
+              <div className="ef-scanline ef-frame border border-ef-border bg-ef-panel p-8 text-center font-mono text-xs uppercase tracking-wider text-ef-yellow">
+                LOADING 58,905-SQUAD GLOBAL META MODULE...
+              </div>
+            }
+          >
+            <GlobalMetaView
+              baselineDps={baselineDps}
+              onPinTeamAsBaseline={handlePinTeamAsBaseline}
+              onShareTeam={handleShareTeam}
+              shareCopied={shareCopied}
+              onSelectPilotInOptimizer={(opId) => {
+                setControlledId(opId);
+                setOptimizerMode('focus');
+                setSelectedTeamId('');
+                setTab('optimizer');
+              }}
+              onInspectKit={(opId) => setInspectKitOpId(opId)}
+            />
+          </Suspense>
         )}
 
         {tab === 'optimizer' && (
@@ -2755,6 +2906,7 @@ export default function App() {
                     <div className="flex flex-wrap items-center gap-1.5">
                       <Lock className="h-3.5 w-3.5 text-ef-yellow" />
                       <select
+                        aria-label="Lock teammate into squad"
                         value=""
                         disabled={lockedTeammates.length >= 3}
                         onChange={(e) => {
@@ -2790,6 +2942,7 @@ export default function App() {
                     <div className="flex flex-wrap items-center gap-1.5">
                       <Ban className="h-3.5 w-3.5 text-ef-danger" />
                       <select
+                        aria-label="Exclude operator from squad search"
                         value=""
                         onChange={(e) => {
                           if (e.target.value) toggleExcludeOperator(e.target.value);
@@ -3228,6 +3381,7 @@ export default function App() {
         onSave={handleSaveOperatorBuild}
         onClearInvestment={handleClearOperatorInvestment}
         onInspectKit={(opId) => setInspectKitOpId(opId)}
+        escapeDisabled={inspectKitOp !== null}
         onClose={() => setEditBuildOpId(null)}
       />
 
@@ -3262,6 +3416,8 @@ export default function App() {
           useAccountInvestment,
           baseline,
           savedPresets,
+          dijiangSettings,
+          outpostSettings,
           exportedAt: new Date().toISOString(),
         })}
         onImportTransferOrFile={handleImportTransferOrFile}

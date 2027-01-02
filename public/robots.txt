@@ -1,6 +1,8 @@
 User-agent: *
 Allow: /
+Allow: /mcp
+Allow: /llms.txt
+Allow: /.well-known/mcp.json
 Disallow: /api/
-Disallow: /mcp
 
 Sitemap: https://endmin.dev/sitemap.xml

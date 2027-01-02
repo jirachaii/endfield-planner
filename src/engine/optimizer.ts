@@ -3645,7 +3645,7 @@ export function getEligibleWeapons(op: OperatorRaw, settings: OptimizerSettings)
     const filtered = byType.filter((w) => w.rarity <= 5);
     return filtered.length ? filtered : byType;
   }
-  if (settings.weaponMode === 'owned' && settings.ownedWeapons.length > 0) {
+  if (settings.weaponMode === 'owned') {
     const ownedSet = new Set(settings.ownedWeapons);
     const filtered = byType.filter((w) => ownedSet.has(w.id));
     if (filtered.length > 0) return filtered;
@@ -6326,7 +6326,9 @@ export function computeUpgradeLadder(
   const ownedWeaponSet = new Set(
     settings.ownedWeapons && settings.ownedWeapons.length > 0
       ? settings.ownedWeapons
-      : GAME_DATA.weapons.map((w) => w.id)
+      : settings.weaponMode === 'owned' || settings.useAccountInvestment
+        ? GAME_DATA.weapons.filter((w) => w.rarity <= 5).map((w) => w.id)
+        : GAME_DATA.weapons.map((w) => w.id)
   );
 
   const effWeapons: Record<string, string> = {};
@@ -6817,10 +6819,26 @@ export function computeUpgradeLadder(
       const wLv = inv.equippedWeaponLevel ?? inv.level;
       const allSk12 =
         sk.basic >= 12 && sk.battle >= 12 && sk.combo >= 12 && sk.ultimate >= 12;
-      needsLvOrSkill = inv.level < 90 || wLv < 90 || !allSk12;
+      const attrUnmaxed =
+        inv.attributeNodeStage !== undefined && inv.attributeNodeStage < 4;
+      const talentsUnmaxed = Boolean(
+        op.talents.length > 0 &&
+          ((inv.talentLevels &&
+            op.talents.slice(0, 2).some(
+              (t, idx) => (inv.talentLevels![idx] ?? 0) < Math.max(1, t.maxLevel ?? 2)
+            )) ||
+            (!inv.talentLevels &&
+              inv.unlockedTalents &&
+              op.talents.slice(0, 2).some((_, idx) => !inv.unlockedTalents![idx])))
+      );
+      needsLvOrSkill =
+        inv.level < 90 || wLv < 90 || !allSk12 || attrUnmaxed || talentsUnmaxed;
       if (needsLvOrSkill) {
         const skStr = `${sk.basic}/${sk.battle}/${sk.combo}/${sk.ultimate}`;
-        if (inv.level >= 90 && wLv >= 90) {
+        if (inv.level >= 90 && wLv >= 90 && allSk12) {
+          curStateLabel = 'Max Attribute & Combat Talent Nodes';
+          effortLbl = 'Sanity · Talent Nodes';
+        } else if (inv.level >= 90 && wLv >= 90) {
           curStateLabel = `Sk ${skStr} → 12/12/12/12`;
           effortLbl = 'Sanity · Skill Mastery M3';
         } else {
@@ -6839,6 +6857,9 @@ export function computeUpgradeLadder(
           ...inv,
           level: 90,
           promotion: 4,
+          attributeNodeStage: 4,
+          talentLevels: undefined,
+          unlockedTalents: undefined,
           equippedWeaponId: member.weapon.id,
           equippedWeaponLevel: 90,
           skillLevels: { basic: 12, battle: 12, combo: 12, ultimate: 12 },
@@ -6846,6 +6867,7 @@ export function computeUpgradeLadder(
       : {
           level: 90,
           promotion: 4,
+          attributeNodeStage: 4,
           equippedWeaponId: member.weapon.id,
           equippedWeaponLevel: 90,
           skillLevels: { basic: 12, battle: 12, combo: 12, ultimate: 12 },

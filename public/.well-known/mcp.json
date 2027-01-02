@@ -1,0 +1,38 @@
+{
+  "name": "endfield-protocol-terminal",
+  "displayName": "Endmin.dev — Arknights: Endfield Protocol Terminal",
+  "version": "2.3.0",
+  "description": "Arknights: Endfield squad optimizer, 58,905-squad meta tier list, 30s/60s combat timeline simulator, OMV Dijiang 24h shift & Outpost liaison solver, Enka UID decoder, and live browser Co-Pilot bridge.",
+  "homepage": "https://endmin.dev",
+  "repository": "https://github.com/jirachaii/endfield-planner",
+  "transport": {
+    "type": "streamable-http",
+    "endpoint": "https://endmin.dev/mcp",
+    "protocolVersion": "2025-03-26"
+  },
+  "authentication": {
+    "standaloneTools": "none",
+    "liveBrowserTools": "optional one-time ef_pair_ token via pair_session"
+  },
+  "toolsCount": 16,
+  "standaloneTools": [
+    "search_catalog",
+    "inspect_operator",
+    "lookup_enka_uid",
+    "get_global_meta",
+    "simulate_combat_timeline",
+    "optimize_dijiang",
+    "optimize_outposts"
+  ],
+  "liveBrowserTools": [
+    "pair_session",
+    "get_account_state",
+    "find_best_teams",
+    "get_upgrade_ladder",
+    "compare_squad",
+    "get_member_alternatives",
+    "update_roster",
+    "update_operator_investment",
+    "manage_squads_and_sync"
+  ]
+}

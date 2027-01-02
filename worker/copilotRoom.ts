@@ -348,6 +348,11 @@ export class CopilotRoom {
   }
 
   private async handleInit(request: Request): Promise<Response> {
+    const existing = await this.loadState();
+    if (existing) {
+      return jsonRes({ error: 'Co-Pilot room is already initialized.' }, 409);
+    }
+
     let body: {
       roomId?: unknown;
       browserSecret?: unknown;

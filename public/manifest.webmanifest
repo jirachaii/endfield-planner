@@ -1,0 +1,24 @@
+{
+  "name": "Endmin.dev — Arknights: Endfield Protocol Terminal",
+  "short_name": "Endmin.dev",
+  "description": "Local-first Arknights: Endfield zero-swap team optimizer, 58,905-squad meta tier list, OMV Dijiang 24h shift & Outpost liaison calculator, combat timeline simulator & 16-tool AI Co-Pilot MCP.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0B0C0E",
+  "theme_color": "#FFE600",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

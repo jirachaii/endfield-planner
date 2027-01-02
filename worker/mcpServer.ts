@@ -2,9 +2,10 @@
  * Arknights: Endfield Protocol Terminal — Streamable HTTP MCP Server (`/mcp`)
  *
  * Implements Model Context Protocol (MCP) Streamable HTTP JSON-RPC 2.0 (`2025-03-26`)
- * with 13 tools:
+ * with 16 tools (v2.3.0):
  * - 1 session pairing tool: `pair_session`
  * - 4 standalone catalog, meta & Enka tools: `search_catalog`, `inspect_operator`, `lookup_enka_uid`, `get_global_meta`
+ * - 3 hybrid standalone + live browser tools: `simulate_combat_timeline`, `optimize_dijiang`, `optimize_outposts`
  * - 8 live browser-bridged planner tools forwarded to `CopilotRoom` Durable Object
  */
 
@@ -210,6 +211,9 @@ function mcpJsonResponse(
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'no-referrer',
+      'X-Robots-Tag': 'noindex, nofollow',
       ...COPILOT_CORS_HEADERS,
       ...extraHeaders,
     },
@@ -284,7 +288,7 @@ function extractBearerToken(request: Request): string | null {
   return match ? match[1].trim() : null;
 }
 
-// ── All 12 MCP Tool Schemas ──
+// ── All 16 MCP Tool Schemas (v2.3.0) ──
 
 const CUSTOM_GEAR_SLOT_SCHEMA = {
   type: 'object',
@@ -2161,17 +2165,54 @@ async function dispatchToolCall(
             .filter((x): x is string => Boolean(x) && !!BASE_DATA.operatorShipSkills[x])
             .slice(0, 6)
         : [];
+      const rawLevels = asRecord(args.roomLevels);
+      const roomLevels = { ...DEFAULT_DIJIANG_SETTINGS.roomLevels };
+      if (rawLevels) {
+        if (rawLevels.control_nexus !== undefined) {
+          roomLevels.control_nexus = clampInt(rawLevels.control_nexus, 1, 5, roomLevels.control_nexus);
+        }
+        if (rawLevels.mfg_1 !== undefined) {
+          roomLevels.mfg_1 = clampInt(rawLevels.mfg_1, 0, 3, roomLevels.mfg_1);
+        }
+        if (rawLevels.mfg_2 !== undefined) {
+          roomLevels.mfg_2 = clampInt(rawLevels.mfg_2, 0, 3, roomLevels.mfg_2);
+        }
+        if (rawLevels.growth !== undefined) {
+          roomLevels.growth = clampInt(rawLevels.growth, 0, 3, roomLevels.growth);
+        }
+        if (rawLevels.reception !== undefined) {
+          roomLevels.reception = clampInt(rawLevels.reception, 0, 3, roomLevels.reception);
+        }
+      }
+      const customNodeUnlocks: Record<string, [number, number]> = {};
+      const rawCustomNodes = asRecord(args.customNodeUnlocks);
+      if (rawCustomNodes) {
+        for (const [opKey, val] of Object.entries(rawCustomNodes)) {
+          const op = resolveOperatorStandalone(opKey);
+          if (!op || !Array.isArray(val) || val.length < 2) continue;
+          customNodeUnlocks[op.id] = [
+            clampInt(val[0], 0, 2, 0),
+            clampInt(val[1], 0, 2, 0),
+          ];
+        }
+      }
       const settings = {
         ...DEFAULT_DIJIANG_SETTINGS,
+        roomLevels,
+        customNodeUnlocks,
         ownedOnly: Array.isArray(args.ownedOperators)
           ? true
           : typeof args.ownedOnly === 'boolean'
             ? args.ownedOnly
             : false,
         skillUnlockMode:
-          args.skillUnlockMode === 'by_level' || args.skillUnlockMode === 'max_e4'
+          args.skillUnlockMode === 'by_level' ||
+          args.skillUnlockMode === 'custom_nodes' ||
+          args.skillUnlockMode === 'max_e4'
             ? args.skillUnlockMode
-            : ('max_e4' as const),
+            : Object.keys(customNodeUnlocks).length > 0
+              ? ('custom_nodes' as const)
+              : ('max_e4' as const),
         shiftMode:
           args.shiftMode === 'single_shift_peak'
             ? ('single_shift_peak' as const)

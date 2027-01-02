@@ -3,40 +3,173 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Endmin.dev — Arknights: Endfield Zero-Swap Squad, Gear &amp; Upgrade Optimizer</title>
+    <title>Endmin.dev — Arknights: Endfield Team Optimizer, Tier List &amp; OMV Dijiang Base Calculator</title>
     <meta
       name="description"
-      content="Local-first Arknights: Endfield zero-swap Controlled Pilot squad optimizer, 3+1 Gold T4 gear solver, DPS-per-effort upgrade ladder, Enka UID sync, and live AI Co-Pilot MCP server."
+      content="Free local-first Arknights: Endfield squad builder &amp; DPS optimizer: 3+1 Gold T4 gear solver, 58,905-squad meta tier list, OMV Dijiang 24h shift &amp; Outpost liaison calculator, combat timeline simulator, Enka UID / SKPORT sync &amp; AI MCP."
     />
     <meta name="theme-color" content="#FFE600" />
     <link rel="canonical" href="https://endmin.dev/" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
 
     <!-- OpenGraph / Discord / Reddit Embed -->
     <meta property="og:type" content="website" />
+    <meta property="og:locale" content="en_US" />
     <meta property="og:site_name" content="Endmin.dev" />
     <meta property="og:url" content="https://endmin.dev/" />
-    <meta property="og:title" content="Endmin.dev — Arknights: Endfield Squad, Gear &amp; Upgrade Optimizer" />
+    <meta
+      property="og:title"
+      content="Endmin.dev — Arknights: Endfield Team Optimizer, Tier List &amp; Dijiang Calculator"
+    />
     <meta
       property="og:description"
-      content="Solve best zero-swap Controlled Pilot squads, 3+1 Gold T4 gear, Essence routes, and DPS-per-effort upgrades locally in your browser — with Enka UID sync &amp; Live AI Co-Pilot MCP."
+      content="Solve best zero-swap Controlled Pilot squads, 3+1 Gold T4 gear, 58,905-squad meta tier lists, OMV Dijiang 24h shifts, Outpost liaisons &amp; 30s/60s combat timelines locally — with Enka UID, SKPORT sync &amp; 16-tool AI Co-Pilot MCP."
     />
     <meta property="og:image" content="https://endmin.dev/og-card.png" />
+    <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Endmin.dev — Arknights: Endfield Protocol Terminal" />
+    <meta
+      property="og:image:alt"
+      content="Endmin.dev — Arknights: Endfield Protocol Terminal: Squad &amp; T4 Gear Solver, 58k Meta Tier List, OMV Dijiang &amp; Outposts, Enka/SKPORT &amp; AI MCP"
+    />
 
     <!-- Twitter / X Card -->
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Endmin.dev — Arknights: Endfield Squad &amp; Gear Optimizer" />
+    <meta
+      name="twitter:title"
+      content="Endmin.dev — Arknights: Endfield Team Optimizer, Tier List &amp; Dijiang Calculator"
+    />
     <meta
       name="twitter:description"
-      content="Zero-swap Controlled Pilot DPS solver, 3+1 Gold T4 gear optimizer, upgrade priority ladder &amp; Live AI Co-Pilot MCP."
+      content="Zero-swap Controlled Pilot DPS solver, 3+1 Gold T4 gear optimizer, 58,905-squad tier list, OMV Dijiang 24h shifts, Outpost liaisons &amp; 16-tool AI Co-Pilot MCP."
     />
     <meta name="twitter:image" content="https://endmin.dev/og-card.png" />
+
+    <!-- Structured Data (WebSite + WebApplication + FAQPage) -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "https://endmin.dev/#website",
+            "name": "Endmin.dev",
+            "alternateName": ["Endfield Protocol Terminal", "Arknights: Endfield Planner"],
+            "url": "https://endmin.dev/"
+          },
+          {
+            "@type": "WebApplication",
+            "@id": "https://endmin.dev/#app",
+            "name": "Endmin.dev — Arknights: Endfield Protocol Terminal",
+            "url": "https://endmin.dev/",
+            "applicationCategory": "GameApplication",
+            "operatingSystem": "Any",
+            "browserRequirements": "Requires modern browser with Web Worker support",
+            "isAccessibleForFree": true,
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "USD"
+            },
+            "about": {
+              "@type": "VideoGame",
+              "name": "Arknights: Endfield"
+            },
+            "featureList": [
+              "Zero-Swap Controlled Pilot Squad & 3+1 Gold T4 Gear Optimizer",
+              "30s/60s Discrete-Event Combat Rotation Timeline Simulator",
+              "58,905-Squad Exhaustive Mathematical Meta Tier List (All P0 & All P5 Max)",
+              "OMV Dijiang 5-Cabin 24h Auto-Rotate Shift & Control Nexus Trust Farming Calculator",
+              "Valley IV & Wuling Regional Outpost Liaison Global Tag Optimizer",
+              "1-Click Enka.Network UID Sync, Stateless SKPORT Roster Import & 15-Minute Phone Transfer",
+              "Live 16-Tool AI Co-Pilot MCP Server (https://endmin.dev/mcp)"
+            ]
+          },
+          {
+            "@type": "FAQPage",
+            "@id": "https://endmin.dev/#faq",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "How does Endmin.dev optimize zero-swap teams in Arknights: Endfield?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Pick any operator you enjoy playing on-field as your Controlled Pilot (or run My Account Best across your owned roster). Endmin.dev evaluates up to 6,545 teammate trios, weapons (enforcing owned 1x-4x 6-star copy limits), Essence domains, and 3+1 Gold T4 gear loadouts locally in a Web Worker using live-client verified combat math."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "How do I sync my Arknights: Endfield roster from Enka.Network or SKPORT?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Open the Sync Hub to import your public showcase with a 6-15 digit Enka.Network UID (no login required), or run a stateless 1-time SKPORT import to pull all owned operators, multi-level Combat Talents, OMV Dijiang ship skill nodes, cabin levels, and unlocked/maxed Regional Outposts. Everything stays locally in your browser."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "How does the OMV Dijiang 24h shift and Outpost Liaison calculator work?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "The 05 Base module calculates zero-double-booking Shift A and Shift B Auto-Rotate schedules across Control Nexus, two Manufacturing Cabins, Growth Chamber, and Reception Room while letting you pin up to 6 operators in Control Nexus for Trust farming. Outpost Liaisons solve the exact global tag match across all Valley IV and Wuling outposts."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "How do I connect Claude, Cursor, Antigravity, or ChatGPT to Endmin.dev via MCP?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Add https://endmin.dev/mcp to your MCP client configuration. Seven standalone and hybrid tools (operator catalog, Enka UID lookup, 58k global meta, combat timeline simulator, Dijiang & Outpost optimizers) work immediately with no login, and pairing via a one-time ef_pair_ token unlocks all 16 live browser Co-Pilot tools with Fiona Comms notifications and 1-click Undo."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
   </head>
   <body class="bg-ef-void text-ef-ink antialiased selection:bg-ef-yellow/30 selection:text-ef-yellow">
-    <div id="root"></div>
+    <div id="root">
+      <!-- Pre-rendered crawlable semantic summary (seamlessly replaced by React 19 on mount) -->
+      <main style="max-width:960px;margin:0 auto;padding:32px 20px;font-family:system-ui,sans-serif;color:#f2f4f7;background:#0b0c0e;">
+        <h1>Endmin.dev — Arknights: Endfield Team Optimizer, Meta Tier List &amp; OMV Dijiang Base Calculator</h1>
+        <p>
+          Free, open-source, local-first Arknights: Endfield Protocol Terminal running live-client verified combat math,
+          3+1 Gold T4 gear optimization, 30s/60s discrete-event rotation timelines, exhaustive 58,905-squad meta proofs,
+          and OMV Dijiang 24-hour shift &amp; Valley IV / Wuling Outpost liaison planning right in your browser.
+        </p>
+        <nav aria-label="Endmin.dev Modules">
+          <ul>
+            <li><a href="/">01 Optimizer — Zero-Swap Controlled Pilot Squad &amp; 3+1 Gold T4 Gear Solver</a></li>
+            <li><a href="/squad">02 My Squad — 3-Stage Progression Ceiling, Sanity Upgrade ROI &amp; Combat Timeline Simulator</a></li>
+            <li><a href="/manifest">03 Manifest — Operator Roster, 6-Star Weapon Armory, Multi-Level Talents &amp; Enka/SKPORT Sync</a></li>
+            <li><a href="/meta">04 Global Meta — 58,905-Squad Mathematical Tier List, Bell Curve &amp; 630 Duo Synergies (P0 &amp; P5)</a></li>
+            <li><a href="/base">05 Base — OMV Dijiang 24h Auto-Rotate Shifts, Control Nexus Trust Locks &amp; Outpost Liaisons</a></li>
+          </ul>
+        </nav>
+        <section>
+          <h2>Supported Arknights: Endfield Operators (36)</h2>
+          <p>
+            Akekuri, Alesh, Antal, Arclight, Ardelia, Avywenna, Catcher, Chen Qianyu, Da Pan, Ember, Endministrator,
+            Estella, Fluorite, Gilberta, Laevatain, Last Rite, Lifeng, Liino, Mifu, Mimino, Perlica, Pogranichnik,
+            Purrche, Rossi, Si, Snowshine, Tangtang, Typhoeus, Wulfgard, Xaihi, Yvonne, Zhuang Fangyi, and all patch additions.
+          </p>
+        </section>
+        <section>
+          <h2>Gold T4 Gear Suits, OMV Dijiang Cabins &amp; Regional Outposts</h2>
+          <p>
+            Optimizes all 15 Gold T4 Gear Suits (Frontiers, Eternal Xiranite, Bonekrusha, Hot Work, Pulser Labs,
+            Swordmancer, Tide Surge, Type 50 Yinglung, Lynx, Mordvolt, MI Security, and more), all 5 OMV Dijiang cabins
+            (Control Nexus, Manufacturing Cabin #1 &amp; #2, Growth Chamber, Reception Room), and all 6 Valley IV &amp; Wuling
+            outposts (Refugee Camp, Infra-Station, Reconstruction HQ, Sky King Flats Construction Site, Cardiac Remediation
+            Station, Xiranflow Cloudseeder Station).
+          </p>
+        </section>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -57,6 +57,8 @@ export interface ManifestImportPayload {
   useAccountInvestment?: boolean;
   baseline?: BaselineSquad;
   savedPresets?: SavedSquadPreset[];
+  dijiangSettings?: import('../../types').DijiangSettings;
+  outpostSettings?: import('../../types').OutpostSettings;
   /** Raw parsed JSON object when restoring a complete PC <-> Phone state snapshot */
   rawState?: Record<string, unknown>;
 }
@@ -197,6 +199,14 @@ function extractManifestPayload(parsed: unknown):
     savedPresets: Array.isArray(obj.savedPresets)
       ? (obj.savedPresets as SavedSquadPreset[])
       : undefined,
+    dijiangSettings:
+      obj.dijiangSettings && typeof obj.dijiangSettings === 'object'
+        ? (obj.dijiangSettings as import('../../types').DijiangSettings)
+        : undefined,
+    outpostSettings:
+      obj.outpostSettings && typeof obj.outpostSettings === 'object'
+        ? (obj.outpostSettings as import('../../types').OutpostSettings)
+        : undefined,
     rawState: obj,
   };
 
@@ -326,6 +336,7 @@ export function AccountSyncModal({
 
   const switchTab = (next: AccountSyncTab) => {
     setActiveTab(next);
+    setSkportInput('');
     setErrorMsg(null);
     setSuccessMsg(null);
   };

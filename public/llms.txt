@@ -1,0 +1,49 @@
+# Endmin.dev — Arknights: Endfield Protocol Terminal
+
+> Free, open-source, local-first Arknights: Endfield squad builder, zero-swap Controlled Pilot DPS optimizer, 58,905-squad mathematical meta tier list, 30s/60s combat rotation timeline simulator, OMV Dijiang 24h shift & Outpost liaison calculator, and 16-tool Streamable HTTP MCP server.
+
+## Primary Web Modules
+
+- [01 Optimizer (Team & 3+1 Gold T4 Gear Solver)](https://endmin.dev/): Solve the strongest 4-operator zero-swap Controlled Pilot squads, weapons (with 1x–4x 6-star copy constraints), Essence farming domains, and 3+1 Gold T4 gear sets. Includes `MY ACCOUNT BEST` to scan every owned 4-op combination.
+- [02 My Squad (Progression Ceiling, Upgrade ROI & Combat Timeline)](https://endmin.dev/squad): Compare your current synced squad against Optimal Gear (0 pulls) and Fully Maxed ceilings, inspect DPS-per-effort Upgrade Roadmaps, and step through the discrete-event 30s/60s Combat Timeline Simulator.
+- [03 Manifest (Roster, Armory, Multi-Level Talents & Sync Hub)](https://endmin.dev/manifest): Track owned operators, weapons, potentials (P0–P5), per-slot Artifice (0/3–3/3), multi-level Combat Talent medallions, and Dijiang Ship Talent nodes via 1-click Enka.Network UID sync, stateless SKPORT import, or 15-minute Phone Transfer codes.
+- [04 Global Meta (58,905-Squad Exhaustive Proof & Tier List)](https://endmin.dev/meta): Browse the precomputed 235,620-build exhaustive proof across all 58,905 4-op combinations (All P0 & All P5 Max), including Best/Worst squads, DPS Bell Curve percentiles, 630-pair Duo Synergies, and the 36-Operator Mathematical Tier List.
+- [05 Base (OMV Dijiang 24h Shifts & Regional Outpost Liaisons)](https://endmin.dev/base): Optimize all 5 OMV Dijiang cabins (Control Nexus, MFG #1/#2, Growth Chamber, Reception Room) with zero double-booking, asymmetric 24h Shift A/B Auto-Rotate schedules, 0–6 Control Nexus Trust farming locks, and global-optimal Valley IV & Wuling Outpost Liaison tag matching.
+
+## Live AI Co-Pilot MCP Server (v2.3.0 · 16 Tools)
+
+- **Endpoint:** `https://endmin.dev/mcp`
+- **Transport:** MCP Streamable HTTP (`JSON-RPC 2.0`, protocol `2025-03-26`)
+- **Discovery Metadata:** `https://endmin.dev/.well-known/mcp.json`
+
+### Client Configuration Snippet
+
+```json
+{
+  "mcpServers": {
+    "endmin-dev": {
+      "url": "https://endmin.dev/mcp"
+    }
+  }
+}
+```
+
+### Standalone & Hybrid Tools (Work Immediately Without Pairing)
+
+- `search_catalog`: Search all 36 operators, 87 weapons, 179 Gold T4 gear pieces, 15 gear suits, and Essence farming domains.
+- `inspect_operator`: Full Lv80/Lv90 stats, combat kit multipliers, Combo QTE triggers, multi-level talents, potentials, and recommended weapons.
+- `lookup_enka_uid`: Fetch and decode a public Arknights: Endfield Enka.Network Business Card UID.
+- `get_global_meta`: Query the 58,905-squad precomputed global meta proof (Best, Worst, Bell Curve, Duos, Tier List for P0 & P5).
+- `simulate_combat_timeline`: Discrete-event 30s–120s combat rotation simulator (Smart AI vs Basic-First, SP/USP/QTE/Stagger windows, 5s peak burst).
+- `optimize_dijiang`: OMV Dijiang 5-cabin 24h Shift A/B schedule & Control Nexus Trust lock optimizer.
+- `optimize_outposts`: Exact global branch-and-bound Outpost Liaison tag matcher across Valley IV & Wuling.
+
+### Live Browser-Bridged Tools (Pair via `pair_session` with 128-bit `ef_pair_...` token)
+
+- `pair_session`, `get_account_state`, `find_best_teams`, `get_upgrade_ladder`, `compare_squad`, `get_member_alternatives`, `update_roster`, `update_operator_investment`, `manage_squads_and_sync`.
+
+## Privacy & Architecture
+
+- 100% local-first in browser `localStorage` — zero accounts, zero ad trackers, zero server roster storage.
+- SKPORT tokens are exchanged statelessly in memory over HTTPS (`Cache-Control: no-store`) and immediately discarded.
+- Source code: https://github.com/jirachaii/endfield-planner

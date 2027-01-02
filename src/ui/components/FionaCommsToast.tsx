@@ -307,54 +307,6 @@ export function FionaCommsToast({
       aria-live="polite"
       className="pointer-events-none fixed inset-x-3 bottom-3 z-50 sm:inset-x-auto sm:bottom-5 sm:right-5 sm:w-[436px]"
     >
-      {/* Scoped keyframes for comms slide-in and audio waveform */}
-      <style>{`
-        @keyframes fiona-comms-enter {
-          0% {
-            opacity: 0;
-            transform: translateY(14px) scale(0.985);
-          }
-          100% {
-            opacity: 1;
-            transform: translateY(0) scale(1);
-          }
-        }
-        @keyframes fiona-wave-pulse {
-          0%, 100% {
-            transform: scaleY(0.32);
-          }
-          45% {
-            transform: scaleY(1);
-          }
-          75% {
-            transform: scaleY(0.55);
-          }
-        }
-        .fiona-comms-animate {
-          animation: fiona-comms-enter 220ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
-        }
-        .fiona-wave-bar {
-          transform-box: fill-box;
-          transform-origin: center;
-          animation-name: fiona-wave-pulse;
-          animation-timing-function: ease-in-out;
-          animation-iteration-count: infinite;
-          transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 280ms ease;
-        }
-        .fiona-wave-settled {
-          transform-box: fill-box;
-          transform-origin: center;
-          transform: scaleY(0.14);
-          transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1), opacity 320ms ease;
-        }
-        @media (prefers-reduced-motion: reduce) {
-          .fiona-comms-animate,
-          .fiona-wave-bar {
-            animation: none !important;
-          }
-        }
-      `}</style>
-
       <div
         key={transmission.id}
         onMouseEnter={() => setIsPaused(true)}
@@ -408,7 +360,7 @@ export function FionaCommsToast({
               onClick={onDismiss}
               aria-label="Dismiss Fiona comms notification"
               title="Dismiss"
-              className="flex h-5 w-5 items-center justify-center border border-white/15 bg-white/[0.04] text-ef-muted transition hover:border-white/45 hover:text-ef-ink"
+              className="flex h-6 w-6 items-center justify-center border border-white/15 bg-white/[0.04] text-ef-muted transition hover:border-white/45 hover:text-ef-ink"
             >
               <X className="h-3 w-3" />
             </button>

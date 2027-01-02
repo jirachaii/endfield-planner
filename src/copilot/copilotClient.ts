@@ -12,6 +12,56 @@ const HEARTBEAT_INTERVAL_MS = 25_000;
 const MAX_RECONNECT_ATTEMPTS = 5;
 const BASE_RECONNECT_DELAY_MS = 1_000;
 const MAX_RECONNECT_DELAY_MS = 16_000;
+const TAB_SESSION_KEY = 'ef-copilot-tab-session-v1';
+
+interface StoredTabCopilotSession {
+  roomId: string;
+  browserSecret: string;
+  pairToken: string;
+  wsPath: string;
+  expiresAtMs: number;
+}
+
+function saveTabSession(data: StoredTabCopilotSession): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.setItem(TAB_SESSION_KEY, JSON.stringify(data));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function loadTabSession(): StoredTabCopilotSession | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.sessionStorage.getItem(TAB_SESSION_KEY);
+    if (!raw) return null;
+    const p = JSON.parse(raw) as Partial<StoredTabCopilotSession>;
+    if (
+      typeof p.roomId !== 'string' ||
+      typeof p.browserSecret !== 'string' ||
+      typeof p.pairToken !== 'string' ||
+      typeof p.wsPath !== 'string' ||
+      typeof p.expiresAtMs !== 'number' ||
+      Date.now() >= p.expiresAtMs - 15_000
+    ) {
+      window.sessionStorage.removeItem(TAB_SESSION_KEY);
+      return null;
+    }
+    return p as StoredTabCopilotSession;
+  } catch {
+    return null;
+  }
+}
+
+function clearTabSession(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.removeItem(TAB_SESSION_KEY);
+  } catch {
+    // ignore
+  }
+}
 
 const READ_ONLY_BLOCKED_ERROR =
   'Browser tab is in READ-ONLY mode. Ask the user to switch AI Co-Pilot to VIEW + EDIT mode to allow updates.';
@@ -171,18 +221,50 @@ export class CopilotClient {
 
     this.browserSecret = created.browserSecret;
     this.wsPath = created.wsPath;
+    const ttlSec = typeof created.expiresInSec === 'number' ? created.expiresInSec : 7200;
+    saveTabSession({
+      roomId: created.roomId,
+      browserSecret: created.browserSecret,
+      pairToken: created.pairToken,
+      wsPath: created.wsPath,
+      expiresAtMs: Date.now() + ttlSec * 1000,
+    });
 
     this.updateState({
       roomId: created.roomId,
       pairToken: created.pairToken,
-      expiresInSec:
-        typeof created.expiresInSec === 'number' ? created.expiresInSec : null,
+      expiresInSec: ttlSec,
       error: null,
     });
 
     this.attachWakeListeners();
     this.openWebSocket(gen);
     return this.getState();
+  }
+
+  /**
+   * Automatically reconnects an active tab-scoped Co-Pilot session across F5 refreshes
+   * (stored strictly in sessionStorage — cleared on tab close, disconnect, or expiry).
+   */
+  public resumeStoredSession(): boolean {
+    const stored = loadTabSession();
+    if (!stored) return false;
+    const gen = ++this.sessionGen;
+    this.teardownSocket(true);
+    this.intentionalClose = false;
+    this.browserSecret = stored.browserSecret;
+    this.wsPath = stored.wsPath;
+    this.updateState({
+      status: 'connecting',
+      roomId: stored.roomId,
+      pairToken: stored.pairToken,
+      expiresInSec: Math.max(1, Math.floor((stored.expiresAtMs - Date.now()) / 1000)),
+      error: null,
+      reconnectAttempt: 0,
+    });
+    this.attachWakeListeners();
+    this.openWebSocket(gen);
+    return true;
   }
 
   private wakeHandler: (() => void) | null = null;
@@ -215,10 +297,19 @@ export class CopilotClient {
     this.wakeHandler = null;
   }
 
+  /** Detach local WS listeners on React unmount without revoking DO room or clearing tab sessionStorage */
+  public detach(): void {
+    this.sessionGen += 1;
+    this.intentionalClose = true;
+    this.detachWakeListeners();
+    this.teardownSocket(true);
+  }
+
   public stopSession(): void {
     this.sessionGen += 1;
     this.intentionalClose = true;
     this.detachWakeListeners();
+    clearTabSession();
     // Revoke any active paired MCP session on the Durable Object before closing WS
     this.send({ type: 'disconnect_agent' });
     this.teardownSocket(true);
@@ -321,6 +412,7 @@ export class CopilotClient {
       } else {
         // Gracefully retire expired/idle sessions to offline instead of leaving a harsh red AI · ERR badge
         this.detachWakeListeners();
+        clearTabSession();
         this.browserSecret = null;
         this.wsPath = null;
         const message =
@@ -370,6 +462,10 @@ export class CopilotClient {
       }
 
       case 'token_rotated': {
+        const stored = loadTabSession();
+        if (stored) {
+          saveTabSession({ ...stored, pairToken: evt.pairToken });
+        }
         this.updateState({
           status: 'waiting',
           pairToken: evt.pairToken,

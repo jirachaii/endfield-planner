@@ -537,6 +537,129 @@ function endfieldApiMiddleware(): Plugin {
   };
 }
 
+interface SeoRouteSpec {
+  route: string;
+  title: string;
+  description: string;
+  heading: string;
+  summary: string;
+}
+
+const SEO_SUB_ROUTES: SeoRouteSpec[] = [
+  {
+    route: 'squad',
+    title: 'My Squad & Upgrade ROI Planner — Endmin.dev | Arknights: Endfield',
+    description:
+      'Audit your Arknights: Endfield squad progression from Current Setup to Optimal Gear and Fully Maxed, rank DPS-per-effort upgrades, and simulate 30s/60s combat timelines.',
+    heading: '02 My Squad — Progression Ceiling, Upgrade Roadmap & Combat Timeline Simulator',
+    summary:
+      'Compare your exact synced Arknights: Endfield squad against Optimal Gear (0 pulls) and Fully Maxed ceilings, inspect prioritized Sanity/Artifice/Essence upgrades, and scrub through event-driven 30s/60s rotation timelines.',
+  },
+  {
+    route: 'manifest',
+    title: 'Operator & Armory Manifest (Enka / SKPORT Sync) — Endmin.dev | Arknights: Endfield',
+    description:
+      'Manage your Arknights: Endfield owned operators, P0-P5 potentials, 6-star weapon copies, multi-level Combat Talent medallions, Dijiang ship nodes, and Enka UID or SKPORT sync.',
+    heading: '03 Manifest — Operator Builds, 6-Star Weapon Armory & Enka / SKPORT Account Sync',
+    summary:
+      'Track all 36 Arknights: Endfield operators and 87 weapons locally in your browser with 1-click Enka.Network UID sync, stateless SKPORT import, and 15-minute PC-to-Phone transfer codes.',
+  },
+  {
+    route: 'meta',
+    title: 'Arknights: Endfield Tier List & 58,905-Squad Meta Leaderboard — Endmin.dev',
+    description:
+      'Explore the 100% exhaustive 58,905-squad Arknights: Endfield mathematical tier list (235,620 full Stage-2 builds each for All P0 & All P5 Max), DPS Bell Curve, and 630 Duo Synergies.',
+    heading: '04 Global Meta — Arknights: Endfield 58,905-Squad Mathematical Tier List & Leaderboard',
+    summary:
+      'Browse the complete precomputed proof across all 58,905 four-operator squads at All P0 and All P5 Max: Best Ever & Worst Ever teams, DPS Bell Curve percentiles, 630-pair Duo Synergy lifts, and the 36-Operator Mathematical Tier List.',
+  },
+  {
+    route: 'base',
+    title: 'OMV Dijiang 24h Shift & Outpost Liaison Calculator — Endmin.dev | Arknights: Endfield',
+    description:
+      'Optimize OMV Dijiang 24-hour Auto-Rotate cabin shifts (Control Nexus Trust locks, MFG #1/#2, Growth, Reception) and Valley IV / Wuling Outpost Liaison tag matches.',
+    heading: '05 Base — OMV Dijiang 24h Auto-Rotate Shift & Regional Outpost Liaison Optimizer',
+    summary:
+      'Calculate zero-double-booking Shift A/B Auto-Rotate schedules across all 5 OMV Dijiang cabins with 0-6 Control Nexus Trust locks, plus global-optimal Valley IV and Wuling Outpost Liaison assignments for Extra Stock Bills & Order Speed.',
+  },
+];
+
+function escapeHtmlAttr(str: string): string {
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+/**
+ * Emits tailored pre-rendered HTML entry points for `/squad`, `/manifest`, `/meta`, and `/base`
+ * directly into the client build output so Cloudflare serves HTTP 200 + route-specific SEO tags
+ * on cold hits while unknown URLs cleanly return HTTP 404 (`public/404.html`).
+ */
+function endfieldSeoRoutesPlugin(): Plugin {
+  let outDir = '';
+  let isSsr = false;
+  return {
+    name: 'endfield-seo-routes',
+    configResolved(config) {
+      outDir = config.build.outDir;
+      isSsr = Boolean(config.build.ssr);
+    },
+    closeBundle() {
+      if (isSsr || !outDir) return;
+      const indexHtmlPath = path.resolve(outDir, 'index.html');
+      if (!fs.existsSync(indexHtmlPath)) return;
+      const baseHtml = fs.readFileSync(indexHtmlPath, 'utf8');
+
+      for (const spec of SEO_SUB_ROUTES) {
+        const canonical = `https://endmin.dev/${spec.route}`;
+        const t = escapeHtmlAttr(spec.title);
+        const d = escapeHtmlAttr(spec.description);
+        let html = baseHtml
+          .replace(/<title>[\s\S]*?<\/title>/, `<title>${t}</title>`)
+          .replace(
+            /<meta\s+name="description"[\s\S]*?\/>/,
+            `<meta name="description" content="${d}" />`
+          )
+          .replace(
+            /<link\s+rel="canonical"\s+href="[^"]*"\s*\/>/,
+            `<link rel="canonical" href="${canonical}" />`
+          )
+          .replace(
+            /<meta\s+property="og:url"\s+content="[^"]*"\s*\/>/,
+            `<meta property="og:url" content="${canonical}" />`
+          )
+          .replace(
+            /<meta\s+property="og:title"[\s\S]*?\/>/,
+            `<meta property="og:title" content="${t}" />`
+          )
+          .replace(
+            /<meta\s+property="og:description"[\s\S]*?\/>/,
+            `<meta property="og:description" content="${d}" />`
+          )
+          .replace(
+            /<meta\s+name="twitter:title"[\s\S]*?\/>/,
+            `<meta name="twitter:title" content="${t}" />`
+          )
+          .replace(
+            /<meta\s+name="twitter:description"[\s\S]*?\/>/,
+            `<meta name="twitter:description" content="${d}" />`
+          )
+          .replace(/<h1>[\s\S]*?<\/h1>/, `<h1>${escapeHtmlAttr(spec.heading)}</h1>`)
+          .replace(
+            /(<h1>[\s\S]*?<\/h1>\s*)<p>[\s\S]*?<\/p>/,
+            `$1<p>${escapeHtmlAttr(spec.summary)}</p>`
+          );
+
+        const routeDir = path.resolve(outDir, spec.route);
+        fs.mkdirSync(routeDir, { recursive: true });
+        fs.writeFileSync(path.join(routeDir, 'index.html'), html, 'utf8');
+      }
+    },
+  };
+}
+
 const viteBase =
   (globalThis as { process?: { env?: Record<string, string | undefined> } })
     .process?.env?.VITE_BASE || '/';
@@ -550,6 +673,7 @@ export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
+    endfieldSeoRoutesPlugin(),
     ...(hasCloudflareConfig ? [cloudflare()] : [endfieldApiMiddleware()]),
   ],
   server: {

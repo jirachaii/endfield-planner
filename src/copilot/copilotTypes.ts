@@ -18,6 +18,8 @@ export type CopilotToolName =
   | 'get_upgrade_ladder'
   | 'compare_squad'
   | 'get_member_alternatives'
+  | 'optimize_dijiang'
+  | 'optimize_outposts'
   | 'update_roster'
   | 'update_operator_investment'
   | 'manage_squads_and_sync';

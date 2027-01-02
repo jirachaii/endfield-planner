@@ -742,3 +742,152 @@ export interface TimelineSimResult {
   samples: TimelineSamplePoint[];
   elapsedMs: number;
 }
+
+// ============================================================================
+// OMV DIJIANG SHIP BASE & REGIONAL OUTPOST LIAISON TYPES
+// ============================================================================
+
+export type DijiangRoomType = 'control_nexus' | 'mfg' | 'growth' | 'reception';
+export type DijiangRoomId = 'control_nexus' | 'mfg_1' | 'mfg_2' | 'growth' | 'reception';
+
+export type DijiangSkillEffectKind =
+  | 'mood_regen'
+  | 'mood_drop'
+  | 'mfg_op_exp'
+  | 'mfg_wpn_exp'
+  | 'grow_fungi'
+  | 'grow_plants'
+  | 'grow_minerals'
+  | 'clue_speed'
+  | 'clue_rate_up'
+  | 'unknown';
+
+export interface DijiangSkillTierRaw {
+  skillId: string;
+  level: 1 | 2;
+  postfix: string;
+  roomType: DijiangRoomType;
+  effectKind: DijiangSkillEffectKind;
+  value: number;
+  clueIndex?: number;
+  clueRateTier?: number;
+  breakStage: number;
+  goldCost: number;
+  name: string;
+  desc: string;
+}
+
+export interface DijiangOperatorSkillSlotRaw {
+  slotIndex: number;
+  tiers: DijiangSkillTierRaw[];
+}
+
+export interface DijiangClueRaw {
+  index: number;
+  id: string;
+  name: string;
+  fullName: string;
+  color: string;
+}
+
+export interface OutpostTagRef {
+  id: string;
+  name: string;
+}
+
+export interface OutpostSlotRaw {
+  id: string;
+  name: string;
+  desc: string;
+  requiredTags: OutpostTagRef[];
+  expBonus: number;
+  profitBonus: number;
+  speedBonus: number;
+}
+
+export interface OutpostRaw {
+  id: string;
+  name: string;
+  domainId: string;
+  region: string;
+  color: string;
+  slots: OutpostSlotRaw[];
+}
+
+export interface OperatorTagEntry {
+  id: string;
+  name: string;
+  category: 'faction' | 'hobby' | 'expertise';
+}
+
+export interface BaseGameData {
+  constants: {
+    maxMood: number;
+    baseMoodDropPerMin: number;
+    baseMoodRegenPerMin: number;
+    baseMfgRate: number;
+    opMfgRateBonus: number;
+    baseGrowRate: number;
+    opGrowRateBonus: number;
+    baseClueRate: number;
+    opClueRateBonus: number;
+    clueRateUpBonus: number[];
+  };
+  roomSlots: {
+    control_nexus: number[];
+    mfg: number[];
+    growth: number[];
+    reception: number[];
+  };
+  clues: DijiangClueRaw[];
+  operatorShipSkills: Record<string, DijiangOperatorSkillSlotRaw[]>;
+  outposts: OutpostRaw[];
+  operatorTags: Record<string, OperatorTagEntry[]>;
+}
+
+export type MfgTarget = 'op_exp' | 'wpn_exp';
+export type GrowthTarget = 'fungi' | 'plants' | 'minerals';
+export type ReceptionTarget =
+  | 'speed'
+  | 'clue_1'
+  | 'clue_2'
+  | 'clue_3'
+  | 'clue_4'
+  | 'clue_5'
+  | 'clue_6'
+  | 'clue_7';
+
+export type DijiangPriorityPreset = 'balanced' | 'mfg' | 'growth' | 'clues';
+export type DijiangSkillUnlockMode = 'by_level' | 'custom_nodes' | 'max_e4';
+export type DijiangShiftMode = 'two_shift_24h' | 'single_shift_peak';
+
+export interface DijiangSettings {
+  ownedOnly: boolean;
+  skillUnlockMode: DijiangSkillUnlockMode;
+  shiftMode: DijiangShiftMode;
+  priorityPreset: DijiangPriorityPreset;
+  roomLevels: {
+    control_nexus: number; // 1..5
+    mfg_1: number; // 1..3
+    mfg_2: number; // 0..3 (0 = not built yet)
+    growth: number; // 0..3
+    reception: number; // 0..3
+  };
+  mfg1Target: MfgTarget;
+  mfg2Target: MfgTarget;
+  growthTarget: GrowthTarget;
+  receptionTarget: ReceptionTarget;
+  /** Up to 6 operators pinned into Control Nexus (Shift A / B) to farm Trust regardless of buffs */
+  trustOperatorIds: string[];
+  /** Optional custom per-op unlocked tier map [slot0Level(0..2), slot1Level(0..2)] when skillUnlockMode === 'custom_nodes' */
+  customNodeUnlocks: Record<string, [number, number]>;
+}
+
+export interface OutpostSettings {
+  ownedOnly: boolean;
+  mode: 'max_stock_bills' | 'leveling_all';
+  /** Outpost IDs whose level is already maxed (Slot 1 Prosperity EXP ignored for those outposts) */
+  maxedOutpostIds: string[];
+  /** Regions unlocked by the player */
+  unlockedRegions: string[];
+}

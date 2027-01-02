@@ -7,6 +7,7 @@ const RAW_DIR = path.resolve(__dirname, '../raw-data/TableCfg');
 const ENKA_RAW_DIR = path.resolve(__dirname, '../raw-data/enka');
 const OUT_FILE = path.resolve(__dirname, '../src/data/game-data.json');
 const ENKA_OUT_FILE = path.resolve(__dirname, '../src/data/enka-id-map.json');
+const BASE_OUT_FILE = path.resolve(__dirname, '../src/data/base-data.json');
 fs.mkdirSync(path.dirname(OUT_FILE), { recursive: true });
 
 const loadSafe = (file) =>
@@ -741,4 +742,257 @@ if (enkaFiles.every((f) => fs.existsSync(path.join(ENKA_RAW_DIR, f)))) {
   });
 } else {
   console.warn('Skipped enka-id-map.json (raw-data/enka/*.json missing; run npm run fetch:data)');
+}
+
+// 6. Compile OMV Dijiang Ship Base & Regional Outpost Liaison Data (src/data/base-data.json)
+const baseRequiredFiles = [
+  'SpaceshipConst.json',
+  'SpaceshipControlCenterLvTable.json',
+  'SpaceshipManufacturingStationLvTable.json',
+  'SpaceshipGrowCabinLvTable.json',
+  'SpaceshipGuestRoomClueLvTable.json',
+  'SpaceshipCharSkillTable.json',
+  'SpaceshipSkillTable.json',
+  'SpaceshipClueDataTable.json',
+  'SettlementBasicDataTable.json',
+  'SettlementTagTable.json',
+  'DomainDataTable.json',
+  'CharacterTagTable.json',
+  'TagDataTable.json',
+];
+
+if (baseRequiredFiles.every((f) => fs.existsSync(path.join(RAW_DIR, f)))) {
+  const spConst = loadSafe('SpaceshipConst.json');
+  const spCtrlLv = loadSafe('SpaceshipControlCenterLvTable.json');
+  const spMfgLv = loadSafe('SpaceshipManufacturingStationLvTable.json');
+  const spGrowLv = loadSafe('SpaceshipGrowCabinLvTable.json');
+  const spGuestLv = loadSafe('SpaceshipGuestRoomClueLvTable.json');
+  const spCharSkills = loadSafe('SpaceshipCharSkillTable.json');
+  const spSkills = loadSafe('SpaceshipSkillTable.json');
+  const spClues = loadSafe('SpaceshipClueDataTable.json');
+  const stmBasic = loadSafe('SettlementBasicDataTable.json');
+  const stmTags = loadSafe('SettlementTagTable.json');
+  const domainsTbl = loadSafe('DomainDataTable.json');
+  const charTagTbl = loadSafe('CharacterTagTable.json');
+  const tagDataTbl = loadSafe('TagDataTable.json');
+
+  const ROOM_TYPE_MAP = {
+    0: 'control_nexus',
+    1: 'mfg',
+    2: 'growth',
+    5: 'reception',
+  };
+
+  const resolveTagName = (tagId) => {
+    const row = tagDataTbl[tagId];
+    return row ? cleanText(t(row.tagName ?? row.name)) || tagId : tagId;
+  };
+
+  const classifyEffect = (roomTypeNum, effectType, params) => {
+    const p0 = Number(params?.[0]?.valueFloatList?.[0] ?? params?.[0]?.valueStringList?.[0] ?? 0);
+    const p1 = String(params?.[1]?.valueIntList?.[0] ?? params?.[1]?.valueStringList?.[0] ?? '');
+    if (roomTypeNum === 0 && effectType === 0) {
+      return { effectKind: 'mood_regen', value: round4(p0) };
+    }
+    if ((roomTypeNum === 1 || roomTypeNum === 2 || roomTypeNum === 5) && effectType === 1) {
+      return { effectKind: 'mood_drop', value: round4(p0) };
+    }
+    if (roomTypeNum === 1 && effectType === 7) {
+      return {
+        effectKind: p1 === '2' ? 'mfg_wpn_exp' : 'mfg_op_exp',
+        value: round4(p0),
+      };
+    }
+    if (roomTypeNum === 2 && effectType === 3) {
+      const kind = p1 === '1' ? 'grow_fungi' : p1 === '2' ? 'grow_plants' : 'grow_minerals';
+      return { effectKind: kind, value: round4(p0) };
+    }
+    if (roomTypeNum === 5 && effectType === 4) {
+      return { effectKind: 'clue_speed', value: round4(p0) };
+    }
+    if (roomTypeNum === 5 && effectType === 6) {
+      const clueIdx = Math.round(Number(params?.[0]?.valueIntList?.[0] ?? params?.[0]?.valueStringList?.[0] ?? 1));
+      const rateTier = Math.round(Number(p1 || 1));
+      const rateList = spConst.collectClueXRateIncreaseList || [0.1, 0.15];
+      const bonus = round4(rateList[Math.max(0, rateTier - 1)] ?? 0.1);
+      return {
+        effectKind: 'clue_rate_up',
+        value: bonus,
+        clueIndex: clueIdx,
+        clueRateTier: rateTier,
+      };
+    }
+    return { effectKind: 'unknown', value: round4(p0) };
+  };
+
+  // Map CharGrowthTable nodeType === 5 (factorySkillNodeInfo) to breakStage & gold cost
+  const facNodeMeta = new Map();
+  for (const [cid, cg] of Object.entries(growth)) {
+    for (const node of Object.values(cg.talentNodeMap || {})) {
+      if (node.nodeType === 5 && node.factorySkillNodeInfo) {
+        const info = node.factorySkillNodeInfo;
+        const goldEntry = (node.requiredItem || []).find((r) => r.id === 'item_gold');
+        facNodeMeta.set(`${cid}:${info.index}:${info.level}`, {
+          breakStage: info.breakStage ?? 1,
+          goldCost: goldEntry?.count ?? 0,
+        });
+      }
+    }
+  }
+
+  const operatorShipSkills = {};
+  for (const op of operators) {
+    const entry = spCharSkills[op.id];
+    if (!entry || !Array.isArray(entry.skillList)) continue;
+    const bySlot = new Map();
+    for (const item of entry.skillList) {
+      const s = spSkills[item.skillId];
+      if (!s) continue;
+      const roomType = ROOM_TYPE_MAP[s.roomType];
+      if (!roomType) continue;
+      const eff = classifyEffect(s.roomType, s.effectType, s.parameters);
+      const slotIdx = item.skillIndex ?? 0;
+      const lv = s.level ?? 1;
+      const nodeMeta = facNodeMeta.get(`${op.id}:${slotIdx}:${lv}`) || {
+        breakStage: slotIdx === 0 ? (lv === 1 ? 1 : 3) : (lv === 1 ? 2 : 4),
+        goldCost: 0,
+      };
+      if (!bySlot.has(slotIdx)) bySlot.set(slotIdx, []);
+      bySlot.get(slotIdx).push({
+        skillId: s.id,
+        level: lv,
+        postfix: s.skillNamePostfix || '',
+        roomType,
+        effectKind: eff.effectKind,
+        value: eff.value,
+        ...(eff.clueIndex !== undefined ? { clueIndex: eff.clueIndex, clueRateTier: eff.clueRateTier } : {}),
+        breakStage: nodeMeta.breakStage,
+        goldCost: nodeMeta.goldCost,
+        name: cleanText(t(s.name)) || s.id,
+        desc: cleanText(t(s.desc)),
+      });
+    }
+    const slots = [...bySlot.entries()]
+      .sort((a, b) => a[0] - b[0])
+      .map(([slotIndex, tiers]) => ({
+        slotIndex,
+        tiers: tiers.sort((a, b) => a.level - b.level),
+      }));
+    if (slots.length > 0) {
+      operatorShipSkills[op.id] = slots;
+    }
+  }
+
+  const clues = Object.values(spClues)
+    .map((c) => {
+      const idx = Number(String(c.id || '').replace(/\D+/g, '')) || 0;
+      const rawName = cleanText(t(c.name));
+      return {
+        index: idx,
+        id: c.id,
+        name: rawName.replace(/^Clue:\s*/i, ''),
+        fullName: rawName,
+        color: c.color || 'f5c542',
+      };
+    })
+    .filter((c) => c.index >= 1 && c.index <= 7)
+    .sort((a, b) => a.index - b.index);
+
+  const outposts = Object.values(stmBasic)
+    .map((s) => {
+      const dom = domainsTbl[s.domainId];
+      const region = cleanText(t(dom?.domainName ?? dom?.name)) || s.domainId;
+      const slots = (s.wantTagIdGroup || [])
+        .map((tid) => {
+          const st = stmTags[tid];
+          if (!st) return null;
+          return {
+            id: tid,
+            name: cleanText(t(st.settlementTagName ?? st.name)) || tid,
+            desc: cleanText(t(st.desc)),
+            requiredTags: (st.enhanceCharTagId || []).map((cid) => ({
+              id: cid,
+              name: resolveTagName(cid),
+            })),
+            expBonus: st.enhanceExpProfitRate ?? 0,
+            profitBonus: st.enhanceMoneyProfitRate ?? 0,
+            speedBonus: st.enhanceMoneyProduceSpeedRate ?? 0,
+          };
+        })
+        .filter(Boolean);
+      return {
+        id: s.settlementId,
+        name: cleanText(t(s.settlementName ?? s.name)) || s.settlementId,
+        domainId: s.domainId,
+        region,
+        color: s.settlementColor || '07a7a7',
+        slots,
+      };
+    })
+    .sort((a, b) => a.domainId.localeCompare(b.domainId) || a.id.localeCompare(b.id));
+
+  const operatorTags = {};
+  for (const op of operators) {
+    const ct = charTagTbl[op.id];
+    if (!ct) continue;
+    const tags = [];
+    if (ct.blocTagId && !ct.blocTagId.endsWith('_secret')) {
+      tags.push({ id: ct.blocTagId, name: resolveTagName(ct.blocTagId), category: 'faction' });
+    }
+    for (const hid of ct.hobbyTagIds || []) {
+      if (!hid.endsWith('_secret')) {
+        tags.push({ id: hid, name: resolveTagName(hid), category: 'hobby' });
+      }
+    }
+    for (const eid of ct.expertTagIds || []) {
+      if (!eid.endsWith('_secret')) {
+        tags.push({ id: eid, name: resolveTagName(eid), category: 'expertise' });
+      }
+    }
+    operatorTags[op.id] = tags;
+  }
+
+  const baseData = {
+    constants: {
+      maxMood: spConst.maxPhysicalStrength ?? 10000,
+      baseMoodDropPerMin: spConst.basePhysicalStrengthCostRate ?? 12,
+      baseMoodRegenPerMin: spConst.basePhysicalStrengthRecoveryRate ?? 20,
+      baseMfgRate: spConst.defaultManufacturingStationProduceRate ?? 100,
+      opMfgRateBonus: spConst.baseManufacturingStationProduceRate ?? 40,
+      baseGrowRate: spConst.defaultGrowCabinProduceRate ?? 100,
+      opGrowRateBonus: spConst.baseGrowCabinProduceRate ?? 40,
+      baseClueRate: spConst.defaultGuestRoomClueCollectProduceRate ?? 0,
+      opClueRateBonus: spConst.spaceshipGuestRoomCharAddPointIncrease ?? 40,
+      clueRateUpBonus: (spConst.collectClueXRateIncreaseList || [0.1, 0.15]).map(round4),
+    },
+    roomSlots: {
+      control_nexus: Object.keys(spCtrlLv)
+        .sort((a, b) => Number(a) - Number(b))
+        .map((k) => spCtrlLv[k].stationMaxCount ?? 1),
+      mfg: Object.keys(spMfgLv)
+        .sort((a, b) => Number(a) - Number(b))
+        .map((k) => spMfgLv[k].stationMaxCount ?? 1),
+      growth: Object.keys(spGrowLv)
+        .sort((a, b) => Number(a) - Number(b))
+        .map((k) => spGrowLv[k].stationMaxCount ?? 1),
+      reception: Object.keys(spGuestLv)
+        .sort((a, b) => Number(a) - Number(b))
+        .map((k) => spGuestLv[k].stationMaxCount ?? 1),
+    },
+    clues,
+    operatorShipSkills,
+    outposts,
+    operatorTags,
+  };
+
+  fs.writeFileSync(BASE_OUT_FILE, JSON.stringify(baseData, null, 2) + '\n');
+  console.log('Compiled base-data.json:', {
+    shipSkillOperators: Object.keys(operatorShipSkills).length,
+    clues: clues.length,
+    outposts: outposts.length,
+    taggedOperators: Object.keys(operatorTags).length,
+    sizeKB: Math.round(fs.statSync(BASE_OUT_FILE).size / 1024),
+  });
+} else {
+  console.warn('Skipped base-data.json (Spaceship/Settlement raw tables missing; run npm run fetch:data)');
 }

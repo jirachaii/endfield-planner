@@ -24,7 +24,7 @@ test.describe('Multi-Viewport Responsive UI & Geometry Matrix', () => {
   });
 
   for (const vp of VIEWPORTS) {
-    test(`Viewport ${vp.name} (${vp.width}x${vp.height}) — all 4 tabs + key modals`, async ({ page }) => {
+    test(`Viewport ${vp.name} (${vp.width}x${vp.height}) — all 5 tabs + key modals`, async ({ page }) => {
       await page.setViewportSize({ width: vp.width, height: vp.height });
       await seedAccount(page);
       const wd = attachWatchdog(page);
@@ -107,6 +107,23 @@ test.describe('Multi-Viewport Responsive UI & Geometry Matrix', () => {
       await assertViewportGeometry(page, `${vp.name}:04-meta-data`, vp.width, {
         checkHeaderSingleRow: vp.checkSingleRowHeader,
       });
+
+      // 5. 05 BASE — OMV Dijiang Shifts + Outpost Liaisons
+      await page.getByRole('button', { name: /05 BASE/i }).click();
+      await expect(page.getByText(/DIJIANG PRIORITIES, ROOM TARGETS & TRUST LOCKS/i)).toBeVisible();
+      await assertCleanPage(page, wd, `${vp.name}:05-base-dijiang`);
+      await assertViewportGeometry(page, `${vp.name}:05-base-dijiang`, vp.width, {
+        checkHeaderSingleRow: vp.checkSingleRowHeader,
+      });
+      await page.screenshot({ path: path.join(GALLERY_DIR, `${vp.name}-05-base-dijiang.png`) });
+
+      await page.getByRole('button', { name: /02 \/\/ OUTPOST LIAISONS/i }).click();
+      await expect(page.getByText(/VALLEY IV OUTPOSTS/i)).toBeVisible();
+      await assertCleanPage(page, wd, `${vp.name}:05-base-outposts`);
+      await assertViewportGeometry(page, `${vp.name}:05-base-outposts`, vp.width, {
+        checkHeaderSingleRow: vp.checkSingleRowHeader,
+      });
+      await page.screenshot({ path: path.join(GALLERY_DIR, `${vp.name}-05-base-outposts.png`) });
     });
   }
 });

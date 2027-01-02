@@ -1,4 +1,10 @@
 import {
+  BASE_DATA,
+  formatHoursMinutes,
+  optimizeDijiang,
+} from '../engine/dijiangOptimizer';
+import { optimizeOutposts } from '../engine/outpostOptimizer';
+import {
   computeMemberAlternatives,
   computeUpgradeLadder,
   evaluateBaselineSquad,
@@ -21,12 +27,20 @@ import type {
   AccountSyncProfile,
   BaselineSquad,
   CustomGearOverride,
+  DijiangPriorityPreset,
+  DijiangSettings,
+  DijiangShiftMode,
+  DijiangSkillUnlockMode,
   GearArtifice,
   GearSlotKey,
+  GrowthTarget,
   LevelPreset,
+  MfgTarget,
   OperatorInvestment,
   OptimizerSettings,
+  OutpostSettings,
   PotentialMode,
+  ReceptionTarget,
   RoleMode,
   RosterPoolMode,
   SavedSquadPreset,
@@ -48,7 +62,14 @@ import {
   type RawCustomGearSlotInput,
 } from './nameResolver';
 
-export type PlannerTab = 'optimizer' | 'squad' | 'compare' | 'roster' | 'upgrades' | 'meta';
+export type PlannerTab =
+  | 'optimizer'
+  | 'squad'
+  | 'compare'
+  | 'roster'
+  | 'upgrades'
+  | 'meta'
+  | 'base';
 export type EnemyPreset = 'standard' | 'weak' | 'high_res' | 'high_def';
 
 export interface UndoStatePayload {
@@ -92,10 +113,17 @@ export interface CopilotPlannerSnapshot {
   activePresetId: string | null;
   lastSyncProfile: AccountSyncProfile | null;
   permissionMode: CopilotPermissionMode;
+  baseSubView: 'dijiang' | 'outposts';
+  dijiangSettings: DijiangSettings;
+  outpostSettings: OutpostSettings;
 }
 
 export interface CopilotDispatchActions {
   setTab: (tab: PlannerTab) => void;
+  setBaseSubView: (sub: 'dijiang' | 'outposts') => void;
+  setDijiangSettings: (next: DijiangSettings) => void;
+  setOutpostSettings: (next: OutpostSettings) => void;
+  triggerFionaSpotlight: () => void;
   setControlledId: (id: string) => void;
   setSelectedTeamId: (id: string) => void;
   setRoleMode: (mode: RoleMode) => void;
@@ -1315,13 +1343,15 @@ export async function executeCopilotCommand(
           targetTab !== 'compare' &&
           targetTab !== 'roster' &&
           targetTab !== 'upgrades' &&
-          targetTab !== 'meta'
+          targetTab !== 'meta' &&
+          targetTab !== 'base'
         ) {
           throw new Error(
-            'Invalid tab. Must be optimizer, squad, roster, meta (or legacy aliases compare, upgrades).'
+            'Invalid tab. Must be optimizer, squad, roster, meta, base (or legacy aliases compare, upgrades).'
           );
         }
         actions.setTab(targetTab);
+        actions.triggerFionaSpotlight();
         actions.emitFiona({
           mood: 'info',
           headline: `TERMINAL VIEW · ${targetTab.toUpperCase()}`,
@@ -1532,6 +1562,239 @@ export async function executeCopilotCommand(
       throw new Error(
         `Unknown action "${action}". Expected set_baseline, save_preset, load_preset, delete_preset, switch_tab, or sync_enka.`
       );
+    }
+
+    case 'optimize_dijiang': {
+      const cur = snap.dijiangSettings;
+      const next: DijiangSettings = {
+        ...cur,
+        roomLevels: { ...cur.roomLevels },
+        trustOperatorIds: [...cur.trustOperatorIds],
+        customNodeUnlocks: { ...cur.customNodeUnlocks },
+      };
+
+      if (typeof args.ownedOnly === 'boolean') next.ownedOnly = args.ownedOnly;
+      if (
+        args.priority === 'balanced' ||
+        args.priority === 'mfg' ||
+        args.priority === 'growth' ||
+        args.priority === 'clues'
+      ) {
+        next.priorityPreset = args.priority as DijiangPriorityPreset;
+      }
+      if (args.shiftMode === 'two_shift_24h' || args.shiftMode === 'single_shift_peak') {
+        next.shiftMode = args.shiftMode as DijiangShiftMode;
+      }
+      if (
+        args.skillUnlockMode === 'by_level' ||
+        args.skillUnlockMode === 'custom_nodes' ||
+        args.skillUnlockMode === 'max_e4'
+      ) {
+        next.skillUnlockMode = args.skillUnlockMode as DijiangSkillUnlockMode;
+      }
+      if (args.mfg1Target === 'op_exp' || args.mfg1Target === 'wpn_exp') {
+        next.mfg1Target = args.mfg1Target as MfgTarget;
+      }
+      if (args.mfg2Target === 'op_exp' || args.mfg2Target === 'wpn_exp') {
+        next.mfg2Target = args.mfg2Target as MfgTarget;
+      }
+      if (
+        args.growthTarget === 'fungi' ||
+        args.growthTarget === 'plants' ||
+        args.growthTarget === 'minerals'
+      ) {
+        next.growthTarget = args.growthTarget as GrowthTarget;
+      }
+      if (
+        typeof args.receptionTarget === 'string' &&
+        (args.receptionTarget === 'speed' || /^clue_[1-7]$/.test(args.receptionTarget))
+      ) {
+        next.receptionTarget = args.receptionTarget as ReceptionTarget;
+      }
+      if (Array.isArray(args.trustOperators)) {
+        const resolvedTrust: string[] = [];
+        for (const rawOp of args.trustOperators) {
+          const op = resolveOperatorInput(String(rawOp ?? ''));
+          if (op && BASE_DATA.operatorShipSkills[op.id] && !resolvedTrust.includes(op.id)) {
+            resolvedTrust.push(op.id);
+          }
+        }
+        next.trustOperatorIds = resolvedTrust.slice(0, 6);
+      }
+      const rawLevels = asRecord(args.roomLevels);
+      if (rawLevels) {
+        if (rawLevels.control_nexus !== undefined) {
+          next.roomLevels.control_nexus = clampInt(rawLevels.control_nexus, 1, 5, next.roomLevels.control_nexus);
+        }
+        if (rawLevels.mfg_1 !== undefined) {
+          next.roomLevels.mfg_1 = clampInt(rawLevels.mfg_1, 0, 3, next.roomLevels.mfg_1);
+        }
+        if (rawLevels.mfg_2 !== undefined) {
+          next.roomLevels.mfg_2 = clampInt(rawLevels.mfg_2, 0, 3, next.roomLevels.mfg_2);
+        }
+        if (rawLevels.growth !== undefined) {
+          next.roomLevels.growth = clampInt(rawLevels.growth, 0, 3, next.roomLevels.growth);
+        }
+        if (rawLevels.reception !== undefined) {
+          next.roomLevels.reception = clampInt(rawLevels.reception, 0, 3, next.roomLevels.reception);
+        }
+      }
+
+      const plan = optimizeDijiang(next, snap.ownedOperators, snap.operatorInvestments);
+      const navigateToTab = args.navigateToTab !== false;
+      actions.setDijiangSettings(next);
+      if (navigateToTab) {
+        actions.setTab('base');
+        actions.setBaseSubView('dijiang');
+        actions.triggerFionaSpotlight();
+      }
+
+      const trustNames = next.trustOperatorIds.map((id) => OPERATORS_BY_ID.get(id)?.name ?? id);
+      const diffs: FionaDiffChip[] = [
+        { label: `AVG PROD ${plan.avgProductionEfficiencyPct}%`, tone: 'yellow' },
+        { label: `REGEN ${plan.avgNexusMoodRegenPctPerHr}%/HR`, tone: 'cyan' },
+      ];
+      if (trustNames.length > 0) {
+        diffs.push({ label: `TRUST: ${trustNames.join(', ')}`, tone: 'ok' });
+      }
+
+      actions.emitFiona({
+        mood: 'optimizer',
+        headline: 'OMV DIJIANG SHIFTS OPTIMIZED',
+        message:
+          trustNames.length > 0
+            ? `Optimized all 5 cabins (${plan.avgProductionEfficiencyPct}% avg prod) with ${trustNames.join(', ')} locked in Control Nexus for Trust, Endmin!`
+            : `Optimized all 5 Dijiang cabins (${plan.avgProductionEfficiencyPct}% avg 24h prod, ${formatHoursMinutes(plan.fullRecoveryHours)} full rest), Endmin!`,
+        diffs,
+        tool: 'optimize_dijiang',
+        logSummary: `Optimized Dijiang (${next.priorityPreset}, ${plan.avgProductionEfficiencyPct}% avg prod)`,
+      });
+
+      return {
+        settings: next,
+        summary: {
+          avgProductionEfficiencyPct: plan.avgProductionEfficiencyPct,
+          totalMfgEfficiencyPct: plan.totalMfgEfficiencyPct,
+          growthEfficiencyPct: plan.growthEfficiencyPct,
+          receptionEfficiencyPct: plan.receptionEfficiencyPct,
+          avgNexusMoodRegenPctPerHr: plan.avgNexusMoodRegenPctPerHr,
+          fullRecoveryTime: formatHoursMinutes(plan.fullRecoveryHours),
+          assignedTotalCount: plan.assignedTotalCount,
+          capacityTotalCount: plan.capacityTotalCount,
+        },
+        rooms: plan.rooms.map((r) => ({
+          room: r.label,
+          level: r.level,
+          target: r.targetLabel,
+          effective24hEfficiencyPct: r.effective24hEfficiencyPct,
+          isSustainable24h: r.isSustainable24h,
+          shiftA: {
+            window: r.shiftAWindow,
+            hours: r.shiftAHours,
+            efficiencyPct: r.shiftA.efficiencyPct,
+            estWorkTime: formatHoursMinutes(r.shiftA.maxWorkHours),
+            operators: r.shiftA.operatorDetails.map((o) => ({
+              name: o.name,
+              trustLocked: o.isTrustLocked,
+              skill: o.matchingSkill ? `${o.matchingSkill.name} ${o.matchingSkill.postfix}` : null,
+            })),
+          },
+          shiftB: {
+            window: r.shiftBWindow,
+            hours: r.shiftBHours,
+            efficiencyPct: r.shiftB.efficiencyPct,
+            estWorkTime: formatHoursMinutes(r.shiftB.maxWorkHours),
+            operators: r.shiftB.operatorDetails.map((o) => ({
+              name: o.name,
+              trustLocked: o.isTrustLocked,
+              skill: o.matchingSkill ? `${o.matchingSkill.name} ${o.matchingSkill.postfix}` : null,
+            })),
+          },
+        })),
+        topUnlockRecommendations: plan.unlockRecommendations.slice(0, 4).map((u) => ({
+          operator: u.operatorName,
+          room: u.roomLabel,
+          skill: u.impactSummary,
+          readyNow: !u.needsPromotion,
+        })),
+      };
+    }
+
+    case 'optimize_outposts': {
+      const cur = snap.outpostSettings;
+      const next: OutpostSettings = {
+        ...cur,
+        maxedOutpostIds: [...cur.maxedOutpostIds],
+        unlockedRegions: [...cur.unlockedRegions],
+      };
+
+      if (typeof args.ownedOnly === 'boolean') next.ownedOnly = args.ownedOnly;
+      if (args.mode === 'max_stock_bills' || args.mode === 'leveling_all') {
+        next.mode = args.mode;
+      }
+      if (Array.isArray(args.unlockedRegions)) {
+        const valid = args.unlockedRegions.filter(
+          (r): r is string => r === 'Valley IV' || r === 'Wuling'
+        );
+        if (valid.length > 0) next.unlockedRegions = valid;
+      }
+      if (Array.isArray(args.maxedOutposts)) {
+        const matchedIds: string[] = [];
+        for (const rawName of args.maxedOutposts) {
+          const q = String(rawName ?? '').trim().toLowerCase();
+          const hit = BASE_DATA.outposts.find(
+            (o) => o.id.toLowerCase() === q || o.name.toLowerCase().includes(q)
+          );
+          if (hit && !matchedIds.includes(hit.id)) matchedIds.push(hit.id);
+        }
+        next.maxedOutpostIds = matchedIds;
+      }
+
+      const plan = optimizeOutposts(next, snap.ownedOperators);
+      const navigateToTab = args.navigateToTab !== false;
+      actions.setOutpostSettings(next);
+      if (navigateToTab) {
+        actions.setTab('base');
+        actions.setBaseSubView('outposts');
+        actions.triggerFionaSpotlight();
+      }
+
+      actions.emitFiona({
+        mood: 'optimizer',
+        headline: 'OUTPOST LIAISONS OPTIMIZED',
+        message: `Assigned optimal liaisons across ${plan.assignments.length} outposts (+${plan.totalProfitBonusPct}% Stock Bills, +${plan.totalSpeedBonusPct}% Order Speed), Endmin!`,
+        diffs: [
+          { label: `${plan.totalMatchedSlots}/${plan.maxPossibleSlots} SLOTS`, tone: 'yellow' },
+          { label: `+${plan.totalProfitBonusPct}% BILLS`, tone: 'ok' },
+          { label: `+${plan.totalSpeedBonusPct}% SPEED`, tone: 'cyan' },
+        ],
+        tool: 'optimize_outposts',
+        logSummary: `Optimized ${plan.assignments.length} outposts (+${plan.totalProfitBonusPct}% Bills)`,
+      });
+
+      return {
+        settings: next,
+        summary: {
+          totalMatchedSlots: plan.totalMatchedSlots,
+          maxPossibleSlots: plan.maxPossibleSlots,
+          totalProfitBonusPct: plan.totalProfitBonusPct,
+          totalSpeedBonusPct: plan.totalSpeedBonusPct,
+          totalExpBonusPct: plan.totalExpBonusPct,
+        },
+        assignments: plan.assignments.map((a) => ({
+          region: a.outpost.region,
+          outpost: a.outpost.name,
+          isMaxed: a.isMaxed,
+          liaison: a.assigned?.operatorName ?? null,
+          matchedSlots: a.assigned?.activeMatchedCount ?? 0,
+          profitBonusPct: a.assigned?.profitBonusPct ?? 0,
+          speedBonusPct: a.assigned?.speedBonusPct ?? 0,
+          expBonusPct: a.isMaxed ? 0 : (a.assigned?.expBonusPct ?? 0),
+          matchedTraits: (a.assigned?.slotMatches ?? [])
+            .filter((sm) => sm.matched && !sm.ignoredBecauseMaxed)
+            .map((sm) => `${sm.slot.name} (${sm.matchedTagName})`),
+        })),
+      };
     }
   }
 }

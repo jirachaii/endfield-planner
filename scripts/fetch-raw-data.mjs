@@ -45,6 +45,20 @@ const FILES = [
   'GlobalConst.json',
   'ItemTable.json',
   'I18nTextTable_EN.json',
+  // OMV Dijiang Ship Base & Regional Outpost Liaison tables
+  'SpaceshipConst.json',
+  'SpaceshipRoomTypeTable.json',
+  'SpaceshipControlCenterLvTable.json',
+  'SpaceshipManufacturingStationLvTable.json',
+  'SpaceshipGrowCabinLvTable.json',
+  'SpaceshipGuestRoomClueLvTable.json',
+  'SpaceshipCharSkillTable.json',
+  'SpaceshipSkillTable.json',
+  'SpaceshipClueDataTable.json',
+  'SettlementBasicDataTable.json',
+  'SettlementTagTable.json',
+  'DomainDataTable.json',
+  'TagDataTable.json',
 ];
 
 const ENKA_FILES = ['avatars.json', 'weapons.json', 'equips.json', 'gems.json'];

@@ -1,0 +1,3504 @@
+{
+  "constants": {
+    "maxMood": 10000,
+    "baseMoodDropPerMin": 12,
+    "baseMoodRegenPerMin": 20,
+    "baseMfgRate": 100,
+    "opMfgRateBonus": 40,
+    "baseGrowRate": 100,
+    "opGrowRateBonus": 40,
+    "baseClueRate": 0,
+    "opClueRateBonus": 40,
+    "clueRateUpBonus": [
+      0.1,
+      0.15
+    ]
+  },
+  "roomSlots": {
+    "control_nexus": [
+      1,
+      2,
+      3,
+      3,
+      3
+    ],
+    "mfg": [
+      1,
+      2,
+      3
+    ],
+    "growth": [
+      1,
+      2,
+      3
+    ],
+    "reception": [
+      1,
+      2,
+      3
+    ]
+  },
+  "clues": [
+    {
+      "index": 1,
+      "id": "clue_1",
+      "name": "UWST",
+      "fullName": "Clue: UWST",
+      "color": "5A8F8F"
+    },
+    {
+      "index": 2,
+      "id": "clue_2",
+      "name": "TGCC",
+      "fullName": "Clue: TGCC",
+      "color": "92A1A5"
+    },
+    {
+      "index": 3,
+      "id": "clue_3",
+      "name": "HAS",
+      "fullName": "Clue: HAS",
+      "color": "A4D3A6"
+    },
+    {
+      "index": 4,
+      "id": "clue_4",
+      "name": "Order of Steel Oath",
+      "fullName": "Clue: Order of Steel Oath",
+      "color": "8A9499"
+    },
+    {
+      "index": 5,
+      "id": "clue_5",
+      "name": "Cabal of Tranquility",
+      "fullName": "Clue: Cabal of Tranquility",
+      "color": "8B81F2"
+    },
+    {
+      "index": 6,
+      "id": "clue_6",
+      "name": "Hannabit Circuit",
+      "fullName": "Clue: Hannabit Circuit",
+      "color": "67BDD2"
+    },
+    {
+      "index": 7,
+      "id": "clue_7",
+      "name": "Seš'qa",
+      "fullName": "Clue: Seš'qa",
+      "color": "7A2929"
+    }
+  ],
+  "operatorShipSkills": {
+    "chr_0032_lizhiyan": [
+      {
+        "slotIndex": 0,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0032_lizhiyan_1_1",
+            "level": 1,
+            "postfix": "β",
+            "roomType": "growth",
+            "effectKind": "grow_minerals",
+            "value": 0.2,
+            "breakStage": 1,
+            "goldCost": 1600,
+            "name": "Pluck the Mountain, Boil the Sea β",
+            "desc": "Assign to Growth Chamber to grant rare mineral growth rate +20%"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0032_lizhiyan_1_2",
+            "level": 2,
+            "postfix": "γ",
+            "roomType": "growth",
+            "effectKind": "grow_minerals",
+            "value": 0.3,
+            "breakStage": 3,
+            "goldCost": 8000,
+            "name": "Pluck the Mountain, Boil the Sea γ",
+            "desc": "Assign to Growth Chamber to grant rare mineral growth rate +30%"
+          }
+        ]
+      },
+      {
+        "slotIndex": 1,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0032_lizhiyan_2_1",
+            "level": 1,
+            "postfix": "β",
+            "roomType": "growth",
+            "effectKind": "grow_plants",
+            "value": 0.2,
+            "breakStage": 2,
+            "goldCost": 3000,
+            "name": "Botanophile β",
+            "desc": "Assign to Growth Chamber to grant vitrified plant growth rate +20%"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0032_lizhiyan_2_2",
+            "level": 2,
+            "postfix": "γ",
+            "roomType": "growth",
+            "effectKind": "grow_plants",
+            "value": 0.3,
+            "breakStage": 4,
+            "goldCost": 20000,
+            "name": "Botanophile γ",
+            "desc": "Assign to Growth Chamber to grant vitrified plant growth rate +30%"
+          }
+        ]
+      }
+    ],
+    "chr_0025_ardelia": [
+      {
+        "slotIndex": 0,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0025_ardelia_1_1",
+            "level": 1,
+            "postfix": "β",
+            "roomType": "reception",
+            "effectKind": "clue_speed",
+            "value": 0.2,
+            "breakStage": 1,
+            "goldCost": 1600,
+            "name": "Tales of the Land β",
+            "desc": "Assign to Reception Room to grant operator clue collecting efficiency +20%"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0025_ardelia_1_2",
+            "level": 2,
+            "postfix": "γ",
+            "roomType": "reception",
+            "effectKind": "clue_speed",
+            "value": 0.3,
+            "breakStage": 3,
+            "goldCost": 8000,
+            "name": "Tales of the Land γ",
+            "desc": "Assign to Reception Room to grant operator clue collecting efficiency +30%"
+          }
+        ]
+      },
+      {
+        "slotIndex": 1,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0025_ardelia_2_1",
+            "level": 1,
+            "postfix": "β",
+            "roomType": "reception",
+            "effectKind": "mood_drop",
+            "value": 0.14,
+            "breakStage": 2,
+            "goldCost": 3000,
+            "name": "Mr. Dolly's Game β",
+            "desc": "Assign to Reception Room to slow Mood Drop of all operators in it by 14%"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0025_ardelia_2_2",
+            "level": 2,
+            "postfix": "γ",
+            "roomType": "reception",
+            "effectKind": "mood_drop",
+            "value": 0.18,
+            "breakStage": 4,
+            "goldCost": 20000,
+            "name": "Mr. Dolly's Game γ",
+            "desc": "Assign to Reception Room to slow Mood Drop of all operators in it by 18%"
+          }
+        ]
+      }
+    ],
+    "chr_0037_minghe": [
+      {
+        "slotIndex": 0,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0037_minghe_1_1",
+            "level": 1,
+            "postfix": "β",
+            "roomType": "mfg",
+            "effectKind": "mfg_op_exp",
+            "value": 0.2,
+            "breakStage": 1,
+            "goldCost": 1600,
+            "name": "Axiom of Combat β",
+            "desc": "Assign to Manufacturing Cabin to grant operator EXP material production efficiency +20%"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0037_minghe_1_2",
+            "level": 2,
+            "postfix": "γ",
+            "roomType": "mfg",
+            "effectKind": "mfg_op_exp",
+            "value": 0.3,
+            "breakStage": 3,
+            "goldCost": 8000,
+            "name": "Axiom of Combat γ",
+            "desc": "Assign to Manufacturing Cabin to grant operator EXP material production efficiency +30%"
+          }
+        ]
+      },
+      {
+        "slotIndex": 1,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0037_minghe_2_1",
+            "level": 1,
+            "postfix": "β",
+            "roomType": "mfg",
+            "effectKind": "mood_drop",
+            "value": 0.14,
+            "breakStage": 2,
+            "goldCost": 3000,
+            "name": "Tools of Momentum β",
+            "desc": "Assign to Manufacturing Cabin to slow Mood Drop of all operators in it by 14%"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0037_minghe_2_2",
+            "level": 2,
+            "postfix": "γ",
+            "roomType": "mfg",
+            "effectKind": "mood_drop",
+            "value": 0.18,
+            "breakStage": 4,
+            "goldCost": 20000,
+            "name": "Tools of Momentum γ",
+            "desc": "Assign to Manufacturing Cabin to slow Mood Drop of all operators in it by 18%"
+          }
+        ]
+      }
+    ],
+    "chr_0033_camille": [
+      {
+        "slotIndex": 0,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0033_camille_1_1",
+            "level": 1,
+            "postfix": "β",
+            "roomType": "growth",
+            "effectKind": "grow_plants",
+            "value": 0.2,
+            "breakStage": 1,
+            "goldCost": 1600,
+            "name": "Hemo-Vitreography β",
+            "desc": "Assign to Growth Chamber to grant vitrified plant growth rate +20%"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0033_camille_1_2",
+            "level": 2,
+            "postfix": "γ",
+            "roomType": "growth",
+            "effectKind": "grow_plants",
+            "value": 0.3,
+            "breakStage": 3,
+            "goldCost": 8000,
+            "name": "Hemo-Vitreography γ",
+            "desc": "Assign to Growth Chamber to grant vitrified plant growth rate +30%"
+          }
+        ]
+      },
+      {
+        "slotIndex": 1,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0033_camille_2_1",
+            "level": 1,
+            "postfix": "β",
+            "roomType": "mfg",
+            "effectKind": "mfg_op_exp",
+            "value": 0.2,
+            "breakStage": 2,
+            "goldCost": 3000,
+            "name": "Agaš'mekanaz's Manual β",
+            "desc": "Assign to Manufacturing Cabin to grant operator EXP material production efficiency +20%"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0033_camille_2_2",
+            "level": 2,
+            "postfix": "γ",
+            "roomType": "mfg",
+            "effectKind": "mfg_op_exp",
+            "value": 0.3,
+            "breakStage": 4,
+            "goldCost": 20000,
+            "name": "Agaš'mekanaz's Manual γ",
+            "desc": "Assign to Manufacturing Cabin to grant operator EXP material production efficiency +30%"
+          }
+        ]
+      }
+    ],
+    "chr_0009_azrila": [
+      {
+        "slotIndex": 0,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0009_azrila_1_1",
+            "level": 1,
+            "postfix": "β",
+            "roomType": "mfg",
+            "effectKind": "mfg_op_exp",
+            "value": 0.2,
+            "breakStage": 1,
+            "goldCost": 1600,
+            "name": "Special Northern Training β",
+            "desc": "Assign to Manufacturing Cabin to grant operator EXP material production efficiency +20%"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0009_azrila_1_2",
+            "level": 2,
+            "postfix": "γ",
+            "roomType": "mfg",
+            "effectKind": "mfg_op_exp",
+            "value": 0.3,
+            "breakStage": 3,
+            "goldCost": 8000,
+            "name": "Special Northern Training γ",
+            "desc": "Assign to Manufacturing Cabin to grant operator EXP material production efficiency +30%"
+          }
+        ]
+      },
+      {
+        "slotIndex": 1,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0009_azrila_2_1",
+            "level": 1,
+            "postfix": "α",
+            "roomType": "reception",
+            "effectKind": "clue_rate_up",
+            "value": 0.1,
+            "clueIndex": 4,
+            "clueRateTier": 1,
+            "breakStage": 2,
+            "goldCost": 3000,
+            "name": "Keepers of the Banner α",
+            "desc": "Assign to Reception Room to grant operators a small Clue 4 Rate-UP: Order of Steel Oath (activates upon assignment; effects of the same type cannot stack)"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0009_azrila_2_2",
+            "level": 2,
+            "postfix": "β",
+            "roomType": "reception",
+            "effectKind": "clue_rate_up",
+            "value": 0.15,
+            "clueIndex": 4,
+            "clueRateTier": 2,
+            "breakStage": 4,
+            "goldCost": 20000,
+            "name": "Keepers of the Banner β",
+            "desc": "Assign to Reception Room to grant operators Clue 4 Rate-UP: Order of Steel Oath (activates upon assignment; effects of the same type cannot stack)"
+          }
+        ]
+      }
+    ],
+    "chr_0013_aglina": [
+      {
+        "slotIndex": 0,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0013_aglina_1_1",
+            "level": 1,
+            "postfix": "β",
+            "roomType": "mfg",
+            "effectKind": "mood_drop",
+            "value": 0.14,
+            "breakStage": 1,
+            "goldCost": 1600,
+            "name": "Messengerial Processing β",
+            "desc": "Assign to Manufacturing Cabin to slow Mood Drop of all operators in it by 14%"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0013_aglina_1_2",
+            "level": 2,
+            "postfix": "γ",
+            "roomType": "mfg",
+            "effectKind": "mood_drop",
+            "value": 0.18,
+            "breakStage": 3,
+            "goldCost": 8000,
+            "name": "Messengerial Processing γ",
+            "desc": "Assign to Manufacturing Cabin to slow Mood Drop of all operators in it by 18%"
+          }
+        ]
+      },
+      {
+        "slotIndex": 1,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0013_aglina_2_1",
+            "level": 1,
+            "postfix": "β",
+            "roomType": "mfg",
+            "effectKind": "mfg_wpn_exp",
+            "value": 0.2,
+            "breakStage": 2,
+            "goldCost": 3000,
+            "name": "Messengerial Arms Mastery β",
+            "desc": "Assign to Manufacturing Cabin to grant weapon EXP material production efficiency +20%"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0013_aglina_2_2",
+            "level": 2,
+            "postfix": "γ",
+            "roomType": "mfg",
+            "effectKind": "mfg_wpn_exp",
+            "value": 0.3,
+            "breakStage": 4,
+            "goldCost": 20000,
+            "name": "Messengerial Arms Mastery γ",
+            "desc": "Assign to Manufacturing Cabin to grant weapon EXP material production efficiency +30%"
+          }
+        ]
+      }
+    ],
+    "chr_0040_sweetpie": [
+      {
+        "slotIndex": 0,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0040_sweetpie_1_1",
+            "level": 1,
+            "postfix": "β",
+            "roomType": "mfg",
+            "effectKind": "mfg_wpn_exp",
+            "value": 0.2,
+            "breakStage": 1,
+            "goldCost": 1600,
+            "name": "Truly Wild Smithing β",
+            "desc": "Assign to Manufacturing Cabin to grant weapon EXP material production efficiency +20%"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0040_sweetpie_1_2",
+            "level": 2,
+            "postfix": "γ",
+            "roomType": "mfg",
+            "effectKind": "mfg_wpn_exp",
+            "value": 0.3,
+            "breakStage": 3,
+            "goldCost": 8000,
+            "name": "Truly Wild Smithing γ",
+            "desc": "Assign to Manufacturing Cabin to grant weapon EXP material production efficiency +30%"
+          }
+        ]
+      },
+      {
+        "slotIndex": 1,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0040_sweetpie_2_1",
+            "level": 1,
+            "postfix": "β",
+            "roomType": "mfg",
+            "effectKind": "mood_drop",
+            "value": 0.14,
+            "breakStage": 2,
+            "goldCost": 3000,
+            "name": "Honey Waffle Break β",
+            "desc": "Assign to Manufacturing Cabin to slow Mood Drop of all operators in it by 14%"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0040_sweetpie_2_2",
+            "level": 2,
+            "postfix": "γ",
+            "roomType": "mfg",
+            "effectKind": "mood_drop",
+            "value": 0.18,
+            "breakStage": 4,
+            "goldCost": 20000,
+            "name": "Honey Waffle Break γ",
+            "desc": "Assign to Manufacturing Cabin to slow Mood Drop of all operators in it by 18%"
+          }
+        ]
+      }
+    ],
+    "chr_0016_laevat": [
+      {
+        "slotIndex": 0,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0016_laevat_1_1",
+            "level": 1,
+            "postfix": "β",
+            "roomType": "mfg",
+            "effectKind": "mfg_op_exp",
+            "value": 0.2,
+            "breakStage": 1,
+            "goldCost": 1600,
+            "name": "Memory Crucible β",
+            "desc": "Assign to Manufacturing Cabin to grant operator EXP material production efficiency +20%"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0016_laevat_1_2",
+            "level": 2,
+            "postfix": "γ",
+            "roomType": "mfg",
+            "effectKind": "mfg_op_exp",
+            "value": 0.3,
+            "breakStage": 3,
+            "goldCost": 8000,
+            "name": "Memory Crucible γ",
+            "desc": "Assign to Manufacturing Cabin to grant operator EXP material production efficiency +30%"
+          }
+        ]
+      },
+      {
+        "slotIndex": 1,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0016_laevat_2_1",
+            "level": 1,
+            "postfix": "β",
+            "roomType": "mfg",
+            "effectKind": "mood_drop",
+            "value": 0.14,
+            "breakStage": 2,
+            "goldCost": 3000,
+            "name": "Undying Flames β",
+            "desc": "Assign to Manufacturing Cabin to slow Mood Drop of all operators in it by 14%"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0016_laevat_2_2",
+            "level": 2,
+            "postfix": "γ",
+            "roomType": "mfg",
+            "effectKind": "mood_drop",
+            "value": 0.18,
+            "breakStage": 4,
+            "goldCost": 20000,
+            "name": "Undying Flames γ",
+            "desc": "Assign to Manufacturing Cabin to slow Mood Drop of all operators in it by 18%"
+          }
+        ]
+      }
+    ],
+    "chr_0026_lastrite": [
+      {
+        "slotIndex": 0,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0026_lastrite_1_1",
+            "level": 1,
+            "postfix": "β",
+            "roomType": "growth",
+            "effectKind": "grow_plants",
+            "value": 0.2,
+            "breakStage": 1,
+            "goldCost": 1600,
+            "name": "Cemetery Gardening β",
+            "desc": "Assign to Growth Chamber to grant vitrified plant growth rate +20%"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0026_lastrite_1_2",
+            "level": 2,
+            "postfix": "γ",
+            "roomType": "growth",
+            "effectKind": "grow_plants",
+            "value": 0.3,
+            "breakStage": 3,
+            "goldCost": 8000,
+            "name": "Cemetery Gardening γ",
+            "desc": "Assign to Growth Chamber to grant vitrified plant growth rate +30%"
+          }
+        ]
+      },
+      {
+        "slotIndex": 1,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0026_lastrite_2_1",
+            "level": 1,
+            "postfix": "α",
+            "roomType": "reception",
+            "effectKind": "clue_rate_up",
+            "value": 0.1,
+            "clueIndex": 7,
+            "clueRateTier": 1,
+            "breakStage": 2,
+            "goldCost": 3000,
+            "name": "Fame of the Royal Courts α",
+            "desc": "Assign to Reception Room to grant operators a small Clue 7 Rate-UP: Seš'qa (activates upon assignment; effects of the same type cannot stack)"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0026_lastrite_2_2",
+            "level": 2,
+            "postfix": "β",
+            "roomType": "reception",
+            "effectKind": "clue_rate_up",
+            "value": 0.15,
+            "clueIndex": 7,
+            "clueRateTier": 2,
+            "breakStage": 4,
+            "goldCost": 20000,
+            "name": "Fame of the Royal Courts β",
+            "desc": "Assign to Reception Room to grant operators Clue 7 Rate-UP: Seš'qa (activates upon assignment; effects of the same type cannot stack)"
+          }
+        ]
+      }
+    ],
+    "chr_0015_lifeng": [
+      {
+        "slotIndex": 0,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0015_lifeng_1_1",
+            "level": 1,
+            "postfix": "β",
+            "roomType": "control_nexus",
+            "effectKind": "mood_regen",
+            "value": 0.12,
+            "breakStage": 1,
+            "goldCost": 1600,
+            "name": "Youthful Ambition β",
+            "desc": "Assign to Control Nexus to grant all operators' Mood Regen +12%"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0015_lifeng_1_2",
+            "level": 2,
+            "postfix": "γ",
+            "roomType": "control_nexus",
+            "effectKind": "mood_regen",
+            "value": 0.16,
+            "breakStage": 3,
+            "goldCost": 8000,
+            "name": "Youthful Ambition γ",
+            "desc": "Assign to Control Nexus to grant all operators' Mood Regen +16%"
+          }
+        ]
+      },
+      {
+        "slotIndex": 1,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0015_lifeng_2_1",
+            "level": 1,
+            "postfix": "α",
+            "roomType": "reception",
+            "effectKind": "clue_rate_up",
+            "value": 0.1,
+            "clueIndex": 3,
+            "clueRateTier": 1,
+            "breakStage": 2,
+            "goldCost": 3000,
+            "name": "Laddie Reliable α",
+            "desc": "Assign to Reception Room to grant operators a small Clue 3 Rate-UP: HAS (activates upon assignment; effects of the same type cannot stack)"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0015_lifeng_2_2",
+            "level": 2,
+            "postfix": "β",
+            "roomType": "reception",
+            "effectKind": "clue_rate_up",
+            "value": 0.15,
+            "clueIndex": 3,
+            "clueRateTier": 2,
+            "breakStage": 4,
+            "goldCost": 20000,
+            "name": "Laddie Reliable β",
+            "desc": "Assign to Reception Room to grant operators Clue 3 Rate-UP: HAS (activates upon assignment; effects of the same type cannot stack)"
+          }
+        ]
+      }
+    ],
+    "chr_0035_liino": [
+      {
+        "slotIndex": 0,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0035_liino_1_1",
+            "level": 1,
+            "postfix": "β",
+            "roomType": "reception",
+            "effectKind": "mood_drop",
+            "value": 0.14,
+            "breakStage": 1,
+            "goldCost": 1600,
+            "name": "Idol Passion β",
+            "desc": "Assign to Reception Room to slow Mood Drop of all operators in it by 14%"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0035_liino_1_2",
+            "level": 2,
+            "postfix": "γ",
+            "roomType": "reception",
+            "effectKind": "mood_drop",
+            "value": 0.18,
+            "breakStage": 3,
+            "goldCost": 8000,
+            "name": "Idol Passion γ",
+            "desc": "Assign to Reception Room to slow Mood Drop of all operators in it by 18%"
+          }
+        ]
+      },
+      {
+        "slotIndex": 1,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0035_liino_2_1",
+            "level": 1,
+            "postfix": "β",
+            "roomType": "control_nexus",
+            "effectKind": "mood_regen",
+            "value": 0.12,
+            "breakStage": 2,
+            "goldCost": 3000,
+            "name": "Stage Vibe That Lingers β",
+            "desc": "Assign to Control Nexus to grant all operators' Mood Regen +12%"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0035_liino_2_2",
+            "level": 2,
+            "postfix": "γ",
+            "roomType": "control_nexus",
+            "effectKind": "mood_regen",
+            "value": 0.16,
+            "breakStage": 4,
+            "goldCost": 20000,
+            "name": "Stage Vibe That Lingers γ",
+            "desc": "Assign to Control Nexus to grant all operators' Mood Regen +16%"
+          }
+        ]
+      }
+    ],
+    "chr_0031_mifu": [
+      {
+        "slotIndex": 0,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0031_mifu_1_1",
+            "level": 1,
+            "postfix": "α",
+            "roomType": "reception",
+            "effectKind": "clue_rate_up",
+            "value": 0.1,
+            "clueIndex": 3,
+            "clueRateTier": 1,
+            "breakStage": 1,
+            "goldCost": 1600,
+            "name": "Secret Informants α",
+            "desc": "Assign to Reception Room to grant operators a small Clue 3 Rate-UP: HAS (activates upon assignment; effects of the same type cannot stack)"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0031_mifu_1_2",
+            "level": 2,
+            "postfix": "β",
+            "roomType": "reception",
+            "effectKind": "clue_rate_up",
+            "value": 0.15,
+            "clueIndex": 3,
+            "clueRateTier": 2,
+            "breakStage": 3,
+            "goldCost": 8000,
+            "name": "Secret Informants β",
+            "desc": "Assign to Reception Room to grant operators Clue 3 Rate-UP: HAS (activates upon assignment; effects of the same type cannot stack)"
+          }
+        ]
+      },
+      {
+        "slotIndex": 1,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0031_mifu_2_1",
+            "level": 1,
+            "postfix": "β",
+            "roomType": "growth",
+            "effectKind": "grow_fungi",
+            "value": 0.2,
+            "breakStage": 2,
+            "goldCost": 3000,
+            "name": "Esoteric Tisane β",
+            "desc": "Assign to Growth Chamber to grant fungal matter growth rate +20%"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0031_mifu_2_2",
+            "level": 2,
+            "postfix": "γ",
+            "roomType": "growth",
+            "effectKind": "grow_fungi",
+            "value": 0.3,
+            "breakStage": 4,
+            "goldCost": 20000,
+            "name": "Esoteric Tisane γ",
+            "desc": "Assign to Growth Chamber to grant fungal matter growth rate +30%"
+          }
+        ]
+      }
+    ],
+    "chr_0029_pograni": [
+      {
+        "slotIndex": 0,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0029_pograni_1_1",
+            "level": 1,
+            "postfix": "β",
+            "roomType": "mfg",
+            "effectKind": "mfg_wpn_exp",
+            "value": 0.2,
+            "breakStage": 1,
+            "goldCost": 1600,
+            "name": "Hone the Weapons β",
+            "desc": "Assign to Manufacturing Cabin to grant weapon EXP material production efficiency +20%"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0029_pograni_1_2",
+            "level": 2,
+            "postfix": "γ",
+            "roomType": "mfg",
+            "effectKind": "mfg_wpn_exp",
+            "value": 0.3,
+            "breakStage": 3,
+            "goldCost": 8000,
+            "name": "Hone the Weapons γ",
+            "desc": "Assign to Manufacturing Cabin to grant weapon EXP material production efficiency +30%"
+          }
+        ]
+      },
+      {
+        "slotIndex": 1,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0029_pograni_2_1",
+            "level": 1,
+            "postfix": "β",
+            "roomType": "mfg",
+            "effectKind": "mood_drop",
+            "value": 0.14,
+            "breakStage": 2,
+            "goldCost": 3000,
+            "name": "Morale Boost β",
+            "desc": "Assign to Manufacturing Cabin to slow Mood Drop of all operators in it by 14%"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0029_pograni_2_2",
+            "level": 2,
+            "postfix": "γ",
+            "roomType": "mfg",
+            "effectKind": "mood_drop",
+            "value": 0.18,
+            "breakStage": 4,
+            "goldCost": 20000,
+            "name": "Morale Boost γ",
+            "desc": "Assign to Manufacturing Cabin to slow Mood Drop of all operators in it by 18%"
+          }
+        ]
+      }
+    ],
+    "chr_0028_wulfa": [
+      {
+        "slotIndex": 0,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0028_wulfa_1_1",
+            "level": 1,
+            "postfix": "β",
+            "roomType": "reception",
+            "effectKind": "mood_drop",
+            "value": 0.14,
+            "breakStage": 1,
+            "goldCost": 1600,
+            "name": "Clan Etiquette β",
+            "desc": "Assign to Reception Room to slow Mood Drop of all operators in it by 14%"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0028_wulfa_1_2",
+            "level": 2,
+            "postfix": "γ",
+            "roomType": "reception",
+            "effectKind": "mood_drop",
+            "value": 0.18,
+            "breakStage": 3,
+            "goldCost": 8000,
+            "name": "Clan Etiquette γ",
+            "desc": "Assign to Reception Room to slow Mood Drop of all operators in it by 18%"
+          }
+        ]
+      },
+      {
+        "slotIndex": 1,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0028_wulfa_2_1",
+            "level": 1,
+            "postfix": "β",
+            "roomType": "reception",
+            "effectKind": "clue_speed",
+            "value": 0.2,
+            "breakStage": 2,
+            "goldCost": 3000,
+            "name": "Scent of the Hunt β",
+            "desc": "Assign to Reception Room to grant operator clue collecting efficiency +20%"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0028_wulfa_2_2",
+            "level": 2,
+            "postfix": "γ",
+            "roomType": "reception",
+            "effectKind": "clue_speed",
+            "value": 0.3,
+            "breakStage": 4,
+            "goldCost": 20000,
+            "name": "Scent of the Hunt γ",
+            "desc": "Assign to Reception Room to grant operator clue collecting efficiency +30%"
+          }
+        ]
+      }
+    ],
+    "chr_0036_jsspsi": [
+      {
+        "slotIndex": 0,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0036_jsspsi_1_1",
+            "level": 1,
+            "postfix": "β",
+            "roomType": "reception",
+            "effectKind": "clue_speed",
+            "value": 0.2,
+            "breakStage": 1,
+            "goldCost": 1600,
+            "name": "Ware is the Geist β",
+            "desc": "Assign to Reception Room to grant operator clue collecting efficiency +20%"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0036_jsspsi_1_2",
+            "level": 2,
+            "postfix": "γ",
+            "roomType": "reception",
+            "effectKind": "clue_speed",
+            "value": 0.3,
+            "breakStage": 3,
+            "goldCost": 8000,
+            "name": "Ware is the Geist γ",
+            "desc": "Assign to Reception Room to grant operator clue collecting efficiency +30%"
+          }
+        ]
+      },
+      {
+        "slotIndex": 1,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0036_jsspsi_2_1",
+            "level": 1,
+            "postfix": "β",
+            "roomType": "reception",
+            "effectKind": "mood_drop",
+            "value": 0.14,
+            "breakStage": 2,
+            "goldCost": 3000,
+            "name": "Ink Spirit Aide β",
+            "desc": "Assign to Reception Room to slow Mood Drop of all operators in it by 14%"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0036_jsspsi_2_2",
+            "level": 2,
+            "postfix": "γ",
+            "roomType": "reception",
+            "effectKind": "mood_drop",
+            "value": 0.18,
+            "breakStage": 4,
+            "goldCost": 20000,
+            "name": "Ink Spirit Aide γ",
+            "desc": "Assign to Reception Room to slow Mood Drop of all operators in it by 18%"
+          }
+        ]
+      }
+    ],
+    "chr_0027_tangtang": [
+      {
+        "slotIndex": 0,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0027_tangtang_1_1",
+            "level": 1,
+            "postfix": "β",
+            "roomType": "growth",
+            "effectKind": "mood_drop",
+            "value": 0.14,
+            "breakStage": 1,
+            "goldCost": 1600,
+            "name": "Supreme Chief β",
+            "desc": "Assign to Growth Chamber to slow Mood Drop of all operators in it by 14%"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0027_tangtang_1_2",
+            "level": 2,
+            "postfix": "γ",
+            "roomType": "growth",
+            "effectKind": "mood_drop",
+            "value": 0.18,
+            "breakStage": 3,
+            "goldCost": 8000,
+            "name": "Supreme Chief γ",
+            "desc": "Assign to Growth Chamber to slow Mood Drop of all operators in it by 18%"
+          }
+        ]
+      },
+      {
+        "slotIndex": 1,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0027_tangtang_2_1",
+            "level": 1,
+            "postfix": "β",
+            "roomType": "growth",
+            "effectKind": "grow_plants",
+            "value": 0.2,
+            "breakStage": 2,
+            "goldCost": 3000,
+            "name": "River's Daughter β",
+            "desc": "Assign to Growth Chamber to grant vitrified plant growth rate +20%"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0027_tangtang_2_2",
+            "level": 2,
+            "postfix": "γ",
+            "roomType": "growth",
+            "effectKind": "grow_plants",
+            "value": 0.3,
+            "breakStage": 4,
+            "goldCost": 20000,
+            "name": "River's Daughter γ",
+            "desc": "Assign to Growth Chamber to grant vitrified plant growth rate +30%"
+          }
+        ]
+      }
+    ],
+    "chr_0034_typhoea": [
+      {
+        "slotIndex": 0,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0034_typhoea_1_1",
+            "level": 1,
+            "postfix": "β",
+            "roomType": "growth",
+            "effectKind": "grow_minerals",
+            "value": 0.2,
+            "breakStage": 1,
+            "goldCost": 1600,
+            "name": "Lithic Murmurs β",
+            "desc": "Assign to Growth Chamber to grant rare mineral growth rate +20%"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0034_typhoea_1_2",
+            "level": 2,
+            "postfix": "γ",
+            "roomType": "growth",
+            "effectKind": "grow_minerals",
+            "value": 0.3,
+            "breakStage": 3,
+            "goldCost": 8000,
+            "name": "Lithic Murmurs γ",
+            "desc": "Assign to Growth Chamber to grant rare mineral growth rate +30%"
+          }
+        ]
+      },
+      {
+        "slotIndex": 1,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0034_typhoea_2_1",
+            "level": 1,
+            "postfix": "β",
+            "roomType": "growth",
+            "effectKind": "grow_fungi",
+            "value": 0.2,
+            "breakStage": 2,
+            "goldCost": 3000,
+            "name": "Life in the Spores β",
+            "desc": "Assign to Growth Chamber to grant fungal matter growth rate +20%"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0034_typhoea_2_2",
+            "level": 2,
+            "postfix": "γ",
+            "roomType": "growth",
+            "effectKind": "grow_fungi",
+            "value": 0.3,
+            "breakStage": 4,
+            "goldCost": 20000,
+            "name": "Life in the Spores γ",
+            "desc": "Assign to Growth Chamber to grant fungal matter growth rate +30%"
+          }
+        ]
+      }
+    ],
+    "chr_0017_yvonne": [
+      {
+        "slotIndex": 0,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0017_yvonne_1_1",
+            "level": 1,
+            "postfix": "β",
+            "roomType": "growth",
+            "effectKind": "grow_fungi",
+            "value": 0.2,
+            "breakStage": 1,
+            "goldCost": 1600,
+            "name": "Fungal Pigment Extraction β",
+            "desc": "Assign to Growth Chamber to grant fungal matter growth rate +20%"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0017_yvonne_1_2",
+            "level": 2,
+            "postfix": "γ",
+            "roomType": "growth",
+            "effectKind": "grow_fungi",
+            "value": 0.3,
+            "breakStage": 3,
+            "goldCost": 8000,
+            "name": "Fungal Pigment Extraction γ",
+            "desc": "Assign to Growth Chamber to grant fungal matter growth rate +30%"
+          }
+        ]
+      },
+      {
+        "slotIndex": 1,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0017_yvonne_2_1",
+            "level": 1,
+            "postfix": "β",
+            "roomType": "growth",
+            "effectKind": "mood_drop",
+            "value": 0.14,
+            "breakStage": 2,
+            "goldCost": 3000,
+            "name": "Fashionista β",
+            "desc": "Assign to Growth Chamber to slow Mood Drop of all operators in it by 14%"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0017_yvonne_2_2",
+            "level": 2,
+            "postfix": "γ",
+            "roomType": "growth",
+            "effectKind": "mood_drop",
+            "value": 0.18,
+            "breakStage": 4,
+            "goldCost": 20000,
+            "name": "Fashionista γ",
+            "desc": "Assign to Growth Chamber to slow Mood Drop of all operators in it by 18%"
+          }
+        ]
+      }
+    ],
+    "chr_0030_zhuangfy": [
+      {
+        "slotIndex": 0,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0030_zhuangfy_1_1",
+            "level": 1,
+            "postfix": "β",
+            "roomType": "mfg",
+            "effectKind": "mood_drop",
+            "value": 0.14,
+            "breakStage": 1,
+            "goldCost": 1600,
+            "name": "Viceroy Experience β",
+            "desc": "Assign to Manufacturing Cabin to slow Mood Drop of all operators in it by 14%"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0030_zhuangfy_1_2",
+            "level": 2,
+            "postfix": "γ",
+            "roomType": "mfg",
+            "effectKind": "mood_drop",
+            "value": 0.18,
+            "breakStage": 3,
+            "goldCost": 8000,
+            "name": "Viceroy Experience γ",
+            "desc": "Assign to Manufacturing Cabin to slow Mood Drop of all operators in it by 18%"
+          }
+        ]
+      },
+      {
+        "slotIndex": 1,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0030_zhuangfy_2_1",
+            "level": 1,
+            "postfix": "β",
+            "roomType": "mfg",
+            "effectKind": "mfg_op_exp",
+            "value": 0.2,
+            "breakStage": 2,
+            "goldCost": 3000,
+            "name": "Tianshi Chi Meditation β",
+            "desc": "Assign to Manufacturing Cabin to grant operator EXP material production efficiency +20%"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0030_zhuangfy_2_2",
+            "level": 2,
+            "postfix": "γ",
+            "roomType": "mfg",
+            "effectKind": "mfg_op_exp",
+            "value": 0.3,
+            "breakStage": 4,
+            "goldCost": 20000,
+            "name": "Tianshi Chi Meditation γ",
+            "desc": "Assign to Manufacturing Cabin to grant operator EXP material production efficiency +30%"
+          }
+        ]
+      }
+    ],
+    "chr_0024_deepfin": [
+      {
+        "slotIndex": 0,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0024_deepfin_1_1",
+            "level": 1,
+            "postfix": "α",
+            "roomType": "control_nexus",
+            "effectKind": "mood_regen",
+            "value": 0.08,
+            "breakStage": 1,
+            "goldCost": 1600,
+            "name": "Casual Angling α",
+            "desc": "Assign to Control Nexus to grant all operators' Mood Regen +8%"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0024_deepfin_1_2",
+            "level": 2,
+            "postfix": "β",
+            "roomType": "control_nexus",
+            "effectKind": "mood_regen",
+            "value": 0.12,
+            "breakStage": 3,
+            "goldCost": 8000,
+            "name": "Casual Angling β",
+            "desc": "Assign to Control Nexus to grant all operators' Mood Regen +12%"
+          }
+        ]
+      },
+      {
+        "slotIndex": 1,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0024_deepfin_2_1",
+            "level": 1,
+            "postfix": "α",
+            "roomType": "reception",
+            "effectKind": "clue_rate_up",
+            "value": 0.1,
+            "clueIndex": 1,
+            "clueRateTier": 1,
+            "breakStage": 2,
+            "goldCost": 3000,
+            "name": "Anglers' Intel Network α",
+            "desc": "Assign to Reception Room to grant operators a small Clue 1 Rate-UP: UWST (activates upon assignment; effects of the same type cannot stack)"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0024_deepfin_2_2",
+            "level": 2,
+            "postfix": "β",
+            "roomType": "reception",
+            "effectKind": "clue_rate_up",
+            "value": 0.15,
+            "clueIndex": 1,
+            "clueRateTier": 2,
+            "breakStage": 4,
+            "goldCost": 20000,
+            "name": "Anglers' Intel Network β",
+            "desc": "Assign to Reception Room to grant operators Clue 1 Rate-UP: UWST (activates upon assignment; effects of the same type cannot stack)"
+          }
+        ]
+      }
+    ],
+    "chr_0007_ikut": [
+      {
+        "slotIndex": 0,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0007_ikut_1_1",
+            "level": 1,
+            "postfix": "α",
+            "roomType": "mfg",
+            "effectKind": "mfg_wpn_exp",
+            "value": 0.1,
+            "breakStage": 1,
+            "goldCost": 1600,
+            "name": "Blade of the Wildlands α",
+            "desc": "Assign to Manufacturing Cabin to grant weapon EXP material production efficiency +10%"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0007_ikut_1_2",
+            "level": 2,
+            "postfix": "β",
+            "roomType": "mfg",
+            "effectKind": "mfg_wpn_exp",
+            "value": 0.2,
+            "breakStage": 3,
+            "goldCost": 8000,
+            "name": "Blade of the Wildlands β",
+            "desc": "Assign to Manufacturing Cabin to grant weapon EXP material production efficiency +20%"
+          }
+        ]
+      },
+      {
+        "slotIndex": 1,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0007_ikut_2_1",
+            "level": 1,
+            "postfix": "α",
+            "roomType": "reception",
+            "effectKind": "clue_rate_up",
+            "value": 0.1,
+            "clueIndex": 6,
+            "clueRateTier": 1,
+            "breakStage": 2,
+            "goldCost": 3000,
+            "name": "Hanna Traditions α",
+            "desc": "Assign to Reception Room to grant operators a small Clue 6 Rate-UP: Hannabit Circuit (activates upon assignment; effects of the same type cannot stack)"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0007_ikut_2_2",
+            "level": 2,
+            "postfix": "β",
+            "roomType": "reception",
+            "effectKind": "clue_rate_up",
+            "value": 0.15,
+            "clueIndex": 6,
+            "clueRateTier": 2,
+            "breakStage": 4,
+            "goldCost": 20000,
+            "name": "Hanna Traditions β",
+            "desc": "Assign to Reception Room to grant operators Clue 6 Rate-UP: Hannabit Circuit (activates upon assignment; effects of the same type cannot stack)"
+          }
+        ]
+      }
+    ],
+    "chr_0012_avywen": [
+      {
+        "slotIndex": 0,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0012_avywen_1_1",
+            "level": 1,
+            "postfix": "α",
+            "roomType": "control_nexus",
+            "effectKind": "mood_regen",
+            "value": 0.08,
+            "breakStage": 1,
+            "goldCost": 1600,
+            "name": "Residence Advisor α",
+            "desc": "Assign to Control Nexus to grant all operators' Mood Regen +8%"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0012_avywen_1_2",
+            "level": 2,
+            "postfix": "β",
+            "roomType": "control_nexus",
+            "effectKind": "mood_regen",
+            "value": 0.12,
+            "breakStage": 3,
+            "goldCost": 8000,
+            "name": "Residence Advisor β",
+            "desc": "Assign to Control Nexus to grant all operators' Mood Regen +12%"
+          }
+        ]
+      },
+      {
+        "slotIndex": 1,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0012_avywen_2_1",
+            "level": 1,
+            "postfix": "α",
+            "roomType": "reception",
+            "effectKind": "clue_rate_up",
+            "value": 0.1,
+            "clueIndex": 2,
+            "clueRateTier": 1,
+            "breakStage": 2,
+            "goldCost": 3000,
+            "name": "Messenger's Secret α",
+            "desc": "Assign to Reception Room to grant operators a small Clue 2 Rate-UP: TGCC (activates upon assignment; effects of the same type cannot stack)"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0012_avywen_2_2",
+            "level": 2,
+            "postfix": "β",
+            "roomType": "reception",
+            "effectKind": "clue_rate_up",
+            "value": 0.15,
+            "clueIndex": 2,
+            "clueRateTier": 2,
+            "breakStage": 4,
+            "goldCost": 20000,
+            "name": "Messenger's Secret β",
+            "desc": "Assign to Reception Room to grant operators Clue 2 Rate-UP: TGCC (activates upon assignment; effects of the same type cannot stack)"
+          }
+        ]
+      }
+    ],
+    "chr_0005_chen": [
+      {
+        "slotIndex": 0,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0005_chen_1_1",
+            "level": 1,
+            "postfix": "α",
+            "roomType": "mfg",
+            "effectKind": "mfg_wpn_exp",
+            "value": 0.1,
+            "breakStage": 1,
+            "goldCost": 1600,
+            "name": "Blade Critique α",
+            "desc": "Assign to Manufacturing Cabin to grant weapon EXP material production efficiency +10%"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0005_chen_1_2",
+            "level": 2,
+            "postfix": "β",
+            "roomType": "mfg",
+            "effectKind": "mfg_wpn_exp",
+            "value": 0.2,
+            "breakStage": 3,
+            "goldCost": 8000,
+            "name": "Blade Critique β",
+            "desc": "Assign to Manufacturing Cabin to grant weapon EXP material production efficiency +20%"
+          }
+        ]
+      },
+      {
+        "slotIndex": 1,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0005_chen_2_1",
+            "level": 1,
+            "postfix": "β",
+            "roomType": "growth",
+            "effectKind": "grow_minerals",
+            "value": 0.2,
+            "breakStage": 2,
+            "goldCost": 3000,
+            "name": "Jadeworking β",
+            "desc": "Assign to Growth Chamber to grant rare mineral growth rate +20%"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0005_chen_2_2",
+            "level": 2,
+            "postfix": "γ",
+            "roomType": "growth",
+            "effectKind": "grow_minerals",
+            "value": 0.3,
+            "breakStage": 4,
+            "goldCost": 20000,
+            "name": "Jadeworking γ",
+            "desc": "Assign to Growth Chamber to grant rare mineral growth rate +30%"
+          }
+        ]
+      }
+    ],
+    "chr_0018_dapan": [
+      {
+        "slotIndex": 0,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0018_dapan_1_1",
+            "level": 1,
+            "postfix": "α",
+            "roomType": "growth",
+            "effectKind": "grow_fungi",
+            "value": 0.1,
+            "breakStage": 1,
+            "goldCost": 1600,
+            "name": "Chef of Forage and Game α",
+            "desc": "Assign to Growth Chamber to grant fungal matter growth rate +10%"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0018_dapan_1_2",
+            "level": 2,
+            "postfix": "β",
+            "roomType": "growth",
+            "effectKind": "grow_fungi",
+            "value": 0.2,
+            "breakStage": 3,
+            "goldCost": 8000,
+            "name": "Chef of Forage and Game β",
+            "desc": "Assign to Growth Chamber to grant fungal matter growth rate +20%"
+          }
+        ]
+      },
+      {
+        "slotIndex": 1,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0018_dapan_2_1",
+            "level": 1,
+            "postfix": "β",
+            "roomType": "control_nexus",
+            "effectKind": "mood_regen",
+            "value": 0.12,
+            "breakStage": 2,
+            "goldCost": 3000,
+            "name": "Worldly Wisdom β",
+            "desc": "Assign to Control Nexus to grant all operators' Mood Regen +12%"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0018_dapan_2_2",
+            "level": 2,
+            "postfix": "γ",
+            "roomType": "control_nexus",
+            "effectKind": "mood_regen",
+            "value": 0.16,
+            "breakStage": 4,
+            "goldCost": 20000,
+            "name": "Worldly Wisdom γ",
+            "desc": "Assign to Control Nexus to grant all operators' Mood Regen +16%"
+          }
+        ]
+      }
+    ],
+    "chr_0039_mimino": [
+      {
+        "slotIndex": 0,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0039_mimino_1_1",
+            "level": 1,
+            "postfix": "α",
+            "roomType": "growth",
+            "effectKind": "mood_drop",
+            "value": 0.1,
+            "breakStage": 1,
+            "goldCost": 1600,
+            "name": "Glorious is the Laborer α",
+            "desc": "Assign to Growth Chamber to slow Mood Drop of all operators in it by 10%"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0039_mimino_1_2",
+            "level": 2,
+            "postfix": "β",
+            "roomType": "growth",
+            "effectKind": "mood_drop",
+            "value": 0.14,
+            "breakStage": 3,
+            "goldCost": 8000,
+            "name": "Glorious is the Laborer β",
+            "desc": "Assign to Growth Chamber to slow Mood Drop of all operators in it by 14%"
+          }
+        ]
+      },
+      {
+        "slotIndex": 1,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0039_mimino_2_1",
+            "level": 1,
+            "postfix": "β",
+            "roomType": "control_nexus",
+            "effectKind": "mood_regen",
+            "value": 0.12,
+            "breakStage": 2,
+            "goldCost": 3000,
+            "name": "Victory Through Unity β",
+            "desc": "Assign to Control Nexus to grant all operators' Mood Regen +12%"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0039_mimino_2_2",
+            "level": 2,
+            "postfix": "γ",
+            "roomType": "control_nexus",
+            "effectKind": "mood_regen",
+            "value": 0.16,
+            "breakStage": 4,
+            "goldCost": 20000,
+            "name": "Victory Through Unity γ",
+            "desc": "Assign to Control Nexus to grant all operators' Mood Regen +16%"
+          }
+        ]
+      }
+    ],
+    "chr_0004_pelica": [
+      {
+        "slotIndex": 0,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0004_pelica_1_1",
+            "level": 1,
+            "postfix": "α",
+            "roomType": "control_nexus",
+            "effectKind": "mood_regen",
+            "value": 0.08,
+            "breakStage": 1,
+            "goldCost": 1600,
+            "name": "Supervisor α",
+            "desc": "Assign to Control Nexus to grant all operators' Mood Regen +8%"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0004_pelica_1_2",
+            "level": 2,
+            "postfix": "β",
+            "roomType": "control_nexus",
+            "effectKind": "mood_regen",
+            "value": 0.12,
+            "breakStage": 3,
+            "goldCost": 8000,
+            "name": "Supervisor β",
+            "desc": "Assign to Control Nexus to grant all operators' Mood Regen +12%"
+          }
+        ]
+      },
+      {
+        "slotIndex": 1,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0004_pelica_2_1",
+            "level": 1,
+            "postfix": "β",
+            "roomType": "mfg",
+            "effectKind": "mfg_wpn_exp",
+            "value": 0.2,
+            "breakStage": 2,
+            "goldCost": 3000,
+            "name": "Protocol Redistribution β",
+            "desc": "Assign to Manufacturing Cabin to grant weapon EXP material production efficiency +20%"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0004_pelica_2_2",
+            "level": 2,
+            "postfix": "γ",
+            "roomType": "mfg",
+            "effectKind": "mfg_wpn_exp",
+            "value": 0.3,
+            "breakStage": 4,
+            "goldCost": 20000,
+            "name": "Protocol Redistribution γ",
+            "desc": "Assign to Manufacturing Cabin to grant weapon EXP material production efficiency +30%"
+          }
+        ]
+      }
+    ],
+    "chr_0038_purrche": [
+      {
+        "slotIndex": 0,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0038_purrche_1_1",
+            "level": 1,
+            "postfix": "α",
+            "roomType": "reception",
+            "effectKind": "clue_rate_up",
+            "value": 0.1,
+            "clueIndex": 2,
+            "clueRateTier": 1,
+            "breakStage": 1,
+            "goldCost": 1600,
+            "name": "Brand Ambassador α",
+            "desc": "Assign to Reception Room to grant operators a small Clue 2 Rate-UP: TGCC (activates upon assignment; effects of the same type cannot stack)"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0038_purrche_1_2",
+            "level": 2,
+            "postfix": "β",
+            "roomType": "reception",
+            "effectKind": "clue_rate_up",
+            "value": 0.15,
+            "clueIndex": 2,
+            "clueRateTier": 2,
+            "breakStage": 3,
+            "goldCost": 8000,
+            "name": "Brand Ambassador β",
+            "desc": "Assign to Reception Room to grant operators Clue 2 Rate-UP: TGCC (activates upon assignment; effects of the same type cannot stack)"
+          }
+        ]
+      },
+      {
+        "slotIndex": 1,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0038_purrche_2_1",
+            "level": 1,
+            "postfix": "β",
+            "roomType": "mfg",
+            "effectKind": "mfg_op_exp",
+            "value": 0.2,
+            "breakStage": 2,
+            "goldCost": 3000,
+            "name": "Desserts for the Debrief β",
+            "desc": "Assign to Manufacturing Cabin to grant operator EXP material production efficiency +20%"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0038_purrche_2_2",
+            "level": 2,
+            "postfix": "γ",
+            "roomType": "mfg",
+            "effectKind": "mfg_op_exp",
+            "value": 0.3,
+            "breakStage": 4,
+            "goldCost": 20000,
+            "name": "Desserts for the Debrief γ",
+            "desc": "Assign to Manufacturing Cabin to grant operator EXP material production efficiency +30%"
+          }
+        ]
+      }
+    ],
+    "chr_0014_aurora": [
+      {
+        "slotIndex": 0,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0014_aurora_1_1",
+            "level": 1,
+            "postfix": "α",
+            "roomType": "mfg",
+            "effectKind": "mood_drop",
+            "value": 0.1,
+            "breakStage": 1,
+            "goldCost": 1600,
+            "name": "Rescuer's Perseverance α",
+            "desc": "Assign to Manufacturing Cabin to slow Mood Drop of all operators in it by 10%"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0014_aurora_1_2",
+            "level": 2,
+            "postfix": "β",
+            "roomType": "mfg",
+            "effectKind": "mood_drop",
+            "value": 0.14,
+            "breakStage": 3,
+            "goldCost": 8000,
+            "name": "Rescuer's Perseverance β",
+            "desc": "Assign to Manufacturing Cabin to slow Mood Drop of all operators in it by 14%"
+          }
+        ]
+      },
+      {
+        "slotIndex": 1,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0014_aurora_2_1",
+            "level": 1,
+            "postfix": "β",
+            "roomType": "control_nexus",
+            "effectKind": "mood_regen",
+            "value": 0.12,
+            "breakStage": 2,
+            "goldCost": 3000,
+            "name": "Happy-Go-Lucky β",
+            "desc": "Assign to Control Nexus to grant all operators' Mood Regen +12%"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0014_aurora_2_2",
+            "level": 2,
+            "postfix": "γ",
+            "roomType": "control_nexus",
+            "effectKind": "mood_regen",
+            "value": 0.16,
+            "breakStage": 4,
+            "goldCost": 20000,
+            "name": "Happy-Go-Lucky γ",
+            "desc": "Assign to Control Nexus to grant all operators' Mood Regen +16%"
+          }
+        ]
+      }
+    ],
+    "chr_0006_wolfgd": [
+      {
+        "slotIndex": 0,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0006_wolfgd_1_1",
+            "level": 1,
+            "postfix": "α",
+            "roomType": "mfg",
+            "effectKind": "mfg_op_exp",
+            "value": 0.1,
+            "breakStage": 1,
+            "goldCost": 1600,
+            "name": "Pack Techniques α",
+            "desc": "Assign to Manufacturing Cabin to grant operator EXP material production efficiency +10%"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0006_wolfgd_1_2",
+            "level": 2,
+            "postfix": "β",
+            "roomType": "mfg",
+            "effectKind": "mfg_op_exp",
+            "value": 0.2,
+            "breakStage": 3,
+            "goldCost": 8000,
+            "name": "Pack Techniques β",
+            "desc": "Assign to Manufacturing Cabin to grant operator EXP material production efficiency +20%"
+          }
+        ]
+      },
+      {
+        "slotIndex": 1,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0006_wolfgd_2_1",
+            "level": 1,
+            "postfix": "β",
+            "roomType": "growth",
+            "effectKind": "grow_minerals",
+            "value": 0.2,
+            "breakStage": 2,
+            "goldCost": 3000,
+            "name": "Knack for the Wildlands β",
+            "desc": "Assign to Growth Chamber to grant rare mineral growth rate +20%"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0006_wolfgd_2_2",
+            "level": 2,
+            "postfix": "γ",
+            "roomType": "growth",
+            "effectKind": "grow_minerals",
+            "value": 0.3,
+            "breakStage": 4,
+            "goldCost": 20000,
+            "name": "Knack for the Wildlands γ",
+            "desc": "Assign to Growth Chamber to grant rare mineral growth rate +30%"
+          }
+        ]
+      }
+    ],
+    "chr_0011_seraph": [
+      {
+        "slotIndex": 0,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0011_seraph_1_1",
+            "level": 1,
+            "postfix": "α",
+            "roomType": "mfg",
+            "effectKind": "mfg_op_exp",
+            "value": 0.1,
+            "breakStage": 1,
+            "goldCost": 1600,
+            "name": "Standardized Scripting α",
+            "desc": "Assign to Manufacturing Cabin to grant operator EXP material production efficiency +10%"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0011_seraph_1_2",
+            "level": 2,
+            "postfix": "β",
+            "roomType": "mfg",
+            "effectKind": "mfg_op_exp",
+            "value": 0.2,
+            "breakStage": 3,
+            "goldCost": 8000,
+            "name": "Standardized Scripting β",
+            "desc": "Assign to Manufacturing Cabin to grant operator EXP material production efficiency +20%"
+          }
+        ]
+      },
+      {
+        "slotIndex": 1,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0011_seraph_2_1",
+            "level": 1,
+            "postfix": "α",
+            "roomType": "reception",
+            "effectKind": "clue_rate_up",
+            "value": 0.1,
+            "clueIndex": 5,
+            "clueRateTier": 1,
+            "breakStage": 2,
+            "goldCost": 3000,
+            "name": "Murmuring Session α",
+            "desc": "Assign to Reception Room to grant operators a small Clue 5 Rate-UP: Cabal of Tranquility (activates upon assignment; effects of the same type cannot stack)"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0011_seraph_2_2",
+            "level": 2,
+            "postfix": "β",
+            "roomType": "reception",
+            "effectKind": "clue_rate_up",
+            "value": 0.15,
+            "clueIndex": 5,
+            "clueRateTier": 2,
+            "breakStage": 4,
+            "goldCost": 20000,
+            "name": "Murmuring Session β",
+            "desc": "Assign to Reception Room to grant operators Clue 5 Rate-UP: Cabal of Tranquility (activates upon assignment; effects of the same type cannot stack)"
+          }
+        ]
+      }
+    ],
+    "chr_0019_karin": [
+      {
+        "slotIndex": 0,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0019_karin_1_1",
+            "level": 1,
+            "postfix": "α",
+            "roomType": "mfg",
+            "effectKind": "mood_drop",
+            "value": 0.1,
+            "breakStage": 1,
+            "goldCost": 1600,
+            "name": "Coffee or Tea α",
+            "desc": "Assign to Manufacturing Cabin to slow Mood Drop of all operators in it by 10%"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0019_karin_1_2",
+            "level": 2,
+            "postfix": "β",
+            "roomType": "mfg",
+            "effectKind": "mood_drop",
+            "value": 0.14,
+            "breakStage": 3,
+            "goldCost": 8000,
+            "name": "Coffee or Tea β",
+            "desc": "Assign to Manufacturing Cabin to slow Mood Drop of all operators in it by 14%"
+          }
+        ]
+      },
+      {
+        "slotIndex": 1,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0019_karin_2_1",
+            "level": 1,
+            "postfix": "β",
+            "roomType": "reception",
+            "effectKind": "mood_drop",
+            "value": 0.14,
+            "breakStage": 2,
+            "goldCost": 3000,
+            "name": "Icebreaker β",
+            "desc": "Assign to Reception Room to slow Mood Drop of all operators in it by 14%"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0019_karin_2_2",
+            "level": 2,
+            "postfix": "γ",
+            "roomType": "reception",
+            "effectKind": "mood_drop",
+            "value": 0.18,
+            "breakStage": 4,
+            "goldCost": 20000,
+            "name": "Icebreaker γ",
+            "desc": "Assign to Reception Room to slow Mood Drop of all operators in it by 18%"
+          }
+        ]
+      }
+    ],
+    "chr_0023_antal": [
+      {
+        "slotIndex": 0,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0023_antal_1_1",
+            "level": 1,
+            "postfix": "α",
+            "roomType": "mfg",
+            "effectKind": "mfg_wpn_exp",
+            "value": 0.1,
+            "breakStage": 1,
+            "goldCost": 1600,
+            "name": "Experimental Arts Unit α",
+            "desc": "Assign to Manufacturing Cabin to grant weapon EXP material production efficiency +10%"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0023_antal_1_2",
+            "level": 2,
+            "postfix": "β",
+            "roomType": "mfg",
+            "effectKind": "mfg_wpn_exp",
+            "value": 0.2,
+            "breakStage": 3,
+            "goldCost": 8000,
+            "name": "Experimental Arts Unit β",
+            "desc": "Assign to Manufacturing Cabin to grant weapon EXP material production efficiency +20%"
+          }
+        ]
+      },
+      {
+        "slotIndex": 1,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0023_antal_2_1",
+            "level": 1,
+            "postfix": "β",
+            "roomType": "growth",
+            "effectKind": "mood_drop",
+            "value": 0.14,
+            "breakStage": 2,
+            "goldCost": 3000,
+            "name": "Pun-isher Studies β",
+            "desc": "Assign to Growth Chamber to slow Mood Drop of all operators in it by 14%"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0023_antal_2_2",
+            "level": 2,
+            "postfix": "γ",
+            "roomType": "growth",
+            "effectKind": "mood_drop",
+            "value": 0.18,
+            "breakStage": 4,
+            "goldCost": 20000,
+            "name": "Pun-isher Studies γ",
+            "desc": "Assign to Growth Chamber to slow Mood Drop of all operators in it by 18%"
+          }
+        ]
+      }
+    ],
+    "chr_0020_meurs": [
+      {
+        "slotIndex": 0,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0020_meurs_1_1",
+            "level": 1,
+            "postfix": "α",
+            "roomType": "control_nexus",
+            "effectKind": "mood_regen",
+            "value": 0.08,
+            "breakStage": 1,
+            "goldCost": 1600,
+            "name": "Silent Caretaker α",
+            "desc": "Assign to Control Nexus to grant all operators' Mood Regen +8%"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0020_meurs_1_2",
+            "level": 2,
+            "postfix": "β",
+            "roomType": "control_nexus",
+            "effectKind": "mood_regen",
+            "value": 0.12,
+            "breakStage": 3,
+            "goldCost": 8000,
+            "name": "Silent Caretaker β",
+            "desc": "Assign to Control Nexus to grant all operators' Mood Regen +12%"
+          }
+        ]
+      },
+      {
+        "slotIndex": 1,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0020_meurs_2_1",
+            "level": 1,
+            "postfix": "β",
+            "roomType": "growth",
+            "effectKind": "mood_drop",
+            "value": 0.14,
+            "breakStage": 2,
+            "goldCost": 3000,
+            "name": "Grounded Approach β",
+            "desc": "Assign to Growth Chamber to slow Mood Drop of all operators in it by 14%"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0020_meurs_2_2",
+            "level": 2,
+            "postfix": "γ",
+            "roomType": "growth",
+            "effectKind": "mood_drop",
+            "value": 0.18,
+            "breakStage": 4,
+            "goldCost": 20000,
+            "name": "Grounded Approach γ",
+            "desc": "Assign to Growth Chamber to slow Mood Drop of all operators in it by 18%"
+          }
+        ]
+      }
+    ],
+    "chr_0021_whiten": [
+      {
+        "slotIndex": 0,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0021_whiten_1_1",
+            "level": 1,
+            "postfix": "α",
+            "roomType": "control_nexus",
+            "effectKind": "mood_regen",
+            "value": 0.08,
+            "breakStage": 1,
+            "goldCost": 1600,
+            "name": "Fragmented Rest α",
+            "desc": "Assign to Control Nexus to grant all operators' Mood Regen +8%"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0021_whiten_1_2",
+            "level": 2,
+            "postfix": "β",
+            "roomType": "control_nexus",
+            "effectKind": "mood_regen",
+            "value": 0.12,
+            "breakStage": 3,
+            "goldCost": 8000,
+            "name": "Fragmented Rest β",
+            "desc": "Assign to Control Nexus to grant all operators' Mood Regen +12%"
+          }
+        ]
+      },
+      {
+        "slotIndex": 1,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0021_whiten_2_1",
+            "level": 1,
+            "postfix": "β",
+            "roomType": "reception",
+            "effectKind": "clue_speed",
+            "value": 0.2,
+            "breakStage": 2,
+            "goldCost": 3000,
+            "name": "Frequency Monitoring β",
+            "desc": "Assign to Reception Room to grant operator clue collecting efficiency +20%"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0021_whiten_2_2",
+            "level": 2,
+            "postfix": "γ",
+            "roomType": "reception",
+            "effectKind": "clue_speed",
+            "value": 0.3,
+            "breakStage": 4,
+            "goldCost": 20000,
+            "name": "Frequency Monitoring γ",
+            "desc": "Assign to Reception Room to grant operator clue collecting efficiency +30%"
+          }
+        ]
+      }
+    ],
+    "chr_0022_bounda": [
+      {
+        "slotIndex": 0,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0022_bounda_1_1",
+            "level": 1,
+            "postfix": "α",
+            "roomType": "growth",
+            "effectKind": "grow_minerals",
+            "value": 0.1,
+            "breakStage": 1,
+            "goldCost": 1600,
+            "name": "Wildlands Trekker α",
+            "desc": "Assign to Growth Chamber to grant rare mineral growth rate +10%"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0022_bounda_1_2",
+            "level": 2,
+            "postfix": "β",
+            "roomType": "growth",
+            "effectKind": "grow_minerals",
+            "value": 0.2,
+            "breakStage": 3,
+            "goldCost": 8000,
+            "name": "Wildlands Trekker β",
+            "desc": "Assign to Growth Chamber to grant rare mineral growth rate +20%"
+          }
+        ]
+      },
+      {
+        "slotIndex": 1,
+        "tiers": [
+          {
+            "skillId": "spaceship_skill_chr_0022_bounda_2_1",
+            "level": 1,
+            "postfix": "β",
+            "roomType": "control_nexus",
+            "effectKind": "mood_regen",
+            "value": 0.12,
+            "breakStage": 2,
+            "goldCost": 3000,
+            "name": "Reader of Emotions β",
+            "desc": "Assign to Control Nexus to grant all operators' Mood Regen +12%"
+          },
+          {
+            "skillId": "spaceship_skill_chr_0022_bounda_2_2",
+            "level": 2,
+            "postfix": "γ",
+            "roomType": "control_nexus",
+            "effectKind": "mood_regen",
+            "value": 0.16,
+            "breakStage": 4,
+            "goldCost": 20000,
+            "name": "Reader of Emotions γ",
+            "desc": "Assign to Control Nexus to grant all operators' Mood Regen +16%"
+          }
+        ]
+      }
+    ]
+  },
+  "outposts": [
+    {
+      "id": "stm_tundra_1",
+      "name": "Refugee Camp",
+      "domainId": "domain_1",
+      "region": "Valley IV",
+      "color": "dfef36",
+      "slots": [
+        {
+          "id": "stm_tag_tundra_1_1",
+          "name": "SAR Response",
+          "desc": "This outpost needs a reliable SAR facility. Rhodes Island operators who often deal with disaster refugees can accelerate the development of this outpost.",
+          "requiredTags": [
+            {
+              "id": "tag_power_rhodes",
+              "name": "Rhodes Island"
+            }
+          ],
+          "expBonus": 20,
+          "profitBonus": 0,
+          "speedBonus": 0
+        },
+        {
+          "id": "stm_tag_tundra_1_2",
+          "name": "Turn Scrap to Treasure",
+          "desc": "This outpost is often short on resource. Operators who are creative can improve supply usage efficiency of the outpost crew.",
+          "requiredTags": [
+            {
+              "id": "tag_hobby_creativity",
+              "name": "Creative"
+            }
+          ],
+          "expBonus": 0,
+          "profitBonus": 20,
+          "speedBonus": 0
+        },
+        {
+          "id": "stm_tag_tundra_1_3",
+          "name": "Survival Knowledge",
+          "desc": "This outpost often finds itself in danger. Operators who are skilled in analyzing environmental situations and risks can boost outpost productivity.",
+          "requiredTags": [
+            {
+              "id": "tag_expert_sense",
+              "name": "Situational Analysis"
+            }
+          ],
+          "expBonus": 0,
+          "profitBonus": 0,
+          "speedBonus": 20
+        }
+      ]
+    },
+    {
+      "id": "stm_tundra_2",
+      "name": "Infra-Station",
+      "domainId": "domain_1",
+      "region": "Valley IV",
+      "color": "dfef36",
+      "slots": [
+        {
+          "id": "stm_tag_tundra_2_1",
+          "name": "Skilled Diplomat",
+          "desc": "This outpost has all sorts of complicated environments. Endfield operators skilled in working with other organizations can improve the division of labor of this outpost.",
+          "requiredTags": [
+            {
+              "id": "tag_power_endfield",
+              "name": "Endfield Industries"
+            }
+          ],
+          "expBonus": 20,
+          "profitBonus": 0,
+          "speedBonus": 0
+        },
+        {
+          "id": "stm_tag_tundra_2_2",
+          "name": "Infrastructure Technology",
+          "desc": "Plenty of facilities must be built in this outpost. Operators with deep insights of existing technology can help speed up the construction of this outpost.",
+          "requiredTags": [
+            {
+              "id": "tag_hobby_tech",
+              "name": "Technology"
+            }
+          ],
+          "expBonus": 0,
+          "profitBonus": 20,
+          "speedBonus": 0
+        },
+        {
+          "id": "stm_tag_tundra_2_3",
+          "name": "Industrial Inspiration",
+          "desc": "This outpost is facing a bottleneck in industrial production. Operators who can offer flashes of inspiration during industrial manufacturing can boost outpost productivity.",
+          "requiredTags": [
+            {
+              "id": "tag_expert_flash",
+              "name": "Epiphany"
+            }
+          ],
+          "expBonus": 0,
+          "profitBonus": 0,
+          "speedBonus": 20
+        }
+      ]
+    },
+    {
+      "id": "stm_tundra_3",
+      "name": "Reconstruction HQ",
+      "domainId": "domain_1",
+      "region": "Valley IV",
+      "color": "dfef36",
+      "slots": [
+        {
+          "id": "stm_tag_tundra_3_1",
+          "name": "Improvisation Expert",
+          "desc": "This outpost has introduced plenty of precision Originium machinery. Rhodes Island operators who can dynamically adjust production plans of these precision Originium machinery will help accelerate the development of this outpost.",
+          "requiredTags": [
+            {
+              "id": "tag_power_rhodes",
+              "name": "Rhodes Island"
+            }
+          ],
+          "expBonus": 20,
+          "profitBonus": 0,
+          "speedBonus": 0
+        },
+        {
+          "id": "stm_tag_tundra_3_2",
+          "name": "Humanistic Spirit",
+          "desc": "This outpost has a unique cultural atmosphere. Operators with extensive cultural upbringing can boost outpost productivity.",
+          "requiredTags": [
+            {
+              "id": "tag_hobby_culture",
+              "name": "Culture"
+            }
+          ],
+          "expBonus": 0,
+          "profitBonus": 20,
+          "speedBonus": 0
+        },
+        {
+          "id": "stm_tag_tundra_3_3",
+          "name": "Arts Proficiency",
+          "desc": "Originium Arts can be used to speed up repair work for the damaged facilities in this outpost. Operators skilled in the Arts can boost outpost productivity.",
+          "requiredTags": [
+            {
+              "id": "tag_expert_oripow",
+              "name": "Originium Arts"
+            }
+          ],
+          "expBonus": 0,
+          "profitBonus": 0,
+          "speedBonus": 20
+        }
+      ]
+    },
+    {
+      "id": "stm_hongs_1",
+      "name": "Sky King Flats Construction Site",
+      "domainId": "domain_2",
+      "region": "Wuling",
+      "color": "07a7a7",
+      "slots": [
+        {
+          "id": "stm_tag_hongs_1_1",
+          "name": "Rapid Currents",
+          "desc": "This outpost is known having fast flowing rivers and broken shores. Agile operators can move around along the rivers and improve construction efficiency.",
+          "requiredTags": [
+            {
+              "id": "tag_expert_agile",
+              "name": "Agility"
+            }
+          ],
+          "expBonus": 20,
+          "profitBonus": 0,
+          "speedBonus": 0
+        },
+        {
+          "id": "stm_tag_hongs_1_2",
+          "name": "Sample Gathering",
+          "desc": "This outpost needs plenty of environmental samples. Operators well-versed in the local wilderness can prepare and conduct various tasks more effectively.",
+          "requiredTags": [
+            {
+              "id": "tag_hobby_nature",
+              "name": "Nature"
+            }
+          ],
+          "expBonus": 0,
+          "profitBonus": 20,
+          "speedBonus": 0
+        },
+        {
+          "id": "stm_tag_hongs_1_3",
+          "name": "Active Defense",
+          "desc": "Landbreakers are often found loitering around this outpost. Operators who are skilled combatants can help defend the outpost against potential threats.",
+          "requiredTags": [
+            {
+              "id": "tag_expert_combat",
+              "name": "Combat Technique"
+            }
+          ],
+          "expBonus": 0,
+          "profitBonus": 0,
+          "speedBonus": 20
+        }
+      ]
+    },
+    {
+      "id": "stm_hongs_2",
+      "name": "Cardiac Remediation Station",
+      "domainId": "domain_2",
+      "region": "Wuling",
+      "color": "07a7a7",
+      "slots": [
+        {
+          "id": "stm_tag_hongs_2_1",
+          "name": "Engineering Control",
+          "desc": "This outpost requires scientific and research facilities for Feranmut Heart remediation. Operators who have the following skills will help improve construction efficiency of this outpost: familiarity with Hongshan Academy of Sciences or UWST construction processes; and good understanding of large-scale construction quality and safety, as well as cost and progress controls and verification.",
+          "requiredTags": [
+            {
+              "id": "tag_power_hongacademy",
+              "name": "Hongshan Academy of Sciences (HAS)"
+            },
+            {
+              "id": "tag_power_syndicates",
+              "name": "United Workers' Syndicates of Talos II"
+            }
+          ],
+          "expBonus": 20,
+          "profitBonus": 0,
+          "speedBonus": 0
+        },
+        {
+          "id": "stm_tag_hongs_2_2",
+          "name": "People-Centric Construction",
+          "desc": "This outpost must rely on \"people-oriented\" guidelines and strategies to optimize the efficiency of Feranmut Heart remediation. Operators who are familiar with Charity work can help boost the Cardiac Remediation progress.",
+          "requiredTags": [
+            {
+              "id": "tag_hobby_charity",
+              "name": "Charity"
+            }
+          ],
+          "expBonus": 0,
+          "profitBonus": 20,
+          "speedBonus": 0
+        },
+        {
+          "id": "stm_tag_hongs_2_3",
+          "name": "Strategic Position",
+          "desc": "Aggeloi are often found near this outpost. The local personnel must be organized to fight this threat. Operators who are well-versed in team management can better defend against the potential risk.",
+          "requiredTags": [
+            {
+              "id": "tag_expert_team",
+              "name": "Team Management"
+            }
+          ],
+          "expBonus": 0,
+          "profitBonus": 0,
+          "speedBonus": 20
+        }
+      ]
+    },
+    {
+      "id": "stm_hongs_3",
+      "name": "Xiranflow Cloudseeder Station",
+      "domainId": "domain_2",
+      "region": "Wuling",
+      "color": "07a7a7",
+      "slots": [
+        {
+          "id": "stm_tag_hongs_3_1",
+          "name": "Xiranite Scripting",
+          "desc": "A number of control software applications issued by the Hongshan Academy of Sciences (HAS) uses core open source technology developed by the Cabal of Tranquility many years ago. Operators who spent time reading both HAS and Cabal tech manuals will perform admirably as the local liaison.",
+          "requiredTags": [
+            {
+              "id": "tag_power_hongacademy",
+              "name": "Hongshan Academy of Sciences (HAS)"
+            },
+            {
+              "id": "tag_power_monastery",
+              "name": "Cabal of Tranquility"
+            }
+          ],
+          "expBonus": 20,
+          "profitBonus": 0,
+          "speedBonus": 0
+        },
+        {
+          "id": "stm_tag_hongs_3_2",
+          "name": "Nature's Overwatch",
+          "desc": "Those who defend the pass should know the rhythms of the heavens and earth as well as the natural landscape. Operators well-versed in nature can consolidate local resources more effectively and will make better liaisons for this outpost.",
+          "requiredTags": [
+            {
+              "id": "tag_hobby_nature",
+              "name": "Nature"
+            }
+          ],
+          "expBonus": 0,
+          "profitBonus": 20,
+          "speedBonus": 0
+        },
+        {
+          "id": "stm_tag_hongs_3_3",
+          "name": "Mastery of Pen and Blade",
+          "desc": "It is extremely difficult to become an Yinglung. Physical strength is just the bare minimum requirement. A candidate who has good intellect, is well-versed in both the ways of the pen and swordmancy, and gets occasional epiphanies of great ideas will be a good fit for this post.",
+          "requiredTags": [
+            {
+              "id": "tag_expert_strong",
+              "name": "Constitution"
+            },
+            {
+              "id": "tag_expert_flash",
+              "name": "Epiphany"
+            }
+          ],
+          "expBonus": 0,
+          "profitBonus": 0,
+          "speedBonus": 20
+        }
+      ]
+    }
+  ],
+  "operatorTags": {
+    "chr_0032_lizhiyan": [
+      {
+        "id": "tag_power_hongacademy",
+        "name": "Hongshan Academy of Sciences (HAS)",
+        "category": "faction"
+      },
+      {
+        "id": "tag_hobby_nature",
+        "name": "Nature",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_hobby_charity",
+        "name": "Charity",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_expert_combat",
+        "name": "Combat Technique",
+        "category": "expertise"
+      },
+      {
+        "id": "tag_expert_strong",
+        "name": "Constitution",
+        "category": "expertise"
+      }
+    ],
+    "chr_0025_ardelia": [
+      {
+        "id": "tag_power_rhodes",
+        "name": "Rhodes Island",
+        "category": "faction"
+      },
+      {
+        "id": "tag_hobby_life",
+        "name": "Lifestyle",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_hobby_nature",
+        "name": "Nature",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_expert_nature",
+        "name": "Natural Lore",
+        "category": "expertise"
+      },
+      {
+        "id": "tag_expert_adv",
+        "name": "Adventure",
+        "category": "expertise"
+      }
+    ],
+    "chr_0037_minghe": [
+      {
+        "id": "tag_power_hongacademy",
+        "name": "Hongshan Academy of Sciences (HAS)",
+        "category": "faction"
+      },
+      {
+        "id": "tag_hobby_life",
+        "name": "Lifestyle",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_hobby_nature",
+        "name": "Nature",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_expert_combat",
+        "name": "Combat Technique",
+        "category": "expertise"
+      },
+      {
+        "id": "tag_expert_erudit",
+        "name": "Erudite",
+        "category": "expertise"
+      }
+    ],
+    "chr_0033_camille": [
+      {
+        "id": "tag_power_sesqa",
+        "name": "Seš'qa",
+        "category": "faction"
+      },
+      {
+        "id": "tag_hobby_creativity",
+        "name": "Creative",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_hobby_tech",
+        "name": "Technology",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_expert_sense",
+        "name": "Situational Analysis",
+        "category": "expertise"
+      },
+      {
+        "id": "tag_expert_agile",
+        "name": "Agility",
+        "category": "expertise"
+      }
+    ],
+    "chr_0009_azrila": [
+      {
+        "id": "tag_power_army",
+        "name": "Order of Steel Oath",
+        "category": "faction"
+      },
+      {
+        "id": "tag_hobby_exercise",
+        "name": "Sports",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_hobby_tech",
+        "name": "Technology",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_expert_combat",
+        "name": "Combat Technique",
+        "category": "expertise"
+      },
+      {
+        "id": "tag_expert_strong",
+        "name": "Constitution",
+        "category": "expertise"
+      }
+    ],
+    "chr_0003_endminf": [
+      {
+        "id": "tag_power_endfield",
+        "name": "Endfield Industries",
+        "category": "faction"
+      }
+    ],
+    "chr_0013_aglina": [
+      {
+        "id": "tag_power_rhodes",
+        "name": "Rhodes Island",
+        "category": "faction"
+      },
+      {
+        "id": "tag_hobby_fashion",
+        "name": "Fashion",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_hobby_culture",
+        "name": "Culture",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_expert_adv",
+        "name": "Adventure",
+        "category": "expertise"
+      },
+      {
+        "id": "tag_expert_oripow",
+        "name": "Originium Arts",
+        "category": "expertise"
+      }
+    ],
+    "chr_0040_sweetpie": [
+      {
+        "id": "tag_power_rhodes",
+        "name": "Rhodes Island",
+        "category": "faction"
+      },
+      {
+        "id": "tag_hobby_nature",
+        "name": "Nature",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_hobby_life",
+        "name": "Lifestyle",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_expert_cook",
+        "name": "Cooking",
+        "category": "expertise"
+      },
+      {
+        "id": "tag_expert_wild",
+        "name": "Outdoors Survival",
+        "category": "expertise"
+      }
+    ],
+    "chr_0016_laevat": [
+      {
+        "id": "tag_power_rhodes",
+        "name": "Rhodes Island",
+        "category": "faction"
+      },
+      {
+        "id": "tag_hobby_creativity",
+        "name": "Creative",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_hobby_life",
+        "name": "Lifestyle",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_expert_oripow",
+        "name": "Originium Arts",
+        "category": "expertise"
+      },
+      {
+        "id": "tag_expert_sense",
+        "name": "Situational Analysis",
+        "category": "expertise"
+      }
+    ],
+    "chr_0026_lastrite": [
+      {
+        "id": "tag_power_sesqa",
+        "name": "Seš'qa",
+        "category": "faction"
+      },
+      {
+        "id": "tag_hobby_knowledge",
+        "name": "Mind Honing",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_hobby_charity",
+        "name": "Charity",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_expert_combat",
+        "name": "Combat Technique",
+        "category": "expertise"
+      },
+      {
+        "id": "tag_expert_strong",
+        "name": "Constitution",
+        "category": "expertise"
+      }
+    ],
+    "chr_0015_lifeng": [
+      {
+        "id": "tag_power_hongacademy",
+        "name": "Hongshan Academy of Sciences (HAS)",
+        "category": "faction"
+      },
+      {
+        "id": "tag_hobby_exercise",
+        "name": "Sports",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_hobby_nature",
+        "name": "Nature",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_expert_agile",
+        "name": "Agility",
+        "category": "expertise"
+      },
+      {
+        "id": "tag_expert_nature",
+        "name": "Natural Lore",
+        "category": "expertise"
+      }
+    ],
+    "chr_0035_liino": [
+      {
+        "id": "tag_power_commerce",
+        "name": "Talos-II General Chamber of Commerce (TGCC)",
+        "category": "faction"
+      },
+      {
+        "id": "tag_hobby_creativity",
+        "name": "Creative",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_hobby_art",
+        "name": "Fine Arts",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_expert_flash",
+        "name": "Epiphany",
+        "category": "expertise"
+      },
+      {
+        "id": "tag_expert_street",
+        "name": "Street Wisdom",
+        "category": "expertise"
+      }
+    ],
+    "chr_0031_mifu": [
+      {
+        "id": "tag_power_hongacademy",
+        "name": "Hongshan Academy of Sciences (HAS)",
+        "category": "faction"
+      },
+      {
+        "id": "tag_hobby_life",
+        "name": "Lifestyle",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_hobby_exercise",
+        "name": "Sports",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_expert_strong",
+        "name": "Constitution",
+        "category": "expertise"
+      },
+      {
+        "id": "tag_expert_combat",
+        "name": "Combat Technique",
+        "category": "expertise"
+      }
+    ],
+    "chr_0029_pograni": [
+      {
+        "id": "tag_power_rhodes",
+        "name": "Rhodes Island",
+        "category": "faction"
+      },
+      {
+        "id": "tag_hobby_culture",
+        "name": "Culture",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_hobby_knowledge",
+        "name": "Mind Honing",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_expert_tactic",
+        "name": "Battlefield Tactics",
+        "category": "expertise"
+      },
+      {
+        "id": "tag_expert_team",
+        "name": "Team Management",
+        "category": "expertise"
+      }
+    ],
+    "chr_0028_wulfa": [
+      {
+        "id": "tag_power_endfield",
+        "name": "Endfield Industries",
+        "category": "faction"
+      },
+      {
+        "id": "tag_hobby_nature",
+        "name": "Nature",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_hobby_exercise",
+        "name": "Sports",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_expert_sense",
+        "name": "Situational Analysis",
+        "category": "expertise"
+      },
+      {
+        "id": "tag_expert_street",
+        "name": "Street Wisdom",
+        "category": "expertise"
+      }
+    ],
+    "chr_0036_jsspsi": [
+      {
+        "id": "tag_power_hongacademy",
+        "name": "Hongshan Academy of Sciences (HAS)",
+        "category": "faction"
+      },
+      {
+        "id": "tag_hobby_tech",
+        "name": "Technology",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_hobby_fashion",
+        "name": "Fashion",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_expert_team",
+        "name": "Team Management",
+        "category": "expertise"
+      },
+      {
+        "id": "tag_expert_tools",
+        "name": "Tool Assembly",
+        "category": "expertise"
+      }
+    ],
+    "chr_0027_tangtang": [
+      {
+        "id": "tag_power_endfield",
+        "name": "Endfield Industries",
+        "category": "faction"
+      },
+      {
+        "id": "tag_hobby_nature",
+        "name": "Nature",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_hobby_creativity",
+        "name": "Creative",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_expert_combat",
+        "name": "Combat Technique",
+        "category": "expertise"
+      },
+      {
+        "id": "tag_expert_agile",
+        "name": "Agility",
+        "category": "expertise"
+      }
+    ],
+    "chr_0034_typhoea": [
+      {
+        "id": "tag_power_rhodes",
+        "name": "Rhodes Island",
+        "category": "faction"
+      },
+      {
+        "id": "tag_hobby_life",
+        "name": "Lifestyle",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_hobby_nature",
+        "name": "Nature",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_expert_nature",
+        "name": "Natural Lore",
+        "category": "expertise"
+      },
+      {
+        "id": "tag_expert_wild",
+        "name": "Outdoors Survival",
+        "category": "expertise"
+      }
+    ],
+    "chr_0017_yvonne": [
+      {
+        "id": "tag_power_endfield",
+        "name": "Endfield Industries",
+        "category": "faction"
+      },
+      {
+        "id": "tag_hobby_fashion",
+        "name": "Fashion",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_hobby_tech",
+        "name": "Technology",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_expert_flash",
+        "name": "Epiphany",
+        "category": "expertise"
+      },
+      {
+        "id": "tag_expert_team",
+        "name": "Team Management",
+        "category": "expertise"
+      }
+    ],
+    "chr_0030_zhuangfy": [
+      {
+        "id": "tag_power_hongacademy",
+        "name": "Hongshan Academy of Sciences (HAS)",
+        "category": "faction"
+      },
+      {
+        "id": "tag_hobby_charity",
+        "name": "Charity",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_hobby_culture",
+        "name": "Culture",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_expert_erudit",
+        "name": "Erudite",
+        "category": "expertise"
+      },
+      {
+        "id": "tag_expert_team",
+        "name": "Team Management",
+        "category": "expertise"
+      }
+    ],
+    "chr_0024_deepfin": [
+      {
+        "id": "tag_power_syndicates",
+        "name": "United Workers' Syndicates of Talos II",
+        "category": "faction"
+      },
+      {
+        "id": "tag_hobby_culture",
+        "name": "Culture",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_hobby_exercise",
+        "name": "Sports",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_expert_wild",
+        "name": "Outdoors Survival",
+        "category": "expertise"
+      },
+      {
+        "id": "tag_expert_tactic",
+        "name": "Battlefield Tactics",
+        "category": "expertise"
+      }
+    ],
+    "chr_0007_ikut": [
+      {
+        "id": "tag_power_tribe",
+        "name": "Hannabit Circuit",
+        "category": "faction"
+      },
+      {
+        "id": "tag_hobby_nature",
+        "name": "Nature",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_hobby_exercise",
+        "name": "Sports",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_expert_tools",
+        "name": "Tool Assembly",
+        "category": "expertise"
+      },
+      {
+        "id": "tag_expert_nature",
+        "name": "Natural Lore",
+        "category": "expertise"
+      }
+    ],
+    "chr_0012_avywen": [
+      {
+        "id": "tag_power_commerce",
+        "name": "Talos-II General Chamber of Commerce (TGCC)",
+        "category": "faction"
+      },
+      {
+        "id": "tag_hobby_life",
+        "name": "Lifestyle",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_hobby_fashion",
+        "name": "Fashion",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_expert_street",
+        "name": "Street Wisdom",
+        "category": "expertise"
+      },
+      {
+        "id": "tag_expert_agile",
+        "name": "Agility",
+        "category": "expertise"
+      }
+    ],
+    "chr_0005_chen": [
+      {
+        "id": "tag_power_endfield",
+        "name": "Endfield Industries",
+        "category": "faction"
+      },
+      {
+        "id": "tag_hobby_culture",
+        "name": "Culture",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_hobby_charity",
+        "name": "Charity",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_expert_erudit",
+        "name": "Erudite",
+        "category": "expertise"
+      },
+      {
+        "id": "tag_expert_flash",
+        "name": "Epiphany",
+        "category": "expertise"
+      }
+    ],
+    "chr_0018_dapan": [
+      {
+        "id": "tag_power_hongacademy",
+        "name": "Hongshan Academy of Sciences (HAS)",
+        "category": "faction"
+      },
+      {
+        "id": "tag_hobby_life",
+        "name": "Lifestyle",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_hobby_charity",
+        "name": "Charity",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_expert_cook",
+        "name": "Cooking",
+        "category": "expertise"
+      },
+      {
+        "id": "tag_expert_tools",
+        "name": "Tool Assembly",
+        "category": "expertise"
+      }
+    ],
+    "chr_0039_mimino": [
+      {
+        "id": "tag_power_syndicates",
+        "name": "United Workers' Syndicates of Talos II",
+        "category": "faction"
+      },
+      {
+        "id": "tag_hobby_exercise",
+        "name": "Sports",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_hobby_tech",
+        "name": "Technology",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_expert_combat",
+        "name": "Combat Technique",
+        "category": "expertise"
+      },
+      {
+        "id": "tag_expert_strong",
+        "name": "Constitution",
+        "category": "expertise"
+      }
+    ],
+    "chr_0004_pelica": [
+      {
+        "id": "tag_power_endfield",
+        "name": "Endfield Industries",
+        "category": "faction"
+      },
+      {
+        "id": "tag_hobby_life",
+        "name": "Lifestyle",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_hobby_creativity",
+        "name": "Creative",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_expert_team",
+        "name": "Team Management",
+        "category": "expertise"
+      },
+      {
+        "id": "tag_expert_oripow",
+        "name": "Originium Arts",
+        "category": "expertise"
+      }
+    ],
+    "chr_0038_purrche": [
+      {
+        "id": "tag_power_commerce",
+        "name": "Talos-II General Chamber of Commerce (TGCC)",
+        "category": "faction"
+      },
+      {
+        "id": "tag_hobby_art",
+        "name": "Fine Arts",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_hobby_charity",
+        "name": "Charity",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_expert_wild",
+        "name": "Outdoors Survival",
+        "category": "expertise"
+      },
+      {
+        "id": "tag_expert_nature",
+        "name": "Natural Lore",
+        "category": "expertise"
+      }
+    ],
+    "chr_0014_aurora": [
+      {
+        "id": "tag_power_rhodes",
+        "name": "Rhodes Island",
+        "category": "faction"
+      },
+      {
+        "id": "tag_hobby_exercise",
+        "name": "Sports",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_hobby_charity",
+        "name": "Charity",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_expert_wild",
+        "name": "Outdoors Survival",
+        "category": "expertise"
+      },
+      {
+        "id": "tag_expert_medic",
+        "name": "Medical Technique",
+        "category": "expertise"
+      }
+    ],
+    "chr_0006_wolfgd": [
+      {
+        "id": "tag_power_endfield",
+        "name": "Endfield Industries",
+        "category": "faction"
+      },
+      {
+        "id": "tag_hobby_nature",
+        "name": "Nature",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_hobby_creativity",
+        "name": "Creative",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_expert_combat",
+        "name": "Combat Technique",
+        "category": "expertise"
+      },
+      {
+        "id": "tag_expert_sneak",
+        "name": "Infiltrator",
+        "category": "expertise"
+      }
+    ],
+    "chr_0011_seraph": [
+      {
+        "id": "tag_power_monastery",
+        "name": "Cabal of Tranquility",
+        "category": "faction"
+      },
+      {
+        "id": "tag_hobby_tech",
+        "name": "Technology",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_hobby_knowledge",
+        "name": "Mind Honing",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_expert_erudit",
+        "name": "Erudite",
+        "category": "expertise"
+      },
+      {
+        "id": "tag_expert_info",
+        "name": "Information Technology",
+        "category": "expertise"
+      }
+    ],
+    "chr_0019_karin": [
+      {
+        "id": "tag_power_endfield",
+        "name": "Endfield Industries",
+        "category": "faction"
+      },
+      {
+        "id": "tag_hobby_charity",
+        "name": "Charity",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_hobby_exercise",
+        "name": "Sports",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_expert_team",
+        "name": "Team Management",
+        "category": "expertise"
+      },
+      {
+        "id": "tag_expert_cook",
+        "name": "Cooking",
+        "category": "expertise"
+      }
+    ],
+    "chr_0023_antal": [
+      {
+        "id": "tag_power_endfield",
+        "name": "Endfield Industries",
+        "category": "faction"
+      },
+      {
+        "id": "tag_hobby_knowledge",
+        "name": "Mind Honing",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_hobby_creativity",
+        "name": "Creative",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_expert_tools",
+        "name": "Tool Assembly",
+        "category": "expertise"
+      },
+      {
+        "id": "tag_expert_sense",
+        "name": "Situational Analysis",
+        "category": "expertise"
+      }
+    ],
+    "chr_0020_meurs": [
+      {
+        "id": "tag_power_endfield",
+        "name": "Endfield Industries",
+        "category": "faction"
+      },
+      {
+        "id": "tag_hobby_life",
+        "name": "Lifestyle",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_hobby_exercise",
+        "name": "Sports",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_expert_tools",
+        "name": "Tool Assembly",
+        "category": "expertise"
+      },
+      {
+        "id": "tag_expert_cook",
+        "name": "Cooking",
+        "category": "expertise"
+      }
+    ],
+    "chr_0021_whiten": [
+      {
+        "id": "tag_power_endfield",
+        "name": "Endfield Industries",
+        "category": "faction"
+      },
+      {
+        "id": "tag_hobby_art",
+        "name": "Fine Arts",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_hobby_knowledge",
+        "name": "Mind Honing",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_expert_tactic",
+        "name": "Battlefield Tactics",
+        "category": "expertise"
+      },
+      {
+        "id": "tag_expert_sneak",
+        "name": "Infiltrator",
+        "category": "expertise"
+      }
+    ],
+    "chr_0022_bounda": [
+      {
+        "id": "tag_power_endfield",
+        "name": "Endfield Industries",
+        "category": "faction"
+      },
+      {
+        "id": "tag_hobby_nature",
+        "name": "Nature",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_hobby_creativity",
+        "name": "Creative",
+        "category": "hobby"
+      },
+      {
+        "id": "tag_expert_wild",
+        "name": "Outdoors Survival",
+        "category": "expertise"
+      },
+      {
+        "id": "tag_expert_street",
+        "name": "Street Wisdom",
+        "category": "expertise"
+      }
+    ]
+  }
+}

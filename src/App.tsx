@@ -25,6 +25,8 @@ import type {
   FionaMood,
   FionaTransmission,
 } from './copilot/copilotTypes';
+import { DEFAULT_DIJIANG_SETTINGS } from './engine/dijiangOptimizer';
+import { DEFAULT_OUTPOST_SETTINGS } from './engine/outpostOptimizer';
 import { GAME_DATA, OPERATORS_BY_ID, WEAPONS_BY_ID } from './engine/optimizer';
 import {
   computeUpgradeLadderAsync,
@@ -38,12 +40,14 @@ import type {
   AccountSyncProfile,
   BaselineEvalResult,
   BaselineSquad,
+  DijiangSettings,
   FindBestTeamsResult,
   GearArtifice,
   GlobalExtremeTeamsResult,
   LevelPreset,
   OperatorInvestment,
   OptimizerSettings,
+  OutpostSettings,
   PotentialMode,
   RoleMode,
   RosterPoolMode,
@@ -74,6 +78,7 @@ import {
   EndfieldLogoMark,
   ProfessionIcon,
 } from './ui/icons/EndfieldIcons';
+import { BaseView, type BaseSubView } from './ui/BaseView';
 import { GlobalMetaView } from './ui/GlobalMetaView';
 import { MySquadView, type SquadSubView } from './ui/MySquadView';
 import { RosterView } from './ui/RosterView';
@@ -111,6 +116,8 @@ interface SavedState {
   levelPreset: LevelPreset;
   lockedTeammates: string[];
   excludedOperators: string[];
+  dijiangSettings?: DijiangSettings;
+  outpostSettings?: OutpostSettings;
 }
 
 const DEFAULT_BASELINE: BaselineSquad = {
@@ -178,6 +185,8 @@ function defaultSavedState(): SavedState {
     levelPreset: 'lv90',
     lockedTeammates: [],
     excludedOperators: [],
+    dijiangSettings: DEFAULT_DIJIANG_SETTINGS,
+    outpostSettings: DEFAULT_OUTPOST_SETTINGS,
   };
 }
 
@@ -280,6 +289,40 @@ function loadSavedState(): SavedState {
       excludedOperators: Array.isArray(p.excludedOperators)
         ? p.excludedOperators
         : [],
+      dijiangSettings:
+        p.dijiangSettings && typeof p.dijiangSettings === 'object'
+          ? {
+              ...DEFAULT_DIJIANG_SETTINGS,
+              ...p.dijiangSettings,
+              roomLevels: {
+                ...DEFAULT_DIJIANG_SETTINGS.roomLevels,
+                ...(p.dijiangSettings.roomLevels || {}),
+              },
+              trustOperatorIds: Array.isArray(p.dijiangSettings.trustOperatorIds)
+                ? p.dijiangSettings.trustOperatorIds
+                : [],
+              customNodeUnlocks:
+                p.dijiangSettings.customNodeUnlocks &&
+                typeof p.dijiangSettings.customNodeUnlocks === 'object'
+                  ? p.dijiangSettings.customNodeUnlocks
+                  : {},
+            }
+          : DEFAULT_DIJIANG_SETTINGS,
+      outpostSettings:
+        p.outpostSettings && typeof p.outpostSettings === 'object'
+          ? {
+              ...DEFAULT_OUTPOST_SETTINGS,
+              ...p.outpostSettings,
+              maxedOutpostIds: Array.isArray(p.outpostSettings.maxedOutpostIds)
+                ? p.outpostSettings.maxedOutpostIds
+                : [],
+              unlockedRegions:
+                Array.isArray(p.outpostSettings.unlockedRegions) &&
+                p.outpostSettings.unlockedRegions.length > 0
+                  ? p.outpostSettings.unlockedRegions
+                  : DEFAULT_OUTPOST_SETTINGS.unlockedRegions,
+            }
+          : DEFAULT_OUTPOST_SETTINGS,
     };
   } catch {
     return defaults;
@@ -288,8 +331,16 @@ function loadSavedState(): SavedState {
 
 export default function App() {
   const initial = useMemo(() => loadSavedState(), []);
-  const [tab, setTab] = useState<'optimizer' | 'squad' | 'roster' | 'meta'>('optimizer');
+  const [tab, setTab] = useState<'optimizer' | 'squad' | 'roster' | 'meta' | 'base'>('optimizer');
   const [squadSubView, setSquadSubView] = useState<SquadSubView>('dossier');
+  const [baseSubView, setBaseSubView] = useState<BaseSubView>('dijiang');
+  const [dijiangSettings, setDijiangSettings] = useState<DijiangSettings>(
+    initial.dijiangSettings ?? DEFAULT_DIJIANG_SETTINGS
+  );
+  const [outpostSettings, setOutpostSettings] = useState<OutpostSettings>(
+    initial.outpostSettings ?? DEFAULT_OUTPOST_SETTINGS
+  );
+  const [fionaHighlightKey, setFionaHighlightKey] = useState<number>(0);
 
   // Persisted user manifest & baseline
   const [ownedOperators, setOwnedOperators] = useState<string[]>(initial.ownedOperators);
@@ -464,6 +515,8 @@ export default function App() {
         levelPreset,
         lockedTeammates,
         excludedOperators,
+        dijiangSettings,
+        outpostSettings,
       };
       localStorage.setItem(STORAGE_KEY_V2, JSON.stringify(payload));
     } catch {
@@ -495,6 +548,8 @@ export default function App() {
     levelPreset,
     lockedTeammates,
     excludedOperators,
+    dijiangSettings,
+    outpostSettings,
   ]);
 
   const settings: OptimizerSettings = useMemo(() => {
@@ -1090,6 +1145,9 @@ export default function App() {
     activePresetId,
     lastSyncProfile,
     permissionMode: copilotState.permissionMode,
+    baseSubView,
+    dijiangSettings,
+    outpostSettings,
   });
   copilotSnapshotRef.current = {
     tab,
@@ -1111,6 +1169,9 @@ export default function App() {
     activePresetId,
     lastSyncProfile,
     permissionMode: copilotState.permissionMode,
+    baseSubView,
+    dijiangSettings,
+    outpostSettings,
   };
 
   const pushFiona = useCallback(
@@ -1257,6 +1318,21 @@ export default function App() {
         copilotSnapshotRef.current.tab = next;
         setTab(next);
       }
+    },
+    setBaseSubView: (sub) => {
+      copilotSnapshotRef.current.baseSubView = sub;
+      setBaseSubView(sub);
+    },
+    setDijiangSettings: (next) => {
+      copilotSnapshotRef.current.dijiangSettings = next;
+      setDijiangSettings(next);
+    },
+    setOutpostSettings: (next) => {
+      copilotSnapshotRef.current.outpostSettings = next;
+      setOutpostSettings(next);
+    },
+    triggerFionaSpotlight: () => {
+      setFionaHighlightKey((k) => k + 1);
     },
     setControlledId: (next) => {
       copilotSnapshotRef.current.controlledId = next;
@@ -1725,7 +1801,7 @@ export default function App() {
               }`}
             >
               03 MANIFEST
-              <span className="hidden sm:inline">
+              <span className="hidden xl:inline">
                 {' '}
                 [{ownedOperators.length}/{GAME_DATA.meta.operatorCount}]
               </span>
@@ -1739,6 +1815,16 @@ export default function App() {
               }`}
             >
               04 META
+            </button>
+            <button
+              onClick={() => setTab('base')}
+              className={`shrink-0 whitespace-nowrap px-1.5 py-1.5 font-mono text-[9.5px] font-bold uppercase tracking-wider transition sm:px-2 sm:text-[10px] xl:px-2.5 xl:text-[10.5px] 2xl:px-3 2xl:text-[11px] ${
+                tab === 'base'
+                  ? 'ef-chamfer-tr bg-ef-yellow text-ef-void'
+                  : 'text-ef-muted hover:bg-ef-elevated hover:text-ef-ink'
+              }`}
+            >
+              05 BASE
             </button>
           </nav>
 
@@ -1938,6 +2024,21 @@ export default function App() {
             onCopyShareLink={handleShareBaseline}
             shareCopied={shareCopied}
             onShareTeam={handleShareTeam}
+          />
+        )}
+
+        {tab === 'base' && (
+          <BaseView
+            subView={baseSubView}
+            onChangeSubView={setBaseSubView}
+            dijiangSettings={dijiangSettings}
+            onChangeDijiangSettings={setDijiangSettings}
+            outpostSettings={outpostSettings}
+            onChangeOutpostSettings={setOutpostSettings}
+            ownedOperators={ownedOperators}
+            operatorInvestments={operatorInvestments}
+            onInspectOperator={(opId) => setInspectKitOpId(opId)}
+            fionaHighlightKey={fionaHighlightKey}
           />
         )}
 
@@ -2686,7 +2787,13 @@ export default function App() {
                     </div>
                   </div>
                 ) : (
-                  <div className={`space-y-2 transition-opacity ${isOptimizerBusy ? 'opacity-70' : 'opacity-100'}`}>
+                  <div className={`space-y-2 transition-opacity ${isOptimizerBusy ? 'opacity-80' : 'opacity-100'}`}>
+                    {isOptimizerBusy && (
+                      <div className="ef-scanline border border-ef-yellow/60 bg-ef-yellow/10 px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-ef-yellow">
+                        <span className="ef-pulse-beacon mr-1.5 inline-block h-1.5 w-1.5 bg-ef-yellow" />
+                        SCANNING SQUAD MATRIX · COMPUTING OPTIMAL LOADOUTS...
+                      </div>
+                    )}
                     {optimizerTeams.map((team, idx) => {
                       const active = selectedTeam?.id === team.id;
                       const hiddenOnMobile = !mobileSquadsOpen && !active && idx > 2;

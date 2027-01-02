@@ -270,6 +270,31 @@
   }
 }
 
+@keyframes ef-fiona-spotlight-ring {
+  0% {
+    box-shadow: 0 0 0 2px rgba(255, 230, 0, 0.85), inset 0 0 28px rgba(255, 230, 0, 0.14);
+  }
+  65% {
+    box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.45), inset 0 0 12px rgba(56, 189, 248, 0.06);
+  }
+  100% {
+    box-shadow: 0 0 0 0px rgba(255, 230, 0, 0), inset 0 0 0px rgba(255, 230, 0, 0);
+  }
+}
+
+.ef-fiona-spotlight {
+  animation: ef-fiona-spotlight-ring 1.35s cubic-bezier(0.22, 1, 0.36, 1) 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ef-fiona-spotlight,
+  .ef-scanline::after,
+  .ef-pulse-beacon,
+  .ef-hazard-animated {
+    animation: none !important;
+  }
+}
+
 /* Ultra-Sleek Protocol Terminal Scrollbars */
 * {
   scrollbar-width: thin;

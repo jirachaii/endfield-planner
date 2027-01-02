@@ -33,19 +33,18 @@ Goal: Validate and enrich the 30s analytical steady-state solver with true time-
 
 ---
 
-## Priority 3 — OMV Dijiang Ship Base & Shift Optimizer
+## Priority 3 — OMV Dijiang Ship Base & Regional Outpost Liaison Optimizer
 
-Goal: Use the player's already-synced Manifest (owned operators + promotion stages/levels) to compute optimal **OMV Dijiang** facility assignments and multi-shift rotations (Endfield's base/RIIC optimization).
+Goal: Use the player's already-synced Manifest (owned operators + promotion stages/levels) to compute optimal **OMV Dijiang** facility assignments, 24h auto-rotate Shift A/B schedules, and global-optimal **Valley IV & Wuling Outpost Liaisons**.
 
-- [ ] **Data Pipeline Extension (`scripts/fetch-raw-data.mjs` + `compile-game-data.mjs`):**
-  - Pull upstream `Spaceship*Table.json` / facility & operator ship-skill tables from `rmxlinux/EndfieldData` (100% patch-day auto-updated!).
-  - Compile every operator's Dijiang skills, unlock promotion thresholds, room tags (Control Nexus, Manufacturing Cabin, Growth Chamber, Reception Room, etc.), efficiency bonuses, and mood/morale drain & recovery rates.
-- [ ] **Dijiang Assignment & Shift Solver (`src/engine/dijiangOptimizer.ts`):**
-  - **Room Placement Optimizer:** Given owned operators (and optionally unlocked room levels/slot counts + target priority such as EXP / LMD / Weapon EXP / Growth materials / Clue speed), assign the mathematically highest-output crew to every facility without double-booking.
-  - **Shift Rotation Planner:** Compute clean 2-shift or 3-shift swap rosters (Shift A / Shift B / Dorm recovery) accounting for morale drain vs. recovery rates and mood-synergy pairs so players know *exact* swap presets to configure in-game.
-- [ ] **UI & MCP Integration:**
-  - Clean Dijiang planner tab/view showing Room-by-Room assignments, Shift A / Shift B swap cards, total % efficiency gain, and "next promotion unlock" callouts (e.g., *"Promoting Operator X to E2 unlocks +25% Manufacturing speed"*).
-  - Expose `optimize_dijiang` tool on the live MCP server (`worker/mcpServer.ts`) so AI assistants can also answer *"Who should I put in my Dijiang rooms?"*.
+- [x] **Data Pipeline Extension (`scripts/fetch-raw-data.mjs` + `compile-game-data.mjs`):**
+  - Pulls upstream `Spaceship*`, `Settlement*`, `DomainDataTable`, and `TagDataTable` from `rmxlinux/EndfieldData` (100% patch-day auto-updated) and compiles `src/data/base-data.json` (35 stationable operators × 2 Dijiang skills + exact `CharGrowthTable` unlock costs, 7 Reception clues, 6 regional Outposts, 36 tagged operators).
+- [x] **Dijiang Shift & Outpost Liaison Solvers (`src/engine/dijiangOptimizer.ts`, `src/engine/outpostOptimizer.ts`):**
+  - **24/7 Per-Cabin Auto-Rotate Shift Solver:** Exact live-verified mood math (`7.2%/hr` drop = `13h 53m`, `12.0%/hr` regen = `8h 20m`), zero double-booking across all 5 cabins × 2 shifts, asymmetric integer-hour splits (`00:00–24:00`), **Control Nexus Trust Farming Locks** (pin 0–6 ops), Skill-Tree Unlock modes (`BY LEVEL`, `MY UNLOCKS`, `MAX E4`), and high-value Skill-Tree Unlock ROI callouts.
+  - **Global-Optimal Outpost Liaison Solver:** Exact branch-and-bound bipartite matching across all 6 Valley IV & Wuling outposts with per-outpost *"Maxed Lv"* toggles (ignoring Prosperity EXP to maximize Extra Stock Bills & Order Speed).
+- [x] **UI, Live MCP Tools & Automated Tests (`src/ui/BaseView.tsx`, `scripts/verify-base.ts`, Playwright Test 09):**
+  - Added **`05 BASE`** tab (`01 // OMV DIJIANG SHIFTS` + `02 // OUTPOST LIAISONS [6]`) with authentic 24h blue/white Auto-Rotate Schedule bars and full 4-viewport responsive QA (`1440`, `1024`, `768`, `390`).
+  - Added hybrid MCP tools **`optimize_dijiang`** & **`optimize_outposts`** (`v2.2.0`, 15 tools total) working both standalone and live-bridged with Fiona spotlight animations.
 
 ---
 

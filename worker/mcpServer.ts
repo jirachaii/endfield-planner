@@ -11,6 +11,16 @@
 import rawEnkaIdMap from '../src/data/enka-id-map.json';
 import rawGameData from '../src/data/game-data.json';
 import rawGlobalMetaSnapshot from '../src/data/global-meta-snapshot.json';
+import {
+  BASE_DATA,
+  DEFAULT_DIJIANG_SETTINGS,
+  formatHoursMinutes,
+  optimizeDijiang,
+} from '../src/engine/dijiangOptimizer';
+import {
+  DEFAULT_OUTPOST_SETTINGS,
+  optimizeOutposts,
+} from '../src/engine/outpostOptimizer';
 import { OPERATOR_KITS } from '../src/engine/operatorKits';
 import type {
   CopilotLiveToolName,
@@ -43,7 +53,7 @@ export const COPILOT_CORS_HEADERS: Record<string, string> = {
 
 const MCP_DEFAULT_PROTOCOL_VERSION = '2025-03-26';
 const MCP_SERVER_NAME = 'endfield-protocol-terminal';
-const MCP_SERVER_VERSION = '2.1.0';
+const MCP_SERVER_VERSION = '2.2.0';
 const MAX_MCP_BODY_BYTES = 256 * 1024;
 const ENKA_USER_AGENT = 'EndfieldPlanner/1.0 (+https://endmin.dev)';
 const UID_REGEX = /^\d{6,15}$/;
@@ -54,6 +64,8 @@ const LIVE_TOOLS: ReadonlySet<string> = new Set<CopilotLiveToolName>([
   'get_upgrade_ladder',
   'compare_squad',
   'get_member_alternatives',
+  'optimize_dijiang',
+  'optimize_outposts',
   'update_roster',
   'update_operator_investment',
   'manage_squads_and_sync',
@@ -750,9 +762,9 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
         presetName: { type: 'string', description: 'Preset name (for save_preset/load_preset/delete_preset).' },
         tab: {
           type: 'string',
-          enum: ['optimizer', 'squad', 'roster', 'meta', 'compare', 'upgrades'],
+          enum: ['optimizer', 'squad', 'roster', 'meta', 'base', 'compare', 'upgrades'],
           description:
-            'Target tab (for switch_tab): "optimizer" (01 Optimizer), "squad" (02 My Squad), "roster" (03 Manifest), "meta" (04 Meta). Legacy aliases "compare" and "upgrades" open 02 My Squad on Dossier or Upgrade Roadmap.',
+            'Target tab (for switch_tab): "optimizer" (01 Optimizer), "squad" (02 My Squad), "roster" (03 Manifest), "meta" (04 Meta), "base" (05 Base — Dijiang & Outposts). Legacy aliases "compare" and "upgrades" open 02 My Squad.',
         },
         uid: { type: 'string', description: '6–15 digit Endfield UID (for sync_enka).' },
         mergeMode: {
@@ -770,6 +782,111 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
       required: ['action'],
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+  },
+  {
+    name: 'optimize_dijiang',
+    description:
+      'Optimize OMV Dijiang ship cabin placements (Control Nexus, 2× MFG Cabins, Growth Chamber, Reception Room) and exact 24h Shift A / Shift B Auto-Rotate schedules with zero operator double-booking. Supports pinning up to 6 operators in Control Nexus for Trust farming regardless of buffs. Works both paired (displays live on 05 BASE via Fiona!) and standalone.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        priority: {
+          type: 'string',
+          enum: ['balanced', 'mfg', 'growth', 'clues'],
+          description: 'Optimization priority focus (default "balanced").',
+        },
+        trustOperators: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Up to 6 operator names/IDs to pin into Control Nexus for Trust farming regardless of cabin buffs.',
+        },
+        mfg1Target: {
+          type: 'string',
+          enum: ['op_exp', 'wpn_exp'],
+          description: 'MFG Cabin #1 target ("op_exp" or "wpn_exp").',
+        },
+        mfg2Target: {
+          type: 'string',
+          enum: ['op_exp', 'wpn_exp'],
+          description: 'MFG Cabin #2 target ("op_exp" or "wpn_exp").',
+        },
+        growthTarget: {
+          type: 'string',
+          enum: ['fungi', 'plants', 'minerals'],
+          description: 'Growth Chamber crop target ("fungi", "plants", or "minerals").',
+        },
+        receptionTarget: {
+          type: 'string',
+          enum: ['speed', 'clue_1', 'clue_2', 'clue_3', 'clue_4', 'clue_5', 'clue_6', 'clue_7'],
+          description: 'Reception Room mode ("speed" for general clue speed, or "clue_1".."clue_7" to hunt a specific clue).',
+        },
+        shiftMode: {
+          type: 'string',
+          enum: ['two_shift_24h', 'single_shift_peak'],
+          description: '"two_shift_24h" (default 24/7 sustainable Shift A/B rotation) or "single_shift_peak".',
+        },
+        skillUnlockMode: {
+          type: 'string',
+          enum: ['by_level', 'custom_nodes', 'max_e4'],
+          description: 'Use synced operator Promotion levels ("by_level"), user custom node toggles ("custom_nodes"), or preview all E4 ("max_e4").',
+        },
+        ownedOnly: {
+          type: 'boolean',
+          description: 'Restrict to owned operators (default true when paired, false standalone unless ownedOperators provided).',
+        },
+        ownedOperators: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Standalone only: optional list of owned operator names/IDs.',
+        },
+        navigateToTab: {
+          type: 'boolean',
+          description: 'When paired, switch the browser to 05 BASE -> Dijiang Shifts and highlight the layout (default true).',
+        },
+        sessionId: { type: 'string', description: 'Optional paired session ID (`ef_sess_...`).' },
+      },
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
+  {
+    name: 'optimize_outposts',
+    description:
+      'Compute the mathematically global-optimal Outpost Liaison assignments across all 6 Valley IV and Wuling regional outposts by matching Faction, Hobby, and Expertise tags. Supports ignoring Prosperity EXP on maxed-level outposts to maximize Extra Stock Bills & Order Generation Speed. Works both paired (lights up 05 BASE -> Outpost Liaisons via Fiona!) and standalone.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        mode: {
+          type: 'string',
+          enum: ['leveling_all', 'max_stock_bills'],
+          description: '"leveling_all" (match all 3 slots) or "max_stock_bills" (ignore Prosperity EXP and maximize Stock Bills + Order Speed).',
+        },
+        maxedOutposts: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Optional list of outpost names/IDs already at max level (their Prosperity EXP slot is ignored).',
+        },
+        unlockedRegions: {
+          type: 'array',
+          items: { type: 'string', enum: ['Valley IV', 'Wuling'] },
+          description: 'Regions to include (default ["Valley IV", "Wuling"]).',
+        },
+        ownedOnly: {
+          type: 'boolean',
+          description: 'Restrict to owned operators (default true when paired, false standalone unless ownedOperators provided).',
+        },
+        ownedOperators: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Standalone only: optional list of owned operator names/IDs.',
+        },
+        navigateToTab: {
+          type: 'boolean',
+          description: 'When paired, switch the browser to 05 BASE -> Outpost Liaisons (default true).',
+        },
+        sessionId: { type: 'string', description: 'Optional paired session ID (`ef_sess_...`).' },
+      },
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
 ];
 
@@ -1848,6 +1965,137 @@ async function dispatchToolCall(
     case 'get_global_meta':
       return runGetGlobalMeta(args);
 
+    case 'optimize_dijiang': {
+      // Hybrid: forward to paired browser tab if paired; otherwise compute standalone
+      const sess = resolvePairedSessionId(request, args);
+      if (sess && parseSessionToken(sess) && env.COPILOT_ROOM) {
+        return runLiveTool('optimize_dijiang', args, request, env);
+      }
+      const ownedList = Array.isArray(args.ownedOperators)
+        ? args.ownedOperators
+            .map((x) => resolveOperatorStandalone(x)?.id)
+            .filter((x): x is string => Boolean(x))
+        : GAME_DATA.operators.map((o) => o.id);
+      const trustIds = Array.isArray(args.trustOperators)
+        ? args.trustOperators
+            .map((x) => resolveOperatorStandalone(x)?.id)
+            .filter((x): x is string => Boolean(x) && !!BASE_DATA.operatorShipSkills[x])
+            .slice(0, 6)
+        : [];
+      const settings = {
+        ...DEFAULT_DIJIANG_SETTINGS,
+        ownedOnly: Array.isArray(args.ownedOperators)
+          ? true
+          : typeof args.ownedOnly === 'boolean'
+            ? args.ownedOnly
+            : false,
+        skillUnlockMode:
+          args.skillUnlockMode === 'by_level' || args.skillUnlockMode === 'max_e4'
+            ? args.skillUnlockMode
+            : ('max_e4' as const),
+        shiftMode:
+          args.shiftMode === 'single_shift_peak'
+            ? ('single_shift_peak' as const)
+            : ('two_shift_24h' as const),
+        priorityPreset:
+          args.priority === 'mfg' || args.priority === 'growth' || args.priority === 'clues'
+            ? args.priority
+            : ('balanced' as const),
+        mfg1Target: args.mfg1Target === 'wpn_exp' ? ('wpn_exp' as const) : ('op_exp' as const),
+        mfg2Target: args.mfg2Target === 'op_exp' ? ('op_exp' as const) : ('wpn_exp' as const),
+        growthTarget:
+          args.growthTarget === 'fungi' || args.growthTarget === 'plants'
+            ? args.growthTarget
+            : ('minerals' as const),
+        receptionTarget:
+          typeof args.receptionTarget === 'string' &&
+          (args.receptionTarget === 'speed' || /^clue_[1-7]$/.test(args.receptionTarget))
+            ? (args.receptionTarget as typeof DEFAULT_DIJIANG_SETTINGS.receptionTarget)
+            : ('speed' as const),
+        trustOperatorIds: trustIds,
+      };
+      const plan = optimizeDijiang(settings, ownedList, {});
+      return toolOk({
+        mode: 'standalone',
+        summary: {
+          avgProductionEfficiencyPct: plan.avgProductionEfficiencyPct,
+          avgNexusMoodRegenPctPerHr: plan.avgNexusMoodRegenPctPerHr,
+          fullRecoveryTime: formatHoursMinutes(plan.fullRecoveryHours),
+          assignedTotalCount: plan.assignedTotalCount,
+        },
+        rooms: plan.rooms.map((r) => ({
+          room: r.label,
+          target: r.targetLabel,
+          effective24hEfficiencyPct: r.effective24hEfficiencyPct,
+          shiftA: {
+            window: r.shiftAWindow,
+            operators: r.shiftA.operatorDetails.map((o) => o.name),
+          },
+          shiftB: {
+            window: r.shiftBWindow,
+            operators: r.shiftB.operatorDetails.map((o) => o.name),
+          },
+        })),
+      });
+    }
+
+    case 'optimize_outposts': {
+      const sess = resolvePairedSessionId(request, args);
+      if (sess && parseSessionToken(sess) && env.COPILOT_ROOM) {
+        return runLiveTool('optimize_outposts', args, request, env);
+      }
+      const ownedList = Array.isArray(args.ownedOperators)
+        ? args.ownedOperators
+            .map((x) => resolveOperatorStandalone(x)?.id)
+            .filter((x): x is string => Boolean(x))
+        : GAME_DATA.operators.map((o) => o.id);
+      const maxedIds = Array.isArray(args.maxedOutposts)
+        ? args.maxedOutposts
+            .map((raw) => {
+              const q = String(raw ?? '').trim().toLowerCase();
+              return BASE_DATA.outposts.find(
+                (o) => o.id.toLowerCase() === q || o.name.toLowerCase().includes(q)
+              )?.id;
+            })
+            .filter((x): x is string => Boolean(x))
+        : [];
+      const regions = Array.isArray(args.unlockedRegions)
+        ? args.unlockedRegions.filter((r): r is string => r === 'Valley IV' || r === 'Wuling')
+        : ['Valley IV', 'Wuling'];
+      const plan = optimizeOutposts(
+        {
+          ...DEFAULT_OUTPOST_SETTINGS,
+          ownedOnly: Array.isArray(args.ownedOperators)
+            ? true
+            : typeof args.ownedOnly === 'boolean'
+              ? args.ownedOnly
+              : false,
+          mode: args.mode === 'max_stock_bills' ? 'max_stock_bills' : 'leveling_all',
+          maxedOutpostIds: maxedIds,
+          unlockedRegions: regions.length > 0 ? regions : ['Valley IV', 'Wuling'],
+        },
+        ownedList
+      );
+      return toolOk({
+        mode: 'standalone',
+        summary: {
+          totalMatchedSlots: plan.totalMatchedSlots,
+          maxPossibleSlots: plan.maxPossibleSlots,
+          totalProfitBonusPct: plan.totalProfitBonusPct,
+          totalSpeedBonusPct: plan.totalSpeedBonusPct,
+          totalExpBonusPct: plan.totalExpBonusPct,
+        },
+        assignments: plan.assignments.map((a) => ({
+          region: a.outpost.region,
+          outpost: a.outpost.name,
+          liaison: a.assigned?.operatorName ?? null,
+          profitBonusPct: a.assigned?.profitBonusPct ?? 0,
+          speedBonusPct: a.assigned?.speedBonusPct ?? 0,
+          expBonusPct: a.isMaxed ? 0 : (a.assigned?.expBonusPct ?? 0),
+        })),
+      });
+    }
+
     default:
       if (LIVE_TOOLS.has(name)) {
         return runLiveTool(name as CopilotLiveToolName, args, request, env);
@@ -1937,9 +2185,9 @@ async function handleSingleRpcMessage(
           version: MCP_SERVER_VERSION,
         },
         instructions:
-          'Arknights: Endfield Protocol Terminal MCP Server (13 tools). ' +
-          'Standalone tools (`search_catalog`, `inspect_operator`, `lookup_enka_uid`, `get_global_meta`) work immediately without a browser tab. ' +
-          'Live planner tools (`get_account_state`, `find_best_teams`, `get_upgrade_ladder`, `compare_squad`, `get_member_alternatives`, `update_roster`, `update_operator_investment`, `manage_squads_and_sync`) require pairing with the user\'s browser tab via `pair_session({ token })` using the one-time `ef_pair_...` token from the AI Co-Pilot drawer in endmin.dev.' +
+          'Arknights: Endfield Protocol Terminal MCP Server (15 tools). ' +
+          'Standalone tools (`search_catalog`, `inspect_operator`, `lookup_enka_uid`, `get_global_meta`) and hybrid base tools (`optimize_dijiang`, `optimize_outposts`) work immediately without a browser tab — and when paired with a browser tab via `pair_session({ token })`, `optimize_dijiang` and `optimize_outposts` also display live on 05 BASE via Fiona! ' +
+          'Live planner tools (`get_account_state`, `find_best_teams`, `get_upgrade_ladder`, `compare_squad`, `get_member_alternatives`, `update_roster`, `update_operator_investment`, `manage_squads_and_sync`) require pairing via `pair_session({ token })` using the one-time `ef_pair_...` token from the AI Co-Pilot drawer in endmin.dev.' +
           pairedNote,
       },
       { 'Mcp-Session-Id': sessionId }

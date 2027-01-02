@@ -27,9 +27,10 @@
     "test:ground-truth": "tsx scripts/verify-ground-truth.ts",
     "test:benchmarks": "tsx scripts/verify-benchmarks.ts",
     "test:timeline": "tsx scripts/verify-timeline.ts",
+    "test:base": "tsx scripts/verify-base.ts",
     "test:optimality": "tsx scripts/verify-optimality.ts",
     "test:e2e": "playwright test",
-    "verify:all": "npm run test:data-integrity && npm run test:ground-truth && npm run test:benchmarks && npm run test:timeline && npm run build",
+    "verify:all": "npm run test:data-integrity && npm run test:ground-truth && npm run test:benchmarks && npm run test:timeline && npm run test:base && npm run build",
     "verify:full": "npm run verify:all && npm run test:optimality && npm run test:e2e"
   },
   "dependencies": {

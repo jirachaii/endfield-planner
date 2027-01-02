@@ -344,7 +344,7 @@ test.describe('Endmin.dev Full Feature & Invariant E2E Suite', () => {
     });
     expect(initRes.status()).toBe(200);
     const initJson = await initRes.json();
-    expect(initJson.result.serverInfo.version).toBe('2.1.0');
+    expect(initJson.result.serverInfo.version).toBe('2.2.0');
 
     const pairRes = await request.post('/mcp', {
       headers: { Accept: 'application/json, text/event-stream' },
@@ -485,5 +485,96 @@ test.describe('Endmin.dev Full Feature & Invariant E2E Suite', () => {
     await panel.getByRole('button', { name: /^200 SP$/i }).click();
 
     await assertCleanPage(page, wd, 'combat-timeline-simulator');
+  });
+
+  test('09 · 05 BASE (OMV Dijiang Shifts, Trust Locks, Outpost Liaisons & Live MCP Tools)', async ({
+    page,
+    request,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await seedAccount(page);
+    const wd = attachWatchdog(page);
+
+    await page.goto('/');
+    await waitForSolverIdle(page);
+
+    // 1. Navigate to 05 BASE -> OMV Dijiang Shifts
+    await page.getByRole('button', { name: /05 BASE/i }).click();
+    await expect(page.getByText(/DIJIANG PRIORITIES, ROOM TARGETS & TRUST LOCKS/i)).toBeVisible();
+    await expect(page.getByText(/5\/5 OK/i)).toBeVisible();
+    await expect(page.getByText(/AUTO-ROTATE SCHEDULE/i).first()).toBeVisible();
+
+    // Pin Mimino + Chen Qianyu + Ardelia for Trust farming in Control Nexus
+    const trustSelect = page.getByLabel('Pin operator for Trust farming');
+    await trustSelect.selectOption('chr_0039_mimino');
+    await trustSelect.selectOption('chr_0005_chen');
+    await trustSelect.selectOption('chr_0025_ardelia');
+    await expect(page.getByText(/TRUST FARMING LOCKS \(CONTROL NEXUS · 3\/6\)/i)).toBeVisible();
+
+    // Verify persistence across page reload
+    await page.reload();
+    await waitForSolverIdle(page);
+    await page.getByRole('button', { name: /05 BASE/i }).click();
+    await expect(page.getByText(/TRUST FARMING LOCKS \(CONTROL NEXUS · 3\/6\)/i)).toBeVisible();
+
+    // Toggle Skill-Tree Unlock modes (MY UNLOCKS -> MAX E4 -> BY LEVEL) & priority focus
+    await page.getByRole('button', { name: /^MY UNLOCKS$/i }).click();
+    await expect(page.getByRole('button', { name: /NODE MATRIX|SKILL-TREE NODES/i })).toBeVisible();
+    await page.getByRole('button', { name: /^MAX E4$/i }).click();
+    await page.getByRole('button', { name: /^BY LEVEL$/i }).click();
+    await page.getByRole('button', { name: /^MAX GROWTH$/i }).click();
+    await page.getByRole('button', { name: /^BALANCED$/i }).click();
+
+    // 2. Switch to 02 // OUTPOST LIAISONS [6]
+    await page.getByRole('button', { name: /02 \/\/ OUTPOST LIAISONS/i }).click();
+    await expect(page.getByText(/VALLEY IV OUTPOSTS/i)).toBeVisible();
+    await expect(page.getByText(/WULING OUTPOSTS/i)).toBeVisible();
+    await expect(page.getByText(/REFUGEE CAMP/i)).toBeVisible();
+
+    // Toggle MAX STOCK BILLS & per-outpost MAXED LV button
+    await page.getByRole('button', { name: /MAX STOCK BILLS/i }).click();
+    await page.getByRole('button', { name: /LEVELING OUTPOSTS/i }).click();
+    const firstLevelBtn = page.getByRole('button', { name: /^LEVELING$/i }).first();
+    await firstLevelBtn.click();
+    await expect(page.getByRole('button', { name: /✓ MAXED LV/i }).first()).toBeVisible();
+
+    // 3. Standalone MCP optimize_dijiang & optimize_outposts calls
+    const djRes = await request.post('/mcp', {
+      headers: { Accept: 'application/json, text/event-stream' },
+      data: {
+        jsonrpc: '2.0',
+        id: 20,
+        method: 'tools/call',
+        params: {
+          name: 'optimize_dijiang',
+          arguments: { priority: 'growth', trustOperators: ['Mimino', 'Chen Qianyu'] },
+        },
+      },
+    });
+    expect(djRes.status()).toBe(200);
+    const djPayload = JSON.parse((await djRes.json()).result.content[0].text);
+    expect(djPayload.rooms.length).toBe(5);
+    const nexusRoom = djPayload.rooms.find((r: { room: string }) => r.room === 'Control Nexus');
+    expect(nexusRoom.shiftA.operators).toContain('Mimino');
+    expect(nexusRoom.shiftA.operators).toContain('Chen Qianyu');
+
+    const opRes = await request.post('/mcp', {
+      headers: { Accept: 'application/json, text/event-stream' },
+      data: {
+        jsonrpc: '2.0',
+        id: 21,
+        method: 'tools/call',
+        params: {
+          name: 'optimize_outposts',
+          arguments: { mode: 'max_stock_bills' },
+        },
+      },
+    });
+    expect(opRes.status()).toBe(200);
+    const opPayload = JSON.parse((await opRes.json()).result.content[0].text);
+    expect(opPayload.assignments.length).toBe(6);
+    expect(opPayload.summary.totalProfitBonusPct).toBe(120);
+
+    await assertCleanPage(page, wd, 'base-dijiang-and-outposts');
   });
 });

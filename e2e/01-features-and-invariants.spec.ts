@@ -191,6 +191,14 @@ test.describe('Endmin.dev Full Feature & Invariant E2E Suite', () => {
     // Verify redundant UNIFORM PRESET toggle is gone & 01 CURRENT SETUP uses synced builds automatically
     await expect(page.getByRole('button', { name: /^UNIFORM PRESET$/i })).toHaveCount(0);
 
+    // Swap an AI unit (Avywenna) into slot 01 PILOT and swap Perlica back
+    await page.getByLabel('Swap Avywenna to Pilot').click();
+    await waitForSolverIdle(page);
+    await expect(page.getByLabel('Swap Perlica to Pilot')).toBeVisible();
+    await page.getByLabel('Swap Perlica to Pilot').click();
+    await waitForSolverIdle(page);
+    await expect(page.getByLabel('Swap Avywenna to Pilot')).toBeVisible();
+
     // Switch to UPGRADE ROADMAP and back
     await page.getByRole('button', { name: /UPGRADE ROADMAP/i }).click();
     await expect(page.getByRole('button', { name: /ALL TIERS/i })).toBeVisible();

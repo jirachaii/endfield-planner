@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  ArrowLeftRight,
   BookOpen,
   ChevronDown,
   ClipboardList,
@@ -263,6 +264,18 @@ export function MySquadView({
     });
   };
 
+  const handleSwapToPilot = (targetOpId: string) => {
+    if (!targetOpId || targetOpId === baseline.controlledId) return;
+    const nextMates = baseline.teammateIds.map((id) =>
+      id === targetOpId ? baseline.controlledId : id
+    );
+    onChangeBaseline({
+      ...baseline,
+      controlledId: targetOpId,
+      teammateIds: nextMates,
+    });
+  };
+
   const currentDps = baselineEval?.currentAsIs.totalDps || 0;
   const sameOptDps = baselineEval?.sameTeamOptimized.totalDps || 0;
   const sameMaxedDps = maxedEval?.team.totalDps || 0;
@@ -496,6 +509,18 @@ export function MySquadView({
                     </span>
 
                     <div className="flex shrink-0 items-center gap-1">
+                      {idx > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => handleSwapToPilot(opId)}
+                          title={`Swap ${op.name} into slot 01 as Controlled Pilot`}
+                          aria-label={`Swap ${op.name} to Pilot`}
+                          className="inline-flex items-center gap-1 border border-ef-yellow/55 bg-ef-yellow/12 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-ef-yellow transition hover:bg-ef-yellow hover:text-ef-void"
+                        >
+                          <ArrowLeftRight className="h-2.5 w-2.5" />
+                          PILOT
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => onEditOperatorBuild(opId)}

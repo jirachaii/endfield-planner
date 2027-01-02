@@ -1,6 +1,6 @@
 # Endfield Planner (`endmin.dev`) — Feature & Quality Roadmap
 
-> Current baseline: Live on **`https://endmin.dev`** (4-tab UI: `01 OPTIMIZER`, `02 MY SQUAD`, `03 MANIFEST`, `04 META`), **60/60 ground-truth checks** passing against live in-game screenshots & video clips, **0 / 12 gaps** against 846,000+ 4D weapon/gear brute-force tuples, **58,905-squad** P0 & P5 meta snapshots, and **13-tool MCP Co-Pilot (`v2.1.0`)**.
+> Current baseline: Live on **`https://endmin.dev`** (5-tab / 5-canonical-route UI: `01 OPTIMIZER /`, `02 MY SQUAD /squad`, `03 MANIFEST /manifest`, `04 META /meta`, `05 BASE /base`), **60 combat + 44 base ground-truth checks** passing against live in-game captures, **0 / 12 gaps** against 836,000+ 4D weapon/gear brute-force tuples, **58,905-squad** P0 & P5 meta snapshots, **16-tool MCP Co-Pilot (`v2.3.0`)**, full SEO + Google/Bing Search Console verification, and cookieless Cloudflare Web Analytics.
 
 ---
 
@@ -43,18 +43,20 @@ Goal: Use the player's already-synced Manifest (owned operators + promotion stag
   - **24/7 Per-Cabin Auto-Rotate Shift Solver:** Exact live-verified mood math (`7.2%/hr` drop = `13h 53m`, `12.0%/hr` regen = `8h 20m`), zero double-booking across all 5 cabins × 2 shifts, asymmetric integer-hour splits (`00:00–24:00`), **Control Nexus Trust Farming Locks** (pin 0–6 ops), Skill-Tree Unlock modes (`BY LEVEL`, `MY UNLOCKS`, `MAX E4`), and high-value Skill-Tree Unlock ROI callouts.
   - **Global-Optimal Outpost Liaison Solver:** Exact branch-and-bound bipartite matching across all 6 Valley IV & Wuling outposts with per-outpost *"Maxed Lv"* toggles (ignoring Prosperity EXP to maximize Extra Stock Bills & Order Speed).
 - [x] **UI, Live MCP Tools & Automated Tests (`src/ui/BaseView.tsx`, `scripts/verify-base.ts`, Playwright Test 09):**
-  - Added **`05 BASE`** tab (`01 // OMV DIJIANG SHIFTS` + `02 // OUTPOST LIAISONS [6]`) with authentic 24h blue/white Auto-Rotate Schedule bars and full 4-viewport responsive QA (`1440`, `1024`, `768`, `390`).
-  - Added hybrid MCP tools **`optimize_dijiang`** & **`optimize_outposts`** (`v2.2.0`, 15 tools total) working both standalone and live-bridged with Fiona spotlight animations.
+  - Added **`05 BASE`** tab (`01 // OMV DIJIANG SHIFTS` + `02 // OUTPOST LIAISONS [6]`) with authentic 24h blue/white Auto-Rotate Schedule bars, `CONFIGURE BASE` modal (`BaseConfigModal.tsx`), SKPORT `level: 0` locked-outpost filtering, and full 4-viewport responsive QA (`1440`, `1024`, `768`, `390`).
+  - Added hybrid MCP tools **`optimize_dijiang`** & **`optimize_outposts`** (upgraded to **`v2.3.0`**, 16 tools total including **`simulate_combat_timeline`** & **`swap_pilot`**) working both standalone and live-bridged with Fiona spotlight animations and Undo snapshots.
 
 ---
 
-## Priority 4 — Fiona Live Co-Pilot Polish & Gear Region / Story-Gate Filter
+## Priority 4 — Fiona Motion System, Public Launch SEO & Gear Story-Gate Filter
 
-Goal: Make the live AI Co-Pilot & solver feel alive across the whole site with tactile Endfield animations, and prevent players from getting recommended late-story gear they haven't unlocked yet — without duplicating SKPORT's free official map.
+Goal: Make the live AI Co-Pilot & solver feel alive across the whole site with tactile Endfield animations, ship public-launch SEO/security/analytics, and optionally prevent players from getting recommended late-story gear they haven't unlocked yet.
 
-- [ ] **Fiona Live Tactical Animations & Solver Feedback:**
-  - Upgrade the Fiona Comms Call HUD (`src/ui/components/FionaCommsToast.tsx`) and app transitions so when Fiona (or the player) searches squads, switches tabs, runs the timeline sim, or edits Manifest/Dijiang assignments, the target section pulses with an Endfield tactical scanline/reticle highlight.
-  - Add slick lightweight motion while calculating squads (`SCANNING 6,545 SQUADS` telemetry sweep, smooth ranked-list / DPS delta roll transitions, and clear active-action states in Fiona's comms strip, respecting `prefers-reduced-motion`).
+- [x] **Fiona Live Tactical Animations, Ability Matrix Medallions & Full-Site MCP (`v2.3.0`):**
+  - Upgraded the real `FionaCommsToast.tsx` (preserving her 2D bust, paper-white + `#FFE600`, two-phase `SYNCING TELEMETRY` → `DIRECTIVE APPLIED`, 1.4s waveform settle), top-edge `0px`-CLS PAC Orbital Uplink bar + retracting pill, full-width `EndfieldTargetLock` halftone `R`-scanner, `220ms` `useTelemetryRoll`, `38ms` staggered rows, and optional muted-by-default Web Audio micro-SFX (`endfieldSfx.ts`).
+  - Added Multi-Level Combat Talent Ability Matrix SVG medallions (`OFF | I | II | III`, wired into Account Reality DPS across `optimizer.ts` & `timelineSim.ts`), `CONFIGURE BASE` modal, and 100% UI-parity 16-tool MCP (`v2.3.0`).
+- [x] **Public Launch Pre-Flight Audits, 5-Route SEO, Security Hardening & Cookieless Web Analytics:**
+  - Passed two full `Gemini Carbon (High)` audits (`10/10 PASS`, `0` P0/P1, `0` CSP/console errors): removed `noindex`, shipped 5 flat pre-rendered canonical routes (`/`, `/squad`, `/manifest`, `/meta`, `/base`), real HTTP `404.html`, `@graph` JSON-LD, `llms.txt` + `.well-known/mcp.json`, strict CSP + same-origin Worker API hardening, Latin-only fonts + `React.lazy` splitting, WCAG AA contrast, Google Search Console & Bing Webmaster verification, and first-party cookieless Cloudflare Web Analytics (`/cdn-cgi/rum`).
 - [ ] **Gear Story-Gate Filter & Lightweight Farming Source Tags:**
   - Tag Gold T4 gear pieces (`179` pieces) by region and crafting tier (`Valley IV` vs `Wuling / Xiranite` vs `Late-Wuling / Pyrrolite`) using upstream `EndfieldData` recipes.
   - Add an optional **"Hide Pyrrolite / Late-Wuling Gear"** progression toggle in `01 OPTIMIZER` and `02 MY SQUAD` so players still progressing through the story only get builds they can craft right now.

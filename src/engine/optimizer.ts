@@ -113,15 +113,15 @@ for (const w of GAME_DATA.weapons) {
 }
 
 const CYCLE_SEC = 30;
-const PASSIVE_SP_PER_SEC = 8;
-const AI_BASIC_DPS_RATIO = 0.16;
+export const PASSIVE_SP_PER_SEC = 8;
+export const AI_BASIC_DPS_RATIO = 0.16;
 
-const M_LV_PHYS_90 = 1 + 89 / 392; // 1.2270408
-const M_LV_ARTS_90 = 1 + 89 / 196; // 1.4540816
-const M_LV_PHYS_80 = 1 + 79 / 392; // 1.2015306
-const M_LV_ARTS_80 = 1 + 79 / 196; // 1.4030612
+export const M_LV_PHYS_90 = 1 + 89 / 392; // 1.2270408
+export const M_LV_ARTS_90 = 1 + 89 / 196; // 1.4540816
+export const M_LV_PHYS_80 = 1 + 79 / 392; // 1.2015306
+export const M_LV_ARTS_80 = 1 + 79 / 196; // 1.4030612
 
-function calcEE(ai: number): number {
+export function calcEE(ai: number): number {
   return ai <= 0 ? 1 : 1 + (2 * ai) / (ai + 300);
 }
 
@@ -246,7 +246,7 @@ export function resolveSquadWeaponPotentials(
   return outArr;
 }
 
-function precomputeAdjustedKits(settings: OptimizerSettings): PotentialAdjustedKit[] {
+export function precomputeAdjustedKits(settings: OptimizerSettings): PotentialAdjustedKit[] {
   const targetMode: TargetMode = settings.targetMode ?? 'boss';
   return GAME_DATA.operators.map((op) => {
     const pot = resolveOperatorPotential(op.id, settings);
@@ -660,7 +660,7 @@ function bakeGearLoadoutStatsBySlot(
   return vec;
 }
 
-function getBakedGearStatsForOp(
+export function getBakedGearStatsForOp(
   opId: string,
   gear: GearLoadout,
   settings: OptimizerSettings
@@ -679,7 +679,7 @@ function getBakedGearStatsForOp(
   return getBakedGearStats(gear, settings.gearArtifice);
 }
 
-function skillScaleForLevel(rawLv: number): number {
+export function skillScaleForLevel(rawLv: number): number {
   const lv = Math.max(1, Math.min(12, rawLv));
   if (lv >= 12) return 1.0;
   return lv <= 9
@@ -687,7 +687,7 @@ function skillScaleForLevel(rawLv: number): number {
     : 0.785 + 0.215 * ((lv - 9) / 3);
 }
 
-function interpolateOperatorStatsInto(
+export function interpolateOperatorStatsInto(
   out: OperatorStats,
   op: OperatorRaw,
   rawLevel: number,
@@ -764,7 +764,7 @@ function interpolateOperatorStatsInto(
   out.critDmg = s80.critDmg;
 }
 
-function interpolateWeaponAtk(weapon: WeaponRaw, rawLevel: number): number {
+export function interpolateWeaponAtk(weapon: WeaponRaw, rawLevel: number): number {
   const lv = Math.max(1, Math.min(90, rawLevel));
   if (lv >= 90) return weapon.baseAtkLv90;
   if (lv === 80) return weapon.baseAtkLv80;
@@ -894,7 +894,7 @@ function getBattleBonusScale(
   return 0;
 }
 
-function applyBuffToBag(bag: StatBag, stat: BuffEffect['stat'], val: number): void {
+export function applyBuffToBag(bag: StatBag, stat: BuffEffect['stat'], val: number): void {
   if (stat === 'atkPct') bag.atkPct += val;
   else if (stat === 'allDmgPct') bag.allDmgPct += val;
   else if (stat === 'artsDmgPct') bag.artsDmgPct += val;
@@ -915,7 +915,7 @@ function applyBuffToBag(bag: StatBag, stat: BuffEffect['stat'], val: number): vo
   else if (stat === 'staggerDmgPct') bag.staggerDmgPct += val;
 }
 
-interface ExtraBuffAccumulator {
+export interface ExtraBuffAccumulator {
   atkPct: number;
   allDmgPct: number;
   artsDmgPct: number;
@@ -943,7 +943,7 @@ interface ExtraBuffAccumulator {
   resShredArts: number;
 }
 
-function createExtraBuffAcc(): ExtraBuffAccumulator {
+export function createExtraBuffAcc(): ExtraBuffAccumulator {
   return {
     atkPct: 0,
     allDmgPct: 0,
@@ -973,7 +973,7 @@ function createExtraBuffAcc(): ExtraBuffAccumulator {
   };
 }
 
-function resetExtraBuffAcc(a: ExtraBuffAccumulator): void {
+export function resetExtraBuffAcc(a: ExtraBuffAccumulator): void {
   a.atkPct = 0;
   a.allDmgPct = 0;
   a.artsDmgPct = 0;
@@ -1300,7 +1300,7 @@ function applyKitBuffListScratch(
   }
 }
 
-function getAmpTop(extra: ExtraBuffAccumulator, el: Element): number {
+export function getAmpTop(extra: ExtraBuffAccumulator, el: Element): number {
   return (
     1 +
     extra.ampAll +
@@ -1317,7 +1317,7 @@ function getAmpTop(extra: ExtraBuffAccumulator, el: Element): number {
   );
 }
 
-function getSuscTop(extra: ExtraBuffAccumulator, el: Element): number {
+export function getSuscTop(extra: ExtraBuffAccumulator, el: Element): number {
   return (
     1 +
     extra.suscAll +
@@ -1334,7 +1334,7 @@ function getSuscTop(extra: ExtraBuffAccumulator, el: Element): number {
   );
 }
 
-function getResFactorTop(
+export function getResFactorTop(
   enemyRes: number,
   extra: ExtraBuffAccumulator,
   opEl: Element,
@@ -1346,7 +1346,7 @@ function getResFactorTop(
   return Math.max(0.1, (100 - (enemyRes - shred - elIgnore)) / 100);
 }
 
-function calcDirectDmgTop(
+export function calcDirectDmgTop(
   finalAtk: number,
   mult: number,
   el: Element,
@@ -1389,7 +1389,7 @@ function calcDirectDmgTop(
   );
 }
 
-function calcTransformativeDmgTop(
+export function calcTransformativeDmgTop(
   finalAtk: number,
   multTimesLv: number,
   el: Element,

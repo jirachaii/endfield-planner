@@ -7,6 +7,7 @@ import {
   findPilotExtremeTeams,
   generateRotationGuide,
 } from './optimizer';
+import { simulateTeamTimeline } from './timelineSim';
 import type {
   OptimizerWorkerRequest,
   OptimizerWorkerResponse,
@@ -20,6 +21,8 @@ import type {
   MemberAlternatives,
   OptimizerSettings,
   TeamResult,
+  TimelineSimOptions,
+  TimelineSimResult,
   UpgradeLadderResult,
 } from '../types';
 
@@ -47,6 +50,7 @@ const channels: {
   evaluateBaselineSquad: ActionChannel<BaselineEvalResult | null>;
   computeMemberAlternatives: ActionChannel<MemberAlternatives>;
   computeUpgradeLadder: ActionChannel<UpgradeLadderResult>;
+  simulateTeamTimeline: ActionChannel<TimelineSimResult>;
 } = {
   findBestTeams: { latestSeqId: 0, inFlight: null, pending: null },
   findGlobalExtremeTeams: { latestSeqId: 0, inFlight: null, pending: null },
@@ -54,6 +58,7 @@ const channels: {
   evaluateBaselineSquad: { latestSeqId: 0, inFlight: null, pending: null },
   computeMemberAlternatives: { latestSeqId: 0, inFlight: null, pending: null },
   computeUpgradeLadder: { latestSeqId: 0, inFlight: null, pending: null },
+  simulateTeamTimeline: { latestSeqId: 0, inFlight: null, pending: null },
 };
 
 function getOrCreateWorker(): Worker | null {
@@ -253,6 +258,21 @@ export function computeUpgradeLadderAsync(
     'computeUpgradeLadder',
     (seqId) => ({ type: 'computeUpgradeLadder', seqId, baseline, settings }),
     () => computeUpgradeLadder(baseline, settings)
+  );
+}
+
+/**
+ * Runs the Stage 2 Event-Driven Combat Timeline Simulator asynchronously in the Web Worker.
+ */
+export function simulateTeamTimelineAsync(
+  team: TeamResult,
+  settings: OptimizerSettings,
+  options?: TimelineSimOptions
+): Promise<TimelineSimResult | null> {
+  return enqueueCoalesced(
+    'simulateTeamTimeline',
+    (seqId) => ({ type: 'simulateTeamTimeline', seqId, team, settings, options }),
+    () => simulateTeamTimeline(team, settings, options)
   );
 }
 

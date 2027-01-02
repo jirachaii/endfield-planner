@@ -6,6 +6,7 @@ import {
   findGlobalExtremeTeams,
   findPilotExtremeTeams,
 } from './optimizer';
+import { simulateTeamTimeline } from './timelineSim';
 import type {
   BaselineEvalResult,
   BaselineSquad,
@@ -14,6 +15,8 @@ import type {
   MemberAlternatives,
   OptimizerSettings,
   TeamResult,
+  TimelineSimOptions,
+  TimelineSimResult,
   UpgradeLadderResult,
 } from '../types';
 
@@ -23,7 +26,8 @@ export type WorkerActionType =
   | 'findPilotExtremeTeams'
   | 'evaluateBaselineSquad'
   | 'computeMemberAlternatives'
-  | 'computeUpgradeLadder';
+  | 'computeUpgradeLadder'
+  | 'simulateTeamTimeline';
 
 export type OptimizerWorkerRequest =
   | {
@@ -65,6 +69,13 @@ export type OptimizerWorkerRequest =
       seqId: number;
       baseline: BaselineSquad;
       settings: OptimizerSettings;
+    }
+  | {
+      type: 'simulateTeamTimeline';
+      seqId: number;
+      team: TeamResult;
+      settings: OptimizerSettings;
+      options?: TimelineSimOptions;
     };
 
 export type OptimizerWorkerResponse =
@@ -97,6 +108,11 @@ export type OptimizerWorkerResponse =
       type: 'computeUpgradeLadder';
       seqId: number;
       result: UpgradeLadderResult;
+    }
+  | {
+      type: 'simulateTeamTimeline';
+      seqId: number;
+      result: TimelineSimResult;
     }
   | {
       type: 'error';
@@ -151,6 +167,11 @@ ctx.onmessage = (ev: MessageEvent<OptimizerWorkerRequest>) => {
       case 'computeUpgradeLadder': {
         const result = computeUpgradeLadder(msg.baseline, msg.settings);
         ctx.postMessage({ type: 'computeUpgradeLadder', seqId: msg.seqId, result });
+        break;
+      }
+      case 'simulateTeamTimeline': {
+        const result = simulateTeamTimeline(msg.team, msg.settings, msg.options);
+        ctx.postMessage({ type: 'simulateTeamTimeline', seqId: msg.seqId, result });
         break;
       }
     }

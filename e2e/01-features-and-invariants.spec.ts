@@ -428,4 +428,55 @@ test.describe('Endmin.dev Full Feature & Invariant E2E Suite', () => {
 
     await assertCleanPage(page, wd, 'modals-and-live-mcp');
   });
+
+  test('08 · Stage 2 Event-Driven Combat Timeline Simulator (Smart vs Basic-First, 30s/60s, Inspector)', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await seedAccount(page);
+    const wd = attachWatchdog(page);
+
+    await page.goto('/');
+    await waitForSolverIdle(page);
+
+    // Navigate to 02 MY SQUAD (Perlica + Avywenna + Arclight + Gilberta) and expand Combat Timeline Simulator
+    await page.getByRole('button', { name: /02 MY SQUAD/i }).click();
+    await waitForSolverIdle(page);
+
+    const toggle = page.getByTestId('toggle-combat-timeline').first();
+    await expect(toggle).toBeVisible();
+    await toggle.click();
+
+    const panel = page.getByTestId('combat-timeline-panel').first();
+    await expect(panel).toBeVisible();
+    await expect(panel.getByText(/SIMULATED 30S DPS/i)).toBeVisible();
+    await expect(panel.getByText(/PEAK 5S BURST/i)).toBeVisible();
+    await expect(panel.getByText(/SP POOL \(0–300\)/i)).toBeVisible();
+    await expect(panel.getByText(/COMBAT LOG/i)).toBeVisible();
+
+    // Verify QTE markers exist and clicking a QTE updates the Event Inspector
+    const qteButtons = panel.locator('button').filter({ hasText: /^QTE$/ });
+    await expect(qteButtons.first()).toBeVisible();
+    await qteButtons.first().click();
+    await expect(panel.getByText(/ENEMY:/i)).toBeVisible();
+
+    // Toggle BASIC-FIRST opener & verify it computes cleanly
+    await panel.getByRole('button', { name: /^BASIC-FIRST$/i }).click();
+    await expect(panel.getByText(/VS SMART:/i)).toBeVisible();
+
+    // Toggle 60S fight length & 0 SP cold start
+    await panel.getByRole('button', { name: /^60S$/i }).click();
+    await expect(panel.getByText(/SIMULATED 60S DPS/i)).toBeVisible();
+    await panel.getByRole('button', { name: /^0 SP$/i }).click();
+    await expect(panel.getByText(/SIMULATED 60S DPS/i)).toBeVisible();
+
+    // Switch back to SMART OPENER + 30S + 200 SP & filter Combat Log by REACTIONS
+    await panel.getByRole('button', { name: /^SMART OPENER$/i }).click();
+    await panel.getByRole('button', { name: /^30S$/i }).click();
+    await panel.getByRole('button', { name: /^200 SP$/i }).click();
+    await panel.getByRole('button', { name: /^REACTIONS$/i }).click();
+    await expect(panel.getByText(/COMBAT LOG/i)).toBeVisible();
+
+    await assertCleanPage(page, wd, 'combat-timeline-simulator');
+  });
 });

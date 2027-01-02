@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Activity,
   BookOpen,
   Check,
   ChevronDown,
@@ -28,6 +29,7 @@ import {
   RARITY_BAR_COLORS,
   RARITY_COLORS,
 } from './constants';
+import { CombatTimelinePanel } from './components/CombatTimelinePanel';
 import { EssenceIcon, GearIcon, WeaponIcon } from './components/ItemIcon';
 import { OperatorPlate } from './components/OperatorPlate';
 import { SectionHeader } from './components/SectionHeader';
@@ -858,6 +860,7 @@ export function TeamDetail({
   const [focusedOpId, setFocusedOpId] = useState<string>(team.controlledId);
   const [viewAll4, setViewAll4] = useState<boolean>(false);
   const [buffsOpen, setBuffsOpen] = useState<boolean>(false);
+  const [timelineOpen, setTimelineOpen] = useState<boolean>(false);
   const [rotationOpen, setRotationOpen] = useState<boolean>(false);
   const [essenceRouteOpen, setEssenceRouteOpen] = useState<boolean>(false);
   const [copied, setCopied] = useState<boolean>(false);
@@ -1162,8 +1165,32 @@ export function TeamDetail({
           </div>
         </div>
 
-        {/* HAIRLINE COLLAPSIBLE DRAWERS: ROTATION GUIDE & ESSENCE FARMING ROUTE */}
+        {/* HAIRLINE COLLAPSIBLE DRAWERS: COMBAT TIMELINE SIM, ROTATION GUIDE & ESSENCE FARMING ROUTE */}
         <div className="divide-y divide-ef-border/50 border-t border-ef-border/60">
+          {/* Event-Driven 30s/60s Combat Timeline Simulator */}
+          <div>
+            <button
+              type="button"
+              data-testid="toggle-combat-timeline"
+              onClick={() => setTimelineOpen((v) => !v)}
+              className="flex w-full items-center justify-between gap-2 py-2.5 text-left transition hover:text-ef-yellow"
+            >
+              <span className="inline-flex flex-wrap items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-ef-ink">
+                <Activity className="h-3.5 w-3.5 text-ef-yellow" />
+                <span>COMBAT TIMELINE SIMULATOR</span>
+                <span className="bg-ef-yellow/15 px-1.5 py-0.5 font-mono text-[9px] font-bold text-ef-yellow">
+                  30S / 60S LIVE SIM
+                </span>
+              </span>
+              {timelineOpen ? (
+                <ChevronUp className="h-3.5 w-3.5 text-ef-yellow" />
+              ) : (
+                <ChevronDown className="h-3.5 w-3.5 text-ef-muted" />
+              )}
+            </button>
+            {timelineOpen && <CombatTimelinePanel team={team} settings={settings} />}
+          </div>
+
           {/* Rotation Guide */}
           <div>
             <button

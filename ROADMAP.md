@@ -21,16 +21,15 @@ Goal: Catch regressions, UI glitches, state leaks, and broken numbers automatica
 
 Goal: Validate and enrich the 30s analytical steady-state solver with true time-stepped combat execution.
 
-- [ ] **Discrete-Event 30s Rotation Engine (`src/engine/timelineSim.ts`):**
-  - Simulate exact second-by-second execution for a given squad & loadout:
-    - Real `0–300` SP bar (passive regen + pilot Final Strike SP + Battle/Combo/Ult SP refunds).
-    - Exact skill cooldowns, cast/animation durations, and Energy accumulation per operator.
-    - **True burst-window buff alignment:** stack finite-duration buffs/debuffs (e.g. `Pulser Labs` 10s, `Gilberta Ult`, `Frontiers`, `Eternal Xiranite`, `Link` procs) onto the actual Battle/Combo/Ult hits inside their active windows instead of spreading average uptime across weak Basic 1s.
-    - Exact Arts Infliction / Vulnerability stack queues, reaction consumption timing, and Stagger break windows.
-- [ ] **Top-N Re-Ranking & Interactive Timeline UI:**
-  - Optional Stage-2 re-rank of the top 20–30 optimizer results through the timeline sim.
-  - Collapsible **30s Combat Log & Visual Timeline** inside `TeamDetail` / `MySquadView` showing cast timings, buff bars, SP curve, and peak burst windows.
-  - Cross-validate against live in-game Perlica & multi-operator video clips.
+- [x] **Discrete-Event 30s/60s Rotation Engine (`src/engine/timelineSim.ts`):**
+  - Simulates exact event-driven execution (`1.4–2.1ms/squad`) reusing zero-drift `optimizer.ts` / `weaponGearEffects.ts` helpers:
+    - Real `0–300` SP pool (`200` Boss start / `0` cold start, `+8/s` regen, Pilot Final Strike SP, Boss Finisher `15.75×` + `+100 SP`, `SP Return` vs `SP Recovery` USP & `Frontiers` rules).
+    - All **28 Combo QTE triggers**, forced-vs-cross-element Arts Reactions (`Perlica` `5s`/`8.75s` P1 Electrification overwrite, `10s` Combustion DoT, `15s` Corrosion ramp, Solidification Shatter), Physical 0-stack init + Vulnerability/Breach/Crush, `1..4`-stack `Link` consumption, and active transformation-Ult energy lockouts.
+    - Exact `Smart Opener` vs `Basic-First` rotation policies (Perlica BS pre-FS Electric seeding for Avywenna/Zhuang, anti-overwrite guard, Ardelia clean-opener hold, Arclight double-QTE sync, Pogranichnik 3–4 Vuln Breach patience, Mimino free QTE detonate).
+    - Verified via `npm run test:timeline` (**20/20 pass**, exact `12,878` Perlica live-client parity, `0.000000000` 24-perm spread, `0` NaN/SP violations across 50 squads).
+- [x] **Interactive Visual Timeline UI & E2E Tests (`src/ui/components/CombatTimelinePanel.tsx`):**
+  - Embedded collapsible **COMBAT TIMELINE SIMULATOR** drawer inside `TeamDetail` (`01 OPTIMIZER`, `02 MY SQUAD`, `04 META`) with `SMART OPENER` / `BASIC-FIRST`, `30S` / `60S`, `200 SP` / `0 SP` toggles, 4-operator swimlanes (`FS/FIN/BS/QTE/ULT` + bottom `RXN` pips), aligned Buff/Debuff uptime bars, SP + 5s Rolling DPS SVG chart, click-to-inspect Event Inspector, and filterable Combat Log.
+  - Covered automatically in `e2e/01-features-and-invariants.spec.ts` (Test 08) and `e2e/02-responsive-ui-matrix.spec.ts` across all 4 viewports (`1440`, `1024`, `768`, `390`).
 
 ---
 

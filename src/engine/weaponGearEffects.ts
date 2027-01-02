@@ -961,6 +961,260 @@ export function applyWeaponSkills(
   applyBakedWeaponData(bag, bw, ctx);
 }
 
+export interface TimelineWeaponSuitConfig {
+  s3Id: string;
+  s3Bb: Record<string, number> | null;
+  suitId: string | null;
+  suitBb: Record<string, number> | null;
+}
+
+/**
+ * Applies ONLY unconditional pre-combat static passives from Weapon (Skills 0, 1, and unconditional
+ * Skill 2 passives) and 3pc Gear Suit into `bag`, returning the exact resolved Skill-3 & Suit
+ * blackboards so `timelineSim.ts` can trigger finite-duration combat buffs at exact event timestamps
+ * with zero steady-state uptime leakage or double-counting.
+ */
+export function applyStaticWeaponAndSuitPassives(
+  bag: StatBag,
+  op: OperatorRaw,
+  weapon: WeaponRaw,
+  weaponPot: number,
+  weaponLevel: number,
+  essenceRanks: [number, number, number] | null,
+  defaultHasEssence: boolean,
+  suit: GearSuitRaw | null
+): TimelineWeaponSuitConfig {
+  const lv = weaponLevel || 90;
+  const has3 = weapon.skills.length >= 3;
+  const p = weaponPot <= 0 ? 0 : weaponPot >= 5 ? 5 : weaponPot | 0;
+
+  let bw: BakedWeaponData;
+  if (lv > 80 && !essenceRanks) {
+    bw = getBakedWeaponData(weapon, p, defaultHasEssence);
+  } else if (
+    lv > 80 &&
+    essenceRanks &&
+    (essenceRanks[0] || 0) <= 0 &&
+    (essenceRanks[1] || 0) <= 0 &&
+    (!has3 || (essenceRanks[2] || 0) <= 0)
+  ) {
+    bw = getBakedWeaponData(weapon, p, false);
+  } else if (
+    lv > 80 &&
+    essenceRanks &&
+    (essenceRanks[0] || 0) >= 6 &&
+    (essenceRanks[1] || 0) >= 6 &&
+    (!has3 || (essenceRanks[2] || 0) >= 3)
+  ) {
+    bw = getBakedWeaponData(weapon, p, true);
+  } else {
+    const bounds = getWeaponSkillBoundsForLevel(weapon, lv);
+    const lv0 = essenceRanks
+      ? Math.min(bounds.upper[0], bounds.lower[0] + Math.max(0, essenceRanks[0] || 0))
+      : defaultHasEssence
+        ? bounds.upper[0]
+        : bounds.lower[0];
+    const lv1 = essenceRanks
+      ? Math.min(bounds.upper[1], bounds.lower[1] + Math.max(0, essenceRanks[1] || 0))
+      : defaultHasEssence
+        ? bounds.upper[1]
+        : bounds.lower[1];
+    const lv2 = has3
+      ? essenceRanks
+        ? Math.min(bounds.upper[2] + p, bounds.lower[2] + p + Math.max(0, essenceRanks[2] || 0))
+        : defaultHasEssence
+          ? bounds.upper[2] + p
+          : bounds.lower[2] + p
+      : 0;
+    const bb0 = weapon.skills[0] ? getWeaponSkillBbAtLevel(weapon.skills[0], lv0) : null;
+    const bb1 = weapon.skills[1] ? getWeaponSkillBbAtLevel(weapon.skills[1], lv1) : null;
+    const bb2 = has3 ? getWeaponSkillBbAtLevel(weapon.skills[2], lv2) : null;
+    populateBakedWeaponInto(S_EXACT_BAKED, weapon, bb0, bb1, bb2);
+    bw = S_EXACT_BAKED;
+  }
+
+  // 1. Always-active Skills 0 & 1 + unconditional Skill 2 attribute/gain/heal lines
+  bag.str += bw.str;
+  bag.agi += bw.agi;
+  bag.int += bw.int;
+  bag.wil += bw.wil;
+  if (bw.mainAttrFlat !== 0) {
+    if (op.mainAttr === 'str') bag.str += bw.mainAttrFlat;
+    else if (op.mainAttr === 'agi') bag.agi += bw.mainAttrFlat;
+    else if (op.mainAttr === 'int') bag.int += bw.mainAttrFlat;
+    else bag.wil += bw.mainAttrFlat;
+  }
+  bag.atkPct += bw.atkPct;
+  bag.critRate += bw.critRate;
+  bag.artsIntensity += bw.artsIntensity;
+  bag.ultGainEff += bw.ultGainEff;
+  bag.physDmgPct += bw.physDmgPct;
+  bag.artsDmgPct += bw.artsDmgPct;
+  bag.heatDmgPct += bw.heatDmgPct;
+  bag.electricDmgPct += bw.electricDmgPct;
+  bag.cryoDmgPct += bw.cryoDmgPct;
+  bag.natureDmgPct += bw.natureDmgPct;
+  bag.healOutPct += bw.healOutPct;
+  bag.mainAttrPct += bw.mainAttrPct;
+  bag.subAttrPct += bw.subAttrPct;
+  bag.allAttrPct += bw.allAttrPct;
+
+  // 2. Unconditional permanent passive lines on Weapon Skill 3 (excluding all timed/conditional procs)
+  const bb = bw.s3Bb;
+  if (bb) {
+    switch (bw.s3Id) {
+      case 'sk_wpn_funnel_0009': // Oblivion
+      case 'sk_wpn_lance_0004': // Chimeric Justice
+      case 'sk_wpn_pistol_0006': // Opus: The Living
+      case 'sk_wpn_pistol_0005': // Navigator
+        bag.critRate += bb.crit_up ?? 0;
+        break;
+      case 'sk_wpn_funnel_0004': // Wild Wanderer
+      case 'sk_wpn_funnel_0007': // Monaihe
+      case 'sk_wpn_funnel_0020': // Suffering's End
+      case 'sk_wpn_sword_0021': // Grand Vision
+      case 'sk_wpn_sword_0025': // Lunar Calling
+      case 'sk_wpn_claym_0014': // Ancient Canal
+        bag.artsIntensity += bb.phy_spell_up ?? 0;
+        break;
+      case 'sk_wpn_sword_0007': // Fortmaker
+        bag.atkPct += bb.atk_up ?? 0;
+        bag.artsIntensity += bb.phy_spell_up ?? 0;
+        break;
+      case 'sk_wpn_funnel_0015': // Lone Barge
+      case 'sk_wpn_lance_0016': // Golden Age
+        bag.electricDmgPct += bb.pulse_dmg_up ?? 0;
+        break;
+      case 'sk_wpn_funnel_0016': // Type 42: Solemn Phalanx
+      case 'sk_wpn_funnel_0017': // Flickers in the Mist
+      case 'sk_wpn_funnel_0006': // Opus: Etch Figure
+      case 'sk_wpn_sword_0010': // Umbral Torch
+      case 'sk_wpn_sword_0017': // Glorious Memory
+      case 'sk_wpn_sword_0020': // Finchaser 3.0
+      case 'sk_wpn_sword_0012': // Thermite Cutter
+      case 'sk_wpn_sword_0013': // Eminent Repute
+      case 'sk_wpn_sword_0024': // Complexed Industry
+      case 'sk_wpn_sword_0022': // Lupine Scarlet
+      case 'sk_wpn_lance_0010': // Valiant
+      case 'sk_wpn_claym_0018': // Jade Vessel
+      case 'sk_wpn_pistol_0007': // Home Longing
+      case 'sk_wpn_pistol_0012': // OBJ Velocitous
+        bag.atkPct += bb.atk_up ?? 0;
+        break;
+      case 'sk_wpn_sword_0005': // Sundering Steel
+        bag.atkPct += bb.atk_up1 ?? 0;
+        break;
+      case 'sk_wpn_funnel_0011': // Delivery Guaranteed
+      case 'sk_wpn_funnel_0018': // Junction Point
+      case 'sk_wpn_lance_0018': // Raid Comet
+        bag.natureDmgPct += bb.nature_dmg_up ?? 0;
+        break;
+      case 'sk_wpn_funnel_0019': // Umbra of Frigid Eventide
+      case 'sk_wpn_sword_0014': // White Night Nova
+      case 'sk_wpn_lance_0011': // JET
+      case 'sk_wpn_pistol_0008': // Wedge
+      case 'sk_wpn_pistol_0009': // Clannibal
+        bag.artsDmgPct += bb.spell_dmg_up ?? 0;
+        break;
+      case 'sk_wpn_sword_0016': // Never Rest
+      case 'sk_wpn_claym_0016': // Phantom Pain
+      case 'sk_wpn_claym_0017': // Amaranthine Tassel
+        bag.physDmgPct += bb.phy_dmg_up ?? 0;
+        break;
+      case 'sk_wpn_claym_0004': // Exemplar
+        bag.physDmgPct += bb.phy_damage_up ?? 0;
+        break;
+      case 'sk_wpn_sword_0006': // Forgeborn Scathe
+      case 'sk_wpn_lance_0007': // Beacon of Duty
+        bag.heatDmgPct += bb.fire_dmg_up ?? 0;
+        break;
+      case 'sk_wpn_pistol_0010': // Artzy Tyrannical
+      case 'sk_wpn_pistol_0011': // Brigand's Calling
+        bag.cryoDmgPct += bb.cryst_dmg_up ?? 0;
+        break;
+      case 'sk_wpn_sword_0011': // Rapid Ascent
+        bag.physBsUltDmgPct += bb.phy_dmg_up ?? 0;
+        break;
+      case 'sk_wpn_sword_0015': // Aspirant
+        bag.ultDmgPct += bb.dmg_up ?? 0;
+        break;
+      case 'sk_wpn_lance_0006': // Cohesive Traction
+        bag.comboDmgPct += bb.dmg_up ?? 0;
+        break;
+      case 'sk_wpn_pistol_0004': // Rational Farewell
+        bag.battleDmgPct += bb.dmg_up ?? 0;
+        break;
+      case 'sk_wpn_claym_0013': { // Khravengger
+        const sk = bb.dmg_up ?? 0;
+        bag.battleDmgPct += sk;
+        bag.comboDmgPct += sk;
+        bag.ultDmgPct += sk;
+        break;
+      }
+      case 'sk_wpn_funnel_0001':
+      case 'sk_wpn_lance_0003': // >80% HP passive
+        bag.atkPct += (bb.atk_up ?? 0) * 0.9;
+        break;
+      default:
+        break;
+    }
+  }
+
+  // 3. Unconditional permanent 3pc Gear Suit passives
+  const sbb = suit?.bb ?? null;
+  if (suit && sbb) {
+    switch (suit.id) {
+      case 'suit_atb01': // Frontiers
+      case 'suit_combo_cd01': // Qingbo
+        bag.comboCdr += 1 - (sbb.comboskill_cooldown ?? 0.85);
+        break;
+      case 'suit_pulse_cryst01': // Pulser Labs
+      case 'suit_fire_natr01': // Hot Work
+        bag.artsIntensity += sbb.phy_spell_up ?? 30;
+        break;
+      case 'suit_criti01': // MI Security
+        bag.critRate += sbb.crit_up ?? 0.05;
+        break;
+      case 'suit_burst01': { // Tide Surge
+        const skUp = sbb.skill_dmg_up ?? 0.2;
+        bag.battleDmgPct += skUp;
+        bag.comboDmgPct += skUp;
+        bag.ultDmgPct += skUp;
+        break;
+      }
+      case 'suit_attri01': // Bonekrusha
+      case 'suit_atk02': // Type 50 Yinglung
+        bag.atkPct += sbb.atk_up ?? 0.15;
+        break;
+      case 'suit_expend_spell01': // Xiranflow
+        bag.atkPct += sbb.atk_up ?? 0.1;
+        break;
+      case 'suit_spellburst': // Deep Rampart
+        bag.artsDmgPct += sbb.spell_dmg_up ?? 0.16;
+        break;
+      case 'suit_poise01': // Æthertech
+      case 'suit_crush_fracture': // Grizzled Edge
+        bag.atkPct += sbb.atk_up ?? 0.08;
+        break;
+      case 'suit_phy01': // Swordmancer
+        bag.staggerEffPct += sbb.poise_up ?? 0.2;
+        break;
+      case 'suit_heal01': // Lynx
+        bag.healOutPct += sbb.heal_up ?? 0.2;
+        break;
+      default:
+        break;
+    }
+  }
+
+  return {
+    s3Id: bw.s3Id,
+    s3Bb: bw.s3Bb ? { ...bw.s3Bb } : null,
+    suitId: suit?.id ?? null,
+    suitBb: sbb ? { ...sbb } : null,
+  };
+}
+
 function applyBakedWeaponData(
   bag: StatBag,
   bw: BakedWeaponData,

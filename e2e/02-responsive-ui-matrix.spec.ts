@@ -45,7 +45,7 @@ test.describe('Multi-Viewport Responsive UI & Geometry Matrix', () => {
       });
       await page.getByRole('button', { name: /PARAMETERS/i }).click();
 
-      // 2. 02 MY SQUAD
+      // 2. 02 MY SQUAD + Expanded Combat Timeline Simulator
       await page.getByRole('button', { name: /02 MY SQUAD/i }).click();
       await waitForSolverIdle(page);
       await assertCleanPage(page, wd, `${vp.name}:02-my-squad`);
@@ -53,6 +53,19 @@ test.describe('Multi-Viewport Responsive UI & Geometry Matrix', () => {
         checkHeaderSingleRow: vp.checkSingleRowHeader,
       });
       await page.screenshot({ path: path.join(GALLERY_DIR, `${vp.name}-02-my-squad.png`) });
+
+      // Expand Combat Timeline Simulator & verify responsive swimlane geometry + capture screenshot
+      const timelineToggle = page.getByTestId('toggle-combat-timeline').first();
+      await timelineToggle.click();
+      const timelinePanel = page.getByTestId('combat-timeline-panel').first();
+      await expect(timelinePanel.getByText(/SIMULATED 30S DPS/i)).toBeVisible();
+      await assertCleanPage(page, wd, `${vp.name}:02-combat-timeline`);
+      await assertViewportGeometry(page, `${vp.name}:02-combat-timeline`, vp.width, {
+        checkHeaderSingleRow: vp.checkSingleRowHeader,
+      });
+      await timelinePanel.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: path.join(GALLERY_DIR, `${vp.name}-02-combat-timeline.png`) });
+      await timelineToggle.click();
 
       // Verify sub-view switcher (BUILD DOSSIER + UPGRADE ROADMAP) fits cleanly without overflow
       const upgradeTab = page.getByRole('button', { name: /UPGRADE ROADMAP/i });

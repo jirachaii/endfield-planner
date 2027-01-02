@@ -638,3 +638,107 @@ export interface AccountSyncProfile {
   /** Optional live stamina info from SKPORT */
   stamina?: { current: number; max: number };
 }
+
+// ==================== STAGE 2: EVENT-DRIVEN COMBAT TIMELINE SIMULATOR ====================
+
+export type RotationPolicyMode = 'smart' | 'basic_first';
+
+export type TimelineEventKind =
+  | 'basic_fs'
+  | 'finisher'
+  | 'battle'
+  | 'combo'
+  | 'ultimate'
+  | 'reaction'
+  | 'dot'
+  | 'proc';
+
+export interface TimelineEventLog {
+  id: number;
+  t: number;
+  durationSec: number;
+  actorId: string;
+  actorName: string;
+  kind: TimelineEventKind;
+  label: string;
+  detail?: string;
+  damage: number;
+  rawNonCritDamage?: number;
+  spDelta: number;
+  spAfter: number;
+  staggerPctAfter: number;
+  activeBuffTags: string[];
+  enemyStateSnap: string;
+}
+
+export interface TimelineBuffWindow {
+  id: string;
+  label: string;
+  sourceOpId: string;
+  scope: 'team' | 'enemy' | 'self';
+  startSec: number;
+  endSec: number;
+  color: 'yellow' | 'cyan' | 'ok' | 'heat' | 'electric' | 'cryo' | 'nature' | 'phys';
+}
+
+export interface TimelineStaggerWindow {
+  startSec: number;
+  endSec: number;
+  isNode?: boolean;
+}
+
+export interface TimelineSamplePoint {
+  t: number;
+  sp: number;
+  cumDamage: number;
+  rollingDps: number;
+  isStaggered: boolean;
+  staggerPct: number;
+}
+
+export interface TimelineMemberSummary {
+  operatorId: string;
+  operatorName: string;
+  isControlled: boolean;
+  totalDamage: number;
+  dps: MemberResult['dps'];
+  casts: {
+    basicCycles: number;
+    finishers: number;
+    battle: number;
+    combo: number;
+    ultimate: number;
+  };
+  steadyStateDps: number;
+  deltaPct: number;
+}
+
+export interface TimelineSimOptions {
+  mode?: RotationPolicyMode;
+  durationSec?: number;
+  initialSp?: number;
+}
+
+export interface TimelineSimResult {
+  mode: RotationPolicyMode;
+  durationSec: number;
+  initialSp: number;
+  totalDamage: number;
+  totalDps: number;
+  steadyStateDps: number;
+  deltaPct: number;
+  peakBurstDps5s: number;
+  peakBurstWindowStart: number;
+  members: TimelineMemberSummary[];
+  spGenerated: number;
+  spSpent: number;
+  spOvercapped: number;
+  staggerUptime: number;
+  staggerCount: number;
+  reactionCounts: Record<string, number>;
+  events: TimelineEventLog[];
+  buffWindows: TimelineBuffWindow[];
+  staggerWindows: TimelineStaggerWindow[];
+  samples: TimelineSamplePoint[];
+  elapsedMs: number;
+}

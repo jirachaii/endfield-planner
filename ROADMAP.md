@@ -49,19 +49,17 @@ Goal: Use the player's already-synced Manifest (owned operators + promotion stag
 
 ---
 
-## Priority 4 — Interactive Talos-II Tactical Map (Gear Crates, Alluviums & AI Map Control)
+## Priority 4 — Fiona Live Co-Pilot Polish & Gear Region / Story-Gate Filter
 
-Goal: Show exactly where every Gold T4 Gear Template Crate, regional crafting material (`Xiranite` / `Pyrrolite`), and Energy Alluvium Essence domain is located across Valley IV & Wuling — with live AI Co-Pilot map navigation.
+Goal: Make the live AI Co-Pilot & solver feel alive across the whole site with tactile Endfield animations, and prevent players from getting recommended late-story gear they haven't unlocked yet — without duplicating SKPORT's free official map.
 
-- [ ] **Blueprint Crate & Domain Source Metadata:**
-  - Map every Gold T4 gear piece (`179` pieces) to its exact region (`Valley IV` vs `Wuling`), sub-zone (`Old Dam`, `Qingbo Stockade`, `Marker Stone`, etc.), crafting tier (`Xiranite` vs `Pyrrolite`), and Gear Template Crate drop coordinates.
-  - Surface source region + crate location directly on gear piece hover tooltips in `01 OPTIMIZER`, `02 MY SQUAD`, and `03 MANIFEST` (plus an optional **"Hide Pyrrolite / Late-Wuling Gear"** progression filter!).
-- [ ] **Interactive Pan/Zoom Map Tab (`05 MAP` or Modal Drawer) — 100% Free, Zero Paywalls:**
-  - Clean Endfield-styled pan/zoom map of Valley IV & Wuling showing Gear Template Crates, Energy Alluvium Essence domains, Chests, Aurylene / collectibles, and regional mining nodes.
-  - **Unlimited Free Progress Tracking:** Zero pin caps, zero logins, zero paywalls — unlimited "checked off / looted" markers stored in `localStorage`, synced across phone/PC via our existing free 15-min Cloudflare KV transfer codes (`/api/transfer`) + JSON export/import.
-  - **"Plot Squad Gear & Essences"** 1-click button that pins every unlooted gear blueprint crate and optimal shared Energy Alluvium domain for your active squad.
-- [ ] **Live MCP AI Map Control (`focus_map` tool):**
-  - Add an MCP tool letting an AI Co-Pilot pan/zoom the user's live map to specific crates, regions, or all missing gear/essence pins for a squad (with Fiona comms toast callouts).
+- [ ] **Fiona Live Tactical Animations & Solver Feedback:**
+  - Upgrade the Fiona Comms Call HUD (`src/ui/components/FionaCommsToast.tsx`) and app transitions so when Fiona (or the player) searches squads, switches tabs, runs the timeline sim, or edits Manifest/Dijiang assignments, the target section pulses with an Endfield tactical scanline/reticle highlight.
+  - Add slick lightweight motion while calculating squads (`SCANNING 6,545 SQUADS` telemetry sweep, smooth ranked-list / DPS delta roll transitions, and clear active-action states in Fiona's comms strip, respecting `prefers-reduced-motion`).
+- [ ] **Gear Story-Gate Filter & Lightweight Farming Source Tags:**
+  - Tag Gold T4 gear pieces (`179` pieces) by region and crafting tier (`Valley IV` vs `Wuling / Xiranite` vs `Late-Wuling / Pyrrolite`) using upstream `EndfieldData` recipes.
+  - Add an optional **"Hide Pyrrolite / Late-Wuling Gear"** progression toggle in `01 OPTIMIZER` and `02 MY SQUAD` so players still progressing through the story only get builds they can craft right now.
+  - Surface source region + Energy Alluvium tags right on gear/essence hover tooltips with a 1-click link out to the official free SKPORT interactive map (explicitly skipping a third-party map tile clone).
 
 ---
 

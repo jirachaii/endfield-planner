@@ -18,6 +18,7 @@ export type CopilotToolName =
   | 'get_upgrade_ladder'
   | 'compare_squad'
   | 'get_member_alternatives'
+  | 'simulate_combat_timeline'
   | 'optimize_dijiang'
   | 'optimize_outposts'
   | 'update_roster'
@@ -110,6 +111,7 @@ export interface FionaDiffChip {
 export interface FionaTransmission {
   id: string;
   channelNumber: number;
+  phase?: 'computing' | 'complete';
   mood: FionaMood;
   headline: string;
   message: string;

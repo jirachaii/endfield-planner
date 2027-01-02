@@ -21,6 +21,8 @@ import {
   DEFAULT_OUTPOST_SETTINGS,
   optimizeOutposts,
 } from '../src/engine/outpostOptimizer';
+import { evaluateBaselineSquad } from '../src/engine/optimizer';
+import { simulateTeamTimeline } from '../src/engine/timelineSim';
 import { OPERATOR_KITS } from '../src/engine/operatorKits';
 import type {
   CopilotLiveToolName,
@@ -53,7 +55,7 @@ export const COPILOT_CORS_HEADERS: Record<string, string> = {
 
 const MCP_DEFAULT_PROTOCOL_VERSION = '2025-03-26';
 const MCP_SERVER_NAME = 'endfield-protocol-terminal';
-const MCP_SERVER_VERSION = '2.2.0';
+const MCP_SERVER_VERSION = '2.3.0';
 const MAX_MCP_BODY_BYTES = 256 * 1024;
 const ENKA_USER_AGENT = 'EndfieldPlanner/1.0 (+https://endmin.dev)';
 const UID_REGEX = /^\d{6,15}$/;
@@ -64,6 +66,7 @@ const LIVE_TOOLS: ReadonlySet<string> = new Set<CopilotLiveToolName>([
   'get_upgrade_ladder',
   'compare_squad',
   'get_member_alternatives',
+  'simulate_combat_timeline',
   'optimize_dijiang',
   'optimize_outposts',
   'update_roster',
@@ -659,12 +662,26 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
               level: { type: 'number', description: 'Operator level (1–90).' },
               promotion: { type: 'number', description: 'Promotion/break stage (0–4).' },
               attributeNodeStage: { type: 'number', description: 'Attribute Increase talent node stage (0–4).' },
+              talentLevels: {
+                type: 'array',
+                items: { type: 'number' },
+                minItems: 2,
+                maxItems: 2,
+                description: 'Exact Combat Talent ranks `[slot0Lv, slot1Lv]` (0..maxLevel, where maxLevel is 1, 2, or 3 per operator).',
+              },
               unlockedTalents: {
                 type: 'array',
                 items: { type: 'boolean' },
                 minItems: 2,
                 maxItems: 2,
-                description: 'Unlock flags for Combat Talents I & II (`[talent1, talent2]`).',
+                description: 'Legacy boolean unlock flags for Combat Talents I & II (prefer `talentLevels` for exact ranks).',
+              },
+              dijiangSkillNodes: {
+                type: 'array',
+                items: { type: 'number' },
+                minItems: 2,
+                maxItems: 2,
+                description: 'Unlocked OMV Dijiang ship skill-tree node levels `[slot0Lv(0..2), slot1Lv(0..2)]`.',
               },
               potential: { type: 'number', description: 'Operator potential (0–5).' },
               skillLevels: {
@@ -736,6 +753,7 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
           type: 'string',
           enum: [
             'set_baseline',
+            'swap_pilot',
             'save_preset',
             'load_preset',
             'delete_preset',
@@ -830,6 +848,27 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
           enum: ['by_level', 'custom_nodes', 'max_e4'],
           description: 'Use synced operator Promotion levels ("by_level"), user custom node toggles ("custom_nodes"), or preview all E4 ("max_e4").',
         },
+        roomLevels: {
+          type: 'object',
+          properties: {
+            control_nexus: { type: 'number', description: 'Control Nexus level (1..5)' },
+            mfg_1: { type: 'number', description: 'MFG Cabin #1 level (0..3; 0 = unbuilt)' },
+            mfg_2: { type: 'number', description: 'MFG Cabin #2 level (0..3; 0 = unbuilt)' },
+            growth: { type: 'number', description: 'Growth Chamber level (0..3; 0 = unbuilt)' },
+            reception: { type: 'number', description: 'Reception Room level (0..3; 0 = unbuilt)' },
+          },
+          description: 'Optional cabin levels override (0 hides unbuilt cabins).',
+        },
+        customNodeUnlocks: {
+          type: 'object',
+          additionalProperties: {
+            type: 'array',
+            items: { type: 'number' },
+            minItems: 2,
+            maxItems: 2,
+          },
+          description: 'Optional per-operator custom Dijiang node unlocks (`{ "Perlica": [2, 2] }`) when using `custom_nodes`.',
+        },
         ownedOnly: {
           type: 'boolean',
           description: 'Restrict to owned operators (default true when paired, false standalone unless ownedOperators provided).',
@@ -870,6 +909,11 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
           items: { type: 'string', enum: ['Valley IV', 'Wuling'] },
           description: 'Regions to include (default ["Valley IV", "Wuling"]).',
         },
+        unlockedOutposts: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Optional list of specific unlocked outpost names/IDs (hides locked outposts from optimization).',
+        },
         ownedOnly: {
           type: 'boolean',
           description: 'Restrict to owned operators (default true when paired, false standalone unless ownedOperators provided).',
@@ -882,6 +926,48 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
         navigateToTab: {
           type: 'boolean',
           description: 'When paired, switch the browser to 05 BASE -> Outpost Liaisons (default true).',
+        },
+        sessionId: { type: 'string', description: 'Optional paired session ID (`ef_sess_...`).' },
+      },
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
+  {
+    name: 'simulate_combat_timeline',
+    description:
+      'Run the discrete-event Combat Rotation Timeline Simulator (30s–120s, Smart AI vs Basic-First, exact SP/USP/QTE/Stagger windows & 5s peak burst DPS). Works both paired (runs against the user\'s active baseline or a custom 4-op squad and opens 02 MY SQUAD via Fiona!) and standalone (pass `pilot` + 3 `teammates`).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        pilot: {
+          type: 'string',
+          description: 'Optional controlled Pilot operator name/ID (required standalone; defaults to active baseline pilot when paired).',
+        },
+        teammates: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Optional 3 teammate names/IDs (required standalone; defaults to active baseline teammates when paired).',
+        },
+        durationSec: {
+          type: 'number',
+          description: 'Simulation duration in seconds (10–120, default 30).',
+        },
+        initialSp: {
+          type: 'number',
+          description: 'Starting Team SP (0–300, default 200).',
+        },
+        mode: {
+          type: 'string',
+          enum: ['smart', 'basic_first'],
+          description: 'Rotation policy: "smart" (reaction-aware Battle Skill priority, default) or "basic_first" (Final Strike opener).',
+        },
+        useAccountInvestment: {
+          type: 'boolean',
+          description: 'When paired, evaluate using Account Reality investment (defaults to current planner setting).',
+        },
+        navigateToTab: {
+          type: 'boolean',
+          description: 'When paired, switch browser to 02 MY SQUAD (default true).',
         },
         sessionId: { type: 'string', description: 'Optional paired session ID (`ef_sess_...`).' },
       },
@@ -1965,6 +2051,99 @@ async function dispatchToolCall(
     case 'get_global_meta':
       return runGetGlobalMeta(args);
 
+    case 'simulate_combat_timeline': {
+      const sess = resolvePairedSessionId(request, args);
+      if (sess && parseSessionToken(sess) && env.COPILOT_ROOM) {
+        return runLiveTool('simulate_combat_timeline', args, request, env);
+      }
+      const pilotOp = resolveOperatorStandalone(args.pilot);
+      const rawMates = Array.isArray(args.teammates) ? args.teammates : [];
+      if (!pilotOp || rawMates.length !== 3) {
+        return toolErr(
+          'Standalone `simulate_combat_timeline` requires `pilot` and 3 `teammates` (or pair a browser session via `pair_session` to simulate your active squad).'
+        );
+      }
+      const mateOps = rawMates
+        .map((m) => resolveOperatorStandalone(m))
+        .filter((o): o is OperatorRaw => Boolean(o));
+      if (mateOps.length !== 3) {
+        return toolErr('Could not resolve all 3 teammates for standalone combat simulation.');
+      }
+      const durationSec = clampInt(args.durationSec, 10, 120, 30);
+      const initialSp = clampInt(args.initialSp, 0, 300, 200);
+      const mode = args.mode === 'basic_first' ? 'basic_first' : 'smart';
+      const defaultSettings = {
+        rosterMode: 'all' as const,
+        weaponMode: 'all' as const,
+        weaponInvestment: 'p0_essence' as const,
+        potentialMode: 'all_p0' as const,
+        weaponHasEssence: true,
+        gearArtifice: 'max' as const,
+        enemyDef: 100,
+        enemyRes: 20,
+        requireSustain: false,
+        lockedTeammates: [],
+        excludedOperators: [],
+        ownedOperators: GAME_DATA.operators.map((o) => o.id),
+        ownedWeapons: GAME_DATA.weapons.map((w) => w.id),
+        operatorPotentials: {},
+        weaponPotentials: {},
+        uniqueSixStarWeapons: true,
+        targetMode: 'boss' as const,
+        levelPreset: 'lv90' as const,
+      };
+      const evalRes = evaluateBaselineSquad(
+        {
+          controlledId: pilotOp.id,
+          teammateIds: mateOps.map((m) => m.id),
+          customWeapons: {},
+          customGear: {},
+        },
+        defaultSettings
+      );
+      const team = evalRes?.currentAsIs;
+      if (!team) {
+        return toolErr('Failed to build standalone squad for timeline simulation.');
+      }
+      const sim = simulateTeamTimeline(team, defaultSettings, {
+        durationSec,
+        initialSp,
+        mode,
+      });
+      const totalSimDps = Math.max(1, sim.totalDps);
+      return toolOk({
+        mode: 'standalone',
+        rotationMode: sim.mode,
+        squad: team.members.map((m) => m.operator.name).join(' / '),
+        durationSec: sim.durationSec,
+        initialSp: sim.initialSp,
+        totalDps: Math.round(sim.totalDps),
+        steadyStateDps: Math.round(sim.steadyStateDps),
+        peakBurstDps5s: Math.round(sim.peakBurstDps5s),
+        peakBurstWindowStartSec: sim.peakBurstWindowStart,
+        staggerCount: sim.staggerCount,
+        staggerUptimePct: Math.round(sim.staggerUptime * 100),
+        reactionCounts: sim.reactionCounts,
+        members: sim.members.map((m) => ({
+          name: m.operatorName,
+          role: m.isControlled ? 'PILOT' : 'AI',
+          dps: Math.round(m.dps.total),
+          sharePct: Math.round((m.dps.total / totalSimDps) * 100),
+          casts: m.casts,
+        })),
+        keyEvents: sim.events
+          .filter((e) => e.kind !== 'dot' && e.kind !== 'proc')
+          .slice(0, 20)
+          .map((e) => ({
+            t: e.t,
+            operator: e.actorName,
+            kind: e.kind,
+            label: e.label,
+            damage: Math.round(e.damage),
+          })),
+      });
+    }
+
     case 'optimize_dijiang': {
       // Hybrid: forward to paired browser tab if paired; otherwise compute standalone
       const sess = resolvePairedSessionId(request, args);
@@ -2062,6 +2241,16 @@ async function dispatchToolCall(
       const regions = Array.isArray(args.unlockedRegions)
         ? args.unlockedRegions.filter((r): r is string => r === 'Valley IV' || r === 'Wuling')
         : ['Valley IV', 'Wuling'];
+      const unlockedOutpostIds = Array.isArray(args.unlockedOutposts)
+        ? args.unlockedOutposts
+            .map((raw) => {
+              const q = String(raw ?? '').trim().toLowerCase();
+              return BASE_DATA.outposts.find(
+                (o) => o.id.toLowerCase() === q || o.name.toLowerCase().includes(q)
+              )?.id;
+            })
+            .filter((x): x is string => Boolean(x))
+        : undefined;
       const plan = optimizeOutposts(
         {
           ...DEFAULT_OUTPOST_SETTINGS,
@@ -2073,6 +2262,9 @@ async function dispatchToolCall(
           mode: args.mode === 'max_stock_bills' ? 'max_stock_bills' : 'leveling_all',
           maxedOutpostIds: maxedIds,
           unlockedRegions: regions.length > 0 ? regions : ['Valley IV', 'Wuling'],
+          ...(unlockedOutpostIds && unlockedOutpostIds.length > 0
+            ? { unlockedOutpostIds }
+            : {}),
         },
         ownedList
       );
@@ -2185,8 +2377,8 @@ async function handleSingleRpcMessage(
           version: MCP_SERVER_VERSION,
         },
         instructions:
-          'Arknights: Endfield Protocol Terminal MCP Server (15 tools). ' +
-          'Standalone tools (`search_catalog`, `inspect_operator`, `lookup_enka_uid`, `get_global_meta`) and hybrid base tools (`optimize_dijiang`, `optimize_outposts`) work immediately without a browser tab — and when paired with a browser tab via `pair_session({ token })`, `optimize_dijiang` and `optimize_outposts` also display live on 05 BASE via Fiona! ' +
+          'Arknights: Endfield Protocol Terminal MCP Server (16 tools, v2.3.0). ' +
+          'Standalone tools (`search_catalog`, `inspect_operator`, `lookup_enka_uid`, `get_global_meta`) and hybrid tools (`simulate_combat_timeline`, `optimize_dijiang`, `optimize_outposts`) work immediately without a browser tab — and when paired with a browser tab via `pair_session({ token })`, they also display live on-screen via Fiona! ' +
           'Live planner tools (`get_account_state`, `find_best_teams`, `get_upgrade_ladder`, `compare_squad`, `get_member_alternatives`, `update_roster`, `update_operator_investment`, `manage_squads_and_sync`) require pairing via `pair_session({ token })` using the one-time `ef_pair_...` token from the AI Co-Pilot drawer in endmin.dev.' +
           pairedNote,
       },

@@ -381,31 +381,46 @@ for (const [id, c] of Object.entries(chars)) {
     }
   }
 
-  // Extract max-level talents with exact blackboard values
+  // Extract multi-level combat talents (Lv1..maxLevel) with exact blackboard values & descriptions
   const talentList = [];
   if (g?.talentNodeMap) {
     const byIdx = new Map();
     for (const node of Object.values(g.talentNodeMap)) {
       const pi = node.passiveSkillNodeInfo;
       if (!pi?.talentEffectId) continue;
-      const prev = byIdx.get(pi.index);
-      if (!prev || pi.level > prev.level) {
-        byIdx.set(pi.index, pi);
-      }
+      if (!byIdx.has(pi.index)) byIdx.set(pi.index, []);
+      byIdx.get(pi.index).push(pi);
     }
-    for (const pi of [...byIdx.values()].sort((a, b) => a.index - b.index)) {
-      const te = talents[pi.talentEffectId];
+    const extractTalentBb = (te) => {
       const bb = {};
       for (const d of te?.dataList || []) {
         for (const x of d.attachBuff?.blackboard || []) bb[x.key] = round4(x.value);
         for (const x of d.attachSkill?.blackboard || []) bb[x.key] = round4(x.value);
         if (d.skillBbModifier?.bbKey) bb[d.skillBbModifier.bbKey] = round4(d.skillBbModifier.floatValue);
       }
+      return bb;
+    };
+    for (const [, group] of [...byIdx.entries()].sort((a, b) => a[0] - b[0])) {
+      const sorted = [...group].sort((a, b) => a.level - b.level);
+      const maxPi = sorted[sorted.length - 1];
+      const tiers = sorted.map((pi) => {
+        const te = talents[pi.talentEffectId];
+        const bb = extractTalentBb(te);
+        return {
+          level: pi.level,
+          breakStage: pi.breakStage ?? 0,
+          desc: formatDesc(t(te?.desc), bb),
+          bb,
+        };
+      });
+      const maxTier = tiers[tiers.length - 1];
       talentList.push({
-        id: pi.talentEffectId,
-        name: t(pi.name),
-        desc: formatDesc(t(te?.desc), bb),
-        bb,
+        id: maxPi.talentEffectId,
+        name: t(maxPi.name),
+        desc: maxTier.desc,
+        bb: maxTier.bb,
+        maxLevel: maxPi.level,
+        tiers,
       });
     }
   }

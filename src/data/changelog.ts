@@ -7,6 +7,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: 'v2.5',
+    date: 'Jan 2, 2027',
+    title: '05 Base (Dijiang & Outposts), Multi-Level Talents, MCP v2.3.0 & Endfield Motion',
+    highlights: [
+      'Added 05 BASE — OMV Dijiang 24h Shift Optimizer (zero double-booking across all 5 cabins, asymmetric Shift A/B Auto-Rotate schedules, 0–6 Control Nexus Trust locks, SKPORT/Enka ship-node sync) + Regional Outpost Liaison global solver, with a clean CONFIGURE BASE popup to manage cabin levels & unlocked/maxed outposts.',
+      'Upgraded Combat Talent Nodes in the Manifest Build Editor to authentic multi-level Ability Matrix medallions (OFF / I / II / III matching each operator’s exact CharGrowthTable max rank), synced automatically from Enka & SKPORT and wired into Account Reality DPS.',
+      'Expanded Live AI Co-Pilot MCP to v2.3.0 (16 tools, 100% UI parity): added hybrid simulate_combat_timeline, swap_pilot, talentLevels, dijiangSkillNodes, roomLevels, unlockedOutposts, and 1-click Undo snapshots for Base optimizations.',
+      'Upgraded Fiona Comms HUD & site-wide motion to authentic Endfield Swiss-industrial precision: two-phase SYNCING TELEMETRY → DIRECTIVE APPLIED comms, top-edge PAC Orbital Uplink bar, full-width R-Scanner Target-Lock sweeps, 220ms tabular-nums telemetry rolls, and optional muted-by-default hardware micro-SFX.',
+    ],
+  },
+  {
     version: 'v2.4',
     date: 'Jan 1, 2027',
     title: 'Merged 02 My Squad, Manifest Build Editor & Isolated 04 Meta Tab',

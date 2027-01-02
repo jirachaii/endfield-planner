@@ -13,6 +13,8 @@ import {
   Shield,
   Terminal,
   Undo2,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react';
 import type {
@@ -21,6 +23,7 @@ import type {
   CopilotPermissionMode,
 } from '../../copilot/copilotTypes';
 import { getFionaIconUrl } from '../assets';
+import { isSfxEnabled, setSfxEnabled, subscribeSfxEnabled } from '../sfx/endfieldSfx';
 
 export interface CopilotPopoverProps {
   status: CopilotConnectionStatus;
@@ -107,6 +110,9 @@ export function CopilotPopover({
   const [tokenRevealed, setTokenRevealed] = useState(false);
   const [mcpDrawerOpen, setMcpDrawerOpen] = useState(false);
   const [copiedKey, setCopiedKey] = useState<CopyFeedbackKey>(null);
+  const [sfxOn, setSfxOn] = useState<boolean>(() => isSfxEnabled());
+
+  useEffect(() => subscribeSfxEnabled(setSfxOn), []);
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const copyTimerRef = useRef<number | null>(null);
@@ -751,18 +757,32 @@ export function CopilotPopover({
               </>
             )}
 
-            {/* OPTIONAL FIONA HUD PREVIEW FOOTER */}
-            {onTestFionaToast && (
-              <div className="flex items-center justify-end border-t border-ef-border/70 pt-2">
+            {/* AUDIO SFX TOGGLE & FIONA HUD PREVIEW FOOTER */}
+            <div className="flex items-center justify-between gap-2 border-t border-ef-border/70 pt-2">
+              <button
+                type="button"
+                onClick={() => setSfxEnabled(!sfxOn)}
+                title="Toggle optional Web Audio hardware micro-SFX (muted by default)"
+                className={`inline-flex items-center gap-1 border px-2 py-0.5 font-mono text-[9.5px] font-bold uppercase tracking-wider transition ${
+                  sfxOn
+                    ? 'border-ef-yellow/60 bg-ef-yellow/12 text-ef-yellow'
+                    : 'border-ef-border bg-ef-well text-ef-dim hover:text-ef-ink'
+                }`}
+              >
+                {sfxOn ? <Volume2 className="h-3 w-3" /> : <VolumeX className="h-3 w-3" />}
+                <span>SFX: {sfxOn ? 'ON' : 'OFF'}</span>
+              </button>
+
+              {onTestFionaToast && (
                 <button
                   type="button"
                   onClick={onTestFionaToast}
-                  className="font-mono text-[9.5px] uppercase tracking-wider text-ef-dim transition hover:text-ef-cyan"
+                  className="font-mono text-[9.5px] uppercase tracking-wider text-ef-dim transition hover:text-ef-yellow"
                 >
                   TEST FIONA COMMS HUD →
                 </button>
-              </div>
-            )}
+              )}
+            </div>
           </div>
         </div>
       )}

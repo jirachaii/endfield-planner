@@ -30,11 +30,22 @@ export interface SkillGroupRaw {
   skills: SubSkillRaw[];
 }
 
+export interface TalentTierRaw {
+  level: number;
+  breakStage: number;
+  desc: string;
+  bb: Record<string, number>;
+}
+
 export interface TalentRaw {
   id: string;
   name: string;
   desc: string;
   bb: Record<string, number>;
+  /** Exact max level from CharGrowthTable (1, 2, or 3) */
+  maxLevel?: number;
+  /** Ordered per-level tiers (Lv1..maxLevel) with exact breakthrough requirement & descriptions */
+  tiers?: TalentTierRaw[];
 }
 
 export interface PotentialRaw {
@@ -350,7 +361,9 @@ export interface OperatorInvestment {
   gearArtificeBySlot?: Partial<Record<GearSlotKey, number>>;
   /** Attribute Increase talent node stage (0..4); overrides inferred promo stage when explicitly set */
   attributeNodeStage?: number;
-  /** Optional unlock flags for Combat Talents I & II */
+  /** Exact unlocked rank per Combat Talent slot [slot0Lv(0..maxLevel), slot1Lv(0..maxLevel)] */
+  talentLevels?: [number, number];
+  /** Legacy boolean unlock flags for Combat Talents I & II (synced automatically with talentLevels) */
   unlockedTalents?: [boolean, boolean];
   /** Where this snapshot came from */
   source?: 'enka' | 'skport' | 'manual';
@@ -892,6 +905,8 @@ export interface DijiangSettings {
   /** Optional custom per-op unlocked tier map [slot0Level(0..2), slot1Level(0..2)] when skillUnlockMode === 'custom_nodes' */
   customNodeUnlocks: Record<string, [number, number]>;
 }
+
+export type DijiangRoomLevels = DijiangSettings['roomLevels'];
 
 export interface OutpostSettings {
   ownedOnly: boolean;

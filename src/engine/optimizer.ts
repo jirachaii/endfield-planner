@@ -1156,6 +1156,7 @@ const S_WPN_ATKS = [0, 0, 0, 0];
 const S_WPN_LEVELS = [90, 90, 90, 90];
 const S_ESSENCE_RANKS: Array<[number, number, number] | null> = [null, null, null, null];
 const S_SK_BASIC = [1, 1, 1, 1];
+const S_TALENT_SCALE = [1, 1, 1, 1];
 const S_SK_BATTLE = [1, 1, 1, 1];
 const S_SK_COMBO = [1, 1, 1, 1];
 const S_SK_ULT = [1, 1, 1, 1];
@@ -1521,6 +1522,24 @@ function evaluateTeamByIndices(
         S_MLV_ARTS[i] = 1 + (lv - 1) / 196;
         S_BURST_LV80_FLAG[i] = lv < 85;
         S_ESSENCE_RANKS[i] = inv.essenceRanks && isSameWpn ? inv.essenceRanks : null;
+        if (op.talents.length > 0 && (inv.talentLevels || inv.unlockedTalents)) {
+          let ratioSum = 0;
+          const cnt = Math.min(2, op.talents.length);
+          for (let tIdx = 0; tIdx < cnt; tIdx++) {
+            const maxLv = Math.max(1, op.talents[tIdx].maxLevel ?? 2);
+            const curLv = inv.talentLevels
+              ? Math.max(0, Math.min(maxLv, inv.talentLevels[tIdx] ?? maxLv))
+              : inv.unlockedTalents
+                ? inv.unlockedTalents[tIdx]
+                  ? maxLv
+                  : 0
+                : maxLv;
+            ratioSum += curLv / maxLv;
+          }
+          S_TALENT_SCALE[i] = ratioSum / cnt;
+        } else {
+          S_TALENT_SCALE[i] = 1;
+        }
       } else {
         const defBase = isLv80 ? op.statsLv80 : op.statsLv90;
         const dst = S_BASE_STATS[i];
@@ -1546,8 +1565,14 @@ function evaluateTeamByIndices(
         S_MLV_ARTS[i] = isLv80 ? M_LV_ARTS_80 : M_LV_ARTS_90;
         S_BURST_LV80_FLAG[i] = isLv80;
         S_ESSENCE_RANKS[i] = null;
+        S_TALENT_SCALE[i] = 1;
       }
     }
+  } else {
+    S_TALENT_SCALE[0] = 1;
+    S_TALENT_SCALE[1] = 1;
+    S_TALENT_SCALE[2] = 1;
+    S_TALENT_SCALE[3] = 1;
   }
 
   if (precomputedKits) {
@@ -1664,17 +1689,19 @@ function evaluateTeamByIndices(
       S_PRE_CDR[i] += 1 - (suit.bb.comboskill_cooldown ?? 0.85);
     }
     const pbs = S_KITS[i].talents.passiveBuffs;
-    if (pbs) {
+    const tScale = S_TALENT_SCALE[i];
+    if (pbs && tScale > 0) {
       for (let b = 0; b < pbs.length; b++) {
         const bf = pbs[b];
         if (bf.stat !== 'comboCdr') continue;
-        if (bf.target === 'self') S_PRE_CDR[i] += bf.value;
-        else if (bf.target === 'controlled') S_PRE_CDR[pilotIdx] += bf.value;
+        const scaledV = bf.value * tScale;
+        if (bf.target === 'self') S_PRE_CDR[i] += scaledV;
+        else if (bf.target === 'controlled') S_PRE_CDR[pilotIdx] += scaledV;
         else if (bf.target === 'team') {
-          S_PRE_CDR[0] += bf.value;
-          S_PRE_CDR[1] += bf.value;
-          S_PRE_CDR[2] += bf.value;
-          S_PRE_CDR[3] += bf.value;
+          S_PRE_CDR[0] += scaledV;
+          S_PRE_CDR[1] += scaledV;
+          S_PRE_CDR[2] += scaledV;
+          S_PRE_CDR[3] += scaledV;
         }
       }
     }
@@ -2151,11 +2178,12 @@ function evaluateTeamByIndices(
     applySuitBonus(bag, gearArr[i].activeSuit, S_CTX);
 
     const pbs = kit.talents.passiveBuffs;
-    if (pbs) {
+    const tScale = S_TALENT_SCALE[i];
+    if (pbs && tScale > 0) {
       for (let b = 0; b < pbs.length; b++) {
         const bf = pbs[b];
         if (bf.target === 'self' && !bf.scaleAttr) {
-          applyBuffToBag(bag, bf.stat, bf.value);
+          applyBuffToBag(bag, bf.stat, bf.value * tScale);
         }
       }
     }
@@ -2183,7 +2211,8 @@ function evaluateTeamByIndices(
       (1 + b.allAttrPct + (ma === 'wil' ? b.mainAttrPct : sa === 'wil' ? b.subAttrPct : 0));
 
     const pbs = S_KITS[i].talents.passiveBuffs;
-    if (pbs) {
+    const tScale = S_TALENT_SCALE[i];
+    if (pbs && tScale > 0) {
       for (let t = 0; t < pbs.length; t++) {
         const tb = pbs[t];
         if (tb.target === 'self' && tb.scaleAttr && tb.scalePerPoint) {
@@ -2196,7 +2225,7 @@ function evaluateTeamByIndices(
                 : scA === 'int'
                   ? attrs.int
                   : attrs.wil;
-          const val = Math.min(tb.scaleMax ?? 10, attrV * tb.scalePerPoint);
+          const val = Math.min(tb.scaleMax ?? 10, attrV * tb.scalePerPoint) * tScale;
           applyBuffToBag(b, tb.stat, val);
         }
       }
@@ -2206,14 +2235,15 @@ function evaluateTeamByIndices(
   // Team/controlled passive ultGainEff & comboCdr
   for (let i = 0; i < 4; i++) {
     const pbs = S_KITS[i].talents.passiveBuffs;
-    if (!pbs) continue;
+    const tScale = S_TALENT_SCALE[i];
+    if (!pbs || tScale <= 0) continue;
     for (let t = 0; t < pbs.length; t++) {
       const bf = pbs[t];
       if (bf.target === 'team' || bf.target === 'controlled') {
         for (let j = 0; j < 4; j++) {
           if (bf.target === 'controlled' && j !== pilotIdx) continue;
           if (bf.professions && !bf.professions.includes(S_OPS[j].profession)) continue;
-          applyBuffToBag(S_BAGS[j], bf.stat, bf.value);
+          applyBuffToBag(S_BAGS[j], bf.stat, bf.value * tScale);
         }
       }
     }
@@ -2707,9 +2737,10 @@ function step8ComputeDamagesAndLink(
 
     let resIgnoreSelf = 0;
     const pbs = kit.talents.passiveBuffs;
-    if (pbs) {
+    const tScale = S_TALENT_SCALE[i];
+    if (pbs && tScale > 0) {
       for (let t = 0; t < pbs.length; t++) {
-        if (pbs[t].stat === 'resIgnoreSelf') resIgnoreSelf += pbs[t].value;
+        if (pbs[t].stat === 'resIgnoreSelf') resIgnoreSelf += pbs[t].value * tScale;
       }
     }
     if (op.id === 'chr_0016_laevat' && resIgnoreSelf > 0) {

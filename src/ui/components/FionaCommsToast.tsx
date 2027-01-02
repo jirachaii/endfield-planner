@@ -7,6 +7,7 @@ import type {
 } from '../../copilot/copilotTypes';
 import { getFionaIconUrl } from '../assets';
 import { EndfieldLogoMark } from '../icons/EndfieldIcons';
+import { playSfx } from '../sfx/endfieldSfx';
 
 export interface FionaCommsToastProps {
   transmission: FionaTransmission | null;
@@ -56,12 +57,12 @@ function getMoodStyle(mood: FionaMood): MoodStyle {
       };
     default:
       return {
-        statusLabel: 'Call in progress',
-        accentText: 'text-ef-cyan',
-        dotClass: 'bg-ef-ink shadow-[0_0_6px_rgba(242,244,247,0.85)]',
-        barClass: 'bg-ef-cyan',
-        waveAccent: '#38BDF8',
-        glowColor: 'rgba(56, 189, 248, 0.22)',
+        statusLabel: 'Directive applied',
+        accentText: 'text-ef-yellow',
+        dotClass: 'bg-ef-yellow shadow-[0_0_5px_rgba(255,230,0,0.75)]',
+        barClass: 'bg-ef-yellow',
+        waveAccent: '#FFE600',
+        glowColor: 'rgba(255, 230, 0, 0.16)',
       };
   }
 }
@@ -144,9 +145,11 @@ const WAVE_BARS: ReadonlyArray<{ h: number; delay: number; dur: number; accent?:
 function CommsWaveform({
   accentColor,
   paused,
+  settled,
 }: {
   accentColor: string;
   paused: boolean;
+  settled: boolean;
 }) {
   return (
     <svg
@@ -163,7 +166,7 @@ function CommsWaveform({
         y1="13"
         x2="78"
         y2="13"
-        stroke="rgba(242, 244, 247, 0.2)"
+        stroke="rgba(242, 244, 247, 0.25)"
         strokeWidth="0.75"
       />
       {WAVE_BARS.map((bar, idx) => {
@@ -176,9 +179,9 @@ function CommsWaveform({
             y={y}
             width="2"
             height={bar.h}
-            fill={bar.accent ? accentColor : 'rgba(226, 232, 240, 0.72)'}
-            opacity={bar.accent ? 0.9 : 0.65}
-            className="fiona-wave-bar"
+            fill={bar.accent ? accentColor : 'rgba(236, 238, 240, 0.72)'}
+            opacity={settled ? 0.35 : bar.accent ? 0.92 : 0.65}
+            className={settled ? 'fiona-wave-settled' : 'fiona-wave-bar'}
             style={{
               animationDelay: `${bar.delay}s`,
               animationDuration: `${bar.dur}s`,
@@ -227,6 +230,7 @@ export function FionaCommsToast({
   const [imgFailed, setImgFailed] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
   const [progress, setProgress] = useState(1);
+  const [waveSettled, setWaveSettled] = useState(false);
 
   const remainingMsRef = useRef(AUTO_DISMISS_MS);
   const lastTickRef = useRef<number | null>(null);
@@ -234,19 +238,35 @@ export function FionaCommsToast({
   onDismissRef.current = onDismiss;
 
   const fionaUrl = getFionaIconUrl();
+  const isComputing = transmission?.phase === 'computing';
 
-  // Reset timer & image state whenever a new transmission arrives
+  // Reset timer, audio cue, and 1.4s waveform dampen whenever a new transmission arrives
   useEffect(() => {
     if (!transmission) return;
     remainingMsRef.current = AUTO_DISMISS_MS;
     lastTickRef.current = null;
     setProgress(1);
     setIsPaused(false);
-  }, [transmission?.id]);
+    setWaveSettled(false);
 
-  // Smooth auto-dismiss countdown with hover/focus pause
+    if (transmission.phase === 'computing') {
+      playSfx('hail');
+      return;
+    }
+
+    if (transmission.mood === 'undo') playSfx('undo');
+    else if (transmission.mood === 'paired') playSfx('hail');
+    else playSfx('lock');
+
+    const settleTimer = window.setTimeout(() => {
+      setWaveSettled(true);
+    }, 1400);
+    return () => window.clearTimeout(settleTimer);
+  }, [transmission?.id, transmission?.phase, transmission?.mood]);
+
+  // Smooth auto-dismiss countdown (paused while hovering, focused, or computing Phase 1)
   useEffect(() => {
-    if (!transmission || isPaused) {
+    if (!transmission || isPaused || isComputing) {
       lastTickRef.current = null;
       return;
     }
@@ -273,7 +293,7 @@ export function FionaCommsToast({
     return () => {
       window.cancelAnimationFrame(rafId);
     };
-  }, [transmission?.id, isPaused]);
+  }, [transmission?.id, isPaused, isComputing]);
 
   if (!transmission) return null;
 
@@ -319,6 +339,13 @@ export function FionaCommsToast({
           animation-name: fiona-wave-pulse;
           animation-timing-function: ease-in-out;
           animation-iteration-count: infinite;
+          transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 280ms ease;
+        }
+        .fiona-wave-settled {
+          transform-box: fill-box;
+          transform-origin: center;
+          transform: scaleY(0.14);
+          transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1), opacity 320ms ease;
         }
         @media (prefers-reduced-motion: reduce) {
           .fiona-comms-animate,
@@ -388,36 +415,54 @@ export function FionaCommsToast({
           </div>
         </div>
 
-        {/* Crisp 1px Top Tactical Rule */}
-        <div className="relative z-10 h-px w-full bg-gradient-to-r from-white/55 via-white/22 to-white/55">
-          <span className="absolute -top-[1px] left-0 h-[3px] w-4 bg-white/80" />
-          <span className="absolute -top-[1px] right-0 h-[3px] w-2 bg-white/65" />
+        {/* Crisp 1px Top Tactical Rule with mechanical scaleX sweep */}
+        <div className="ef-rule-expand relative z-10 h-px w-full bg-gradient-to-r from-ef-yellow/80 via-white/30 to-white/60">
+          <span className="absolute -top-[1px] left-0 h-[3px] w-4 bg-ef-yellow" />
+          <span className="absolute -top-[1px] right-0 h-[3px] w-2 bg-ef-paper" />
         </div>
 
-        {/* UPPER HOLOGRAPHIC STAGE: Left Status | Center Fiona Bust | Right Waveform & Hazard Block */}
+        {/* UPPER HOLOGRAPHIC STAGE: Left Status | Center Real Fiona Bust | Right Waveform & Hazard Block */}
         <div className="relative z-10 flex items-end justify-between gap-2 px-3 pt-2 pb-1.5">
-          {/* Left: Call status + Walkie-talkie + Channel #3 ●●● */}
+          {/* Left: Two-Phase Call status + Walkie-talkie + Strobing Channel #3 ●●● */}
           <div className="flex min-w-0 flex-col gap-1.5 pb-1">
-            <div className="inline-flex items-center gap-1.5 border-l-2 border-white/50 bg-white/[0.07] px-2 py-0.5">
-              <span className="whitespace-nowrap font-sans text-[11px] font-medium tracking-wide text-ef-ink">
-                {moodStyle.statusLabel}
-              </span>
-              <CommsHandsetIcon className={moodStyle.accentText} />
-            </div>
+            {isComputing ? (
+              <div className="inline-flex items-center gap-1.5 border border-ef-yellow/60 bg-ef-yellow/15 px-2 py-0.5">
+                <span className="whitespace-nowrap font-mono text-[10px] font-bold uppercase tracking-wider text-ef-yellow">
+                  SYNCING TELEMETRY
+                </span>
+                <CommsHandsetIcon className="text-ef-yellow" />
+              </div>
+            ) : (
+              <div className="inline-flex items-center gap-1.5 bg-ef-paper px-2 py-0.5 text-ef-void">
+                <span className="whitespace-nowrap font-mono text-[10px] font-bold uppercase tracking-wider">
+                  {moodStyle.statusLabel}
+                </span>
+                <CommsHandsetIcon className="text-ef-void" />
+              </div>
+            )}
 
             <div className="flex items-center gap-1.5 pl-0.5">
               <span className="font-mono text-[11px] font-bold tracking-wider text-ef-ink/90">
-                {channelLabel}
+                CH {channelLabel}
               </span>
-              <span className="flex items-center -space-x-0.5" aria-hidden="true">
-                <span className={`h-2 w-2 rounded-full ${moodStyle.dotClass}`} />
-                <span className={`h-2 w-2 rounded-full ${moodStyle.dotClass} opacity-85`} />
-                <span className={`h-2 w-2 rounded-full ${moodStyle.dotClass} opacity-65`} />
+              <span className="flex items-center gap-0.5" aria-hidden="true">
+                <span
+                  className={`h-2 w-2 rounded-full ${moodStyle.dotClass} ${isComputing ? 'ef-dot-strobe' : ''}`}
+                  style={{ animationDelay: '0ms' }}
+                />
+                <span
+                  className={`h-2 w-2 rounded-full ${moodStyle.dotClass} opacity-85 ${isComputing ? 'ef-dot-strobe' : ''}`}
+                  style={{ animationDelay: '180ms' }}
+                />
+                <span
+                  className={`h-2 w-2 rounded-full ${moodStyle.dotClass} opacity-65 ${isComputing ? 'ef-dot-strobe' : ''}`}
+                  style={{ animationDelay: '360ms' }}
+                />
               </span>
             </div>
           </div>
 
-          {/* Center: Holographic Fiona Bust with soft 2D radial edge feathering */}
+          {/* Center: Real Holographic Fiona Bust with soft 2D radial edge feathering */}
           <div className="relative flex shrink-0 items-end justify-center">
             {fionaUrl && !imgFailed ? (
               <img
@@ -434,15 +479,19 @@ export function FionaCommsToast({
                 }}
               />
             ) : (
-              <div className="ef-chamfer-sm flex h-[74px] w-[74px] items-center justify-center border border-ef-cyan/40 bg-ef-panel/90 text-ef-cyan shadow-[0_0_16px_rgba(56,189,248,0.18)]">
+              <div className="ef-chamfer-sm flex h-[74px] w-[74px] items-center justify-center border border-ef-yellow/40 bg-ef-panel/90 text-ef-yellow shadow-[0_0_16px_rgba(255,230,0,0.16)]">
                 <Radio className="h-7 w-7" />
               </div>
             )}
           </div>
 
-          {/* Right: Symmetrical Audio Waveform + Signature Monochrome Diagonal Hazard Square */}
+          {/* Right: Symmetrical Audio Waveform (dampens after 1.4s) + Monochrome Diagonal Hazard Square */}
           <div className="flex shrink-0 flex-col items-end gap-1.5 pb-1">
-            <CommsWaveform accentColor={moodStyle.waveAccent} paused={isPaused} />
+            <CommsWaveform
+              accentColor={moodStyle.waveAccent}
+              paused={isPaused}
+              settled={!isComputing && waveSettled}
+            />
             <div className="flex items-center gap-1.5">
               <span
                 aria-hidden="true"
@@ -452,11 +501,17 @@ export function FionaCommsToast({
               </span>
               <div
                 aria-hidden="true"
-                className="h-[15px] w-[28px] border border-white/25"
-                style={{
-                  backgroundImage:
-                    'repeating-linear-gradient(-45deg, rgba(242,244,247,0.78) 0px, rgba(242,244,247,0.78) 2.5px, transparent 2.5px, transparent 5.5px)',
-                }}
+                className={`h-[15px] w-[28px] border border-white/25 ${
+                  isComputing ? 'ef-hazard-animated' : ''
+                }`}
+                style={
+                  isComputing
+                    ? undefined
+                    : {
+                        backgroundImage:
+                          'repeating-linear-gradient(-45deg, rgba(242,244,247,0.78) 0px, rgba(242,244,247,0.78) 2.5px, transparent 2.5px, transparent 5.5px)',
+                      }
+                }
               />
             </div>
           </div>

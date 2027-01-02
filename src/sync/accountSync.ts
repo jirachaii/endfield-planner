@@ -657,11 +657,13 @@ function extractDijiangSkillNodes(
 }
 
 /**
- * Extracts exact Attribute Talent Node stage (`0..4`) and Combat Talent unlocks (`[bool, bool]`)
+ * Extracts exact Attribute Talent Node stage (`0..4`), multi-level Combat Talent ranks
+ * (`[lv0, lv1]` where each is `0..maxLevel`), and legacy boolean unlock flags (`[bool, bool]`)
  * from Enka/SKPORT `talent.attrNodes` and `talent.latestPassiveSkillNodes`.
  */
 function extractCombatAndAttrTalents(charObj: Record<string, unknown>): {
   attributeNodeStage?: number;
+  talentLevels?: [number, number];
   unlockedTalents?: [boolean, boolean];
 } {
   const talent = asRecord(charObj.talent);
@@ -675,20 +677,30 @@ function extractCombatAndAttrTalents(charObj: Record<string, unknown>): {
     attributeNodeStage = Math.max(0, Math.min(4, valid.length));
   }
 
+  let talentLevels: [number, number] | undefined;
   let unlockedTalents: [boolean, boolean] | undefined;
   if (Array.isArray(talent.latestPassiveSkillNodes)) {
-    let t0 = false;
-    let t1 = false;
+    const lvs: [number, number] = [0, 0];
     for (const item of talent.latestPassiveSkillNodes) {
       if (typeof item !== 'string') continue;
-      if (/^default_/i.test(item.trim())) continue;
-      if (/_passive_skill_0_/i.test(item)) t0 = true;
-      else if (/_passive_skill_1_/i.test(item)) t1 = true;
+      const trimmed = item.trim();
+      if (!trimmed || /^default_/i.test(trimmed)) continue;
+      const exactMatch = trimmed.match(/_passive_skill_([01])_([123])$/i);
+      if (exactMatch) {
+        const slot = Number(exactMatch[1]) as 0 | 1;
+        const lv = Number(exactMatch[2]);
+        lvs[slot] = Math.max(lvs[slot], lv);
+      } else if (/_passive_skill_0_/i.test(trimmed)) {
+        lvs[0] = Math.max(lvs[0], 1);
+      } else if (/_passive_skill_1_/i.test(trimmed)) {
+        lvs[1] = Math.max(lvs[1], 1);
+      }
     }
-    unlockedTalents = [t0, t1];
+    talentLevels = lvs;
+    unlockedTalents = [lvs[0] > 0, lvs[1] > 0];
   }
 
-  return { attributeNodeStage, unlockedTalents };
+  return { attributeNodeStage, talentLevels, unlockedTalents };
 }
 
 /**
@@ -864,7 +876,8 @@ export function parseEnkaProfile(raw: unknown): AccountSyncProfile {
     // 4. Resolve 4 equip slots + per-slot artifice rank + unlocked Dijiang & combat talent nodes
     const { equippedGear, gearArtificeBySlot } = extractEnkaEquips(c);
     const dijiangSkillNodes = extractDijiangSkillNodes(c);
-    const { attributeNodeStage, unlockedTalents } = extractCombatAndAttrTalents(c);
+    const { attributeNodeStage, talentLevels, unlockedTalents } =
+      extractCombatAndAttrTalents(c);
 
     if (!ownedOperators.includes(op.id)) {
       ownedOperators.push(op.id);
@@ -875,6 +888,7 @@ export function parseEnkaProfile(raw: unknown): AccountSyncProfile {
       level,
       promotion,
       ...(attributeNodeStage !== undefined ? { attributeNodeStage } : {}),
+      ...(talentLevels ? { talentLevels } : {}),
       ...(unlockedTalents ? { unlockedTalents } : {}),
       ...(dijiangSkillNodes ? { dijiangSkillNodes } : {}),
       skillLevels,
@@ -1231,7 +1245,8 @@ export function parseSkportCard(raw: { role?: unknown; detail?: unknown } | unkn
     }
 
     const dijiangSkillNodes = extractDijiangSkillNodes(c);
-    const { attributeNodeStage, unlockedTalents } = extractCombatAndAttrTalents(c);
+    const { attributeNodeStage, talentLevels, unlockedTalents } =
+      extractCombatAndAttrTalents(c);
 
     if (!ownedOperators.includes(op.id)) {
       ownedOperators.push(op.id);
@@ -1242,6 +1257,7 @@ export function parseSkportCard(raw: { role?: unknown; detail?: unknown } | unkn
       level,
       promotion,
       ...(attributeNodeStage !== undefined ? { attributeNodeStage } : {}),
+      ...(talentLevels ? { talentLevels } : {}),
       ...(unlockedTalents ? { unlockedTalents } : {}),
       ...(dijiangSkillNodes ? { dijiangSkillNodes } : {}),
       skillLevels,
@@ -1581,6 +1597,8 @@ export function mergeSyncIntoRoster(
       nextInv.dijiangSkillNodes ?? prevInv?.dijiangSkillNodes;
     const preserveAttrStage =
       nextInv.attributeNodeStage ?? prevInv?.attributeNodeStage;
+    const preserveTalentLevels =
+      nextInv.talentLevels ?? prevInv?.talentLevels;
     const preserveUnlockedTalents =
       nextInv.unlockedTalents ?? prevInv?.unlockedTalents;
 
@@ -1590,6 +1608,7 @@ export function mergeSyncIntoRoster(
       essenceRanks: preserveEssence,
       gearArtificeBySlot: preserveArtifice,
       ...(preserveAttrStage !== undefined ? { attributeNodeStage: preserveAttrStage } : {}),
+      ...(preserveTalentLevels ? { talentLevels: preserveTalentLevels } : {}),
       ...(preserveUnlockedTalents ? { unlockedTalents: preserveUnlockedTalents } : {}),
       ...(preserveDijiangNodes ? { dijiangSkillNodes: preserveDijiangNodes } : {}),
     };

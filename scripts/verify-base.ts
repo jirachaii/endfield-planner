@@ -168,8 +168,23 @@ assert(
 assert(
   JSON.stringify(mockSkport.operatorInvestments['chr_0039_mimino']?.dijiangSkillNodes) === '[0,0]' &&
     mockSkport.operatorInvestments['chr_0039_mimino']?.attributeNodeStage === 2 &&
+    JSON.stringify(mockSkport.operatorInvestments['chr_0039_mimino']?.talentLevels) === '[1,0]' &&
     JSON.stringify(mockSkport.operatorInvestments['chr_0039_mimino']?.unlockedTalents) === '[true,false]',
-  `SKPORT sync parses Mimino [0, 0] ship nodes, 2/4 attr nodes, [true, false] combat talents`
+  `SKPORT sync parses Mimino [0, 0] ship nodes, 2/4 attr nodes, [1, 0] talentLevels & [true, false] unlockedTalents`
+);
+const perlicaOp = GAME_DATA.operators.find((o) => o.id === 'chr_0004_pelica');
+const ardeliaOp = GAME_DATA.operators.find((o) => o.id === 'chr_0025_ardelia');
+assert(
+  perlicaOp?.talents[0]?.maxLevel === 2 &&
+    perlicaOp?.talents[1]?.maxLevel === 1 &&
+    (perlicaOp?.talents[0]?.tiers?.length ?? 0) === 2,
+  `Perlica multi-level combat talents compiled accurately (Obliteration Protocol max 2, Cycle Protocol max 1)`
+);
+assert(
+  ardeliaOp?.talents[0]?.maxLevel === 3 &&
+    ardeliaOp?.talents[1]?.maxLevel === 1 &&
+    (ardeliaOp?.talents[0]?.tiers?.length ?? 0) === 3,
+  `Ardelia multi-level combat talents compiled accurately (Slot 0 max 3, Slot 1 max 1)`
 );
 assert(
   mockSkport.dijiangRoomLevels?.control_nexus === 5 &&
@@ -309,6 +324,13 @@ const outpostCases: Array<{ name: string; settings: OutpostSettings }> = [
   {
     name: 'Owned 22 ops · Valley IV only',
     settings: { ...DEFAULT_OUTPOST_SETTINGS, unlockedRegions: ['Valley IV'] },
+  },
+  {
+    name: 'Owned 22 ops · 2 Explicit Unlocked Outposts',
+    settings: {
+      ...DEFAULT_OUTPOST_SETTINGS,
+      unlockedOutpostIds: ['stm_tundra_1', 'stm_tundra_2'],
+    },
   },
 ];
 

@@ -22,10 +22,12 @@ import type {
   UpgradeLadderResult,
 } from '../types';
 import { ELEMENT_STYLES, formatDeltaPct, formatDps, RARITY_COLORS } from './constants';
+import { EndfieldTargetLock } from './components/EndfieldTargetLock';
 import { OperatorPlate } from './components/OperatorPlate';
 import { PilotSelectorModal } from './components/PilotSelectorModal';
 import { SavedPresetsBar } from './components/SavedPresetsBar';
 import { SectionHeader } from './components/SectionHeader';
+import { useTelemetryRoll } from './hooks/useTelemetryRoll';
 import { ElementIcon } from './icons/EndfieldIcons';
 import { TeamDetail } from './TeamDetail';
 import { UpgradeLadderView } from './UpgradeLadderView';
@@ -141,6 +143,7 @@ export interface MySquadViewProps {
   onCopyShareLink: () => void;
   shareCopied: boolean;
   onShareTeam: (team: TeamResult) => void;
+  fionaHighlightKey?: number;
 }
 
 export function MySquadView({
@@ -170,6 +173,7 @@ export function MySquadView({
   onCopyShareLink,
   shareCopied,
   onShareTeam,
+  fionaHighlightKey = 0,
 }: MySquadViewProps) {
   const [inspectStage, setInspectStage] = useState<SquadStageKey>('same_maxed');
   const [maxedPotMode, setMaxedPotMode] = useState<'mine' | 'all_p0' | 'all_p5'>('mine');
@@ -234,6 +238,10 @@ export function MySquadView({
   const sameMaxedDps = maxedEval?.team.totalDps || 0;
   const maxBarDps = Math.max(currentDps, sameOptDps, sameMaxedDps, 1);
 
+  const rolledCurrentDps = useTelemetryRoll(currentDps);
+  const rolledSameOptDps = useTelemetryRoll(sameOptDps);
+  const rolledSameMaxedDps = useTelemetryRoll(sameMaxedDps);
+
   const deltaSameOpt = formatDeltaPct(sameOptDps, currentDps);
   const deltaSameMaxed = formatDeltaPct(sameMaxedDps, currentDps);
 
@@ -279,7 +287,12 @@ export function MySquadView({
   };
 
   return (
-    <div className="space-y-4">
+    <EndfieldTargetLock
+      triggerKey={fionaHighlightKey}
+      badge="SQUAD LOCKED"
+      scrollOnTrigger
+      className="space-y-4"
+    >
       {/* SAVED SQUAD PRESETS & SHARE BAR */}
       <SavedPresetsBar
         presets={savedPresets}
@@ -527,7 +540,7 @@ export function MySquadView({
                 </span>
               </div>
               <div className="mt-2 font-mono text-2xl font-bold leading-none tabular-nums text-ef-ink">
-                {formatDps(currentDps)}
+                {formatDps(rolledCurrentDps)}
                 <span className="ml-1 text-[10px] font-normal text-ef-muted">DPS</span>
               </div>
               <div className="mt-2.5 h-1.5 w-full bg-ef-void">
@@ -568,7 +581,7 @@ export function MySquadView({
                 </span>
               </div>
               <div className="mt-2 font-mono text-2xl font-bold leading-none tabular-nums text-ef-ink">
-                {formatDps(sameOptDps)}
+                {formatDps(rolledSameOptDps)}
                 <span className="ml-1 text-[10px] font-normal text-ef-muted">DPS</span>
               </div>
               <div className="mt-2.5 h-1.5 w-full bg-ef-void">
@@ -614,7 +627,7 @@ export function MySquadView({
 
               <div className="mt-2 flex items-baseline justify-between gap-2">
                 <span className="font-mono text-2xl font-bold leading-none tabular-nums text-ef-yellow">
-                  {formatDps(sameMaxedDps)}
+                  {formatDps(rolledSameMaxedDps)}
                   <span className="ml-1 text-[10px] font-normal text-ef-muted">DPS</span>
                 </span>
                 {maxedRankBadge && (
@@ -791,6 +804,6 @@ export function MySquadView({
         }}
         onClose={() => setPickingSlotIdx(null)}
       />
-    </div>
+    </EndfieldTargetLock>
   );
 }

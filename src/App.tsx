@@ -63,6 +63,7 @@ import {
   type AccountSyncApplyOptions,
   type ManifestImportPayload,
 } from './ui/components/AccountSyncModal';
+import { EndfieldTargetLock } from './ui/components/EndfieldTargetLock';
 import { AboutModal, type AboutModalTab } from './ui/components/AboutModal';
 import { CopilotPopover } from './ui/components/CopilotPopover';
 import { FionaCommsToast } from './ui/components/FionaCommsToast';
@@ -341,6 +342,11 @@ export default function App() {
     initial.outpostSettings ?? DEFAULT_OUTPOST_SETTINGS
   );
   const [fionaHighlightKey, setFionaHighlightKey] = useState<number>(0);
+  const [activeUplink, setActiveUplink] = useState<{
+    tool: string;
+    phase: 'executing' | 'synced';
+  } | null>(null);
+  const uplinkClearTimerRef = useRef<number | null>(null);
 
   // Persisted user manifest & baseline
   const [ownedOperators, setOwnedOperators] = useState<string[]>(initial.ownedOperators);
@@ -1194,16 +1200,20 @@ export default function App() {
   const pushFiona = useCallback(
     (opts: {
       mood: FionaMood;
+      phase?: 'computing' | 'complete';
       headline: string;
       message: string;
       diffs?: FionaDiffChip[];
       undoId?: string;
     }) => {
       const ch = channelSeqRef.current;
-      channelSeqRef.current = (ch % 9) + 1;
+      if (opts.phase !== 'computing') {
+        channelSeqRef.current = (ch % 9) + 1;
+      }
       setFionaTransmission({
         id: `fiona_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
         channelNumber: ch,
+        phase: opts.phase ?? 'complete',
         mood: opts.mood,
         headline: opts.headline,
         message: opts.message,
@@ -1244,6 +1254,8 @@ export default function App() {
         baseline: structuredClone(snap.baseline),
         savedPresets: structuredClone(snap.savedPresets),
         activePresetId: snap.activePresetId,
+        dijiangSettings: structuredClone(snap.dijiangSettings),
+        outpostSettings: structuredClone(snap.outpostSettings),
       },
     };
     const next = [entry, ...undoStackRef.current].slice(0, 15);
@@ -1279,6 +1291,8 @@ export default function App() {
       setBaseline(s.baseline);
       setSavedPresets(s.savedPresets);
       setActivePresetId(s.activePresetId);
+      if (s.dijiangSettings) setDijiangSettings(s.dijiangSettings);
+      if (s.outpostSettings) setOutpostSettings(s.outpostSettings);
 
       // Keep snapshot ref eagerly synced for any queued commands
       copilotSnapshotRef.current = {
@@ -1294,6 +1308,8 @@ export default function App() {
         baseline: s.baseline,
         savedPresets: s.savedPresets,
         activePresetId: s.activePresetId,
+        ...(s.dijiangSettings ? { dijiangSettings: s.dijiangSettings } : {}),
+        ...(s.outpostSettings ? { outpostSettings: s.outpostSettings } : {}),
       };
 
       const logId = `log_undo_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`;
@@ -1523,11 +1539,35 @@ export default function App() {
           });
         },
         onCommand: async (msg) => {
-          return executeCopilotCommand(
-            msg,
-            copilotSnapshotRef.current,
-            copilotActionsRef.current
-          );
+          const toolLabel = msg.tool.replace(/_/g, ' ').toUpperCase();
+          if (uplinkClearTimerRef.current !== null) {
+            window.clearTimeout(uplinkClearTimerRef.current);
+            uplinkClearTimerRef.current = null;
+          }
+          setActiveUplink({ tool: toolLabel, phase: 'executing' });
+          pushFiona({
+            mood: 'info',
+            phase: 'computing',
+            headline: `EXECUTING · ${toolLabel}`,
+            message: `Syncing PRTS telemetry for ${msg.tool.replace(/_/g, ' ')}, Endmin...`,
+            diffs: [{ label: toolLabel, tone: 'yellow' }],
+          });
+          try {
+            const res = await executeCopilotCommand(
+              msg,
+              copilotSnapshotRef.current,
+              copilotActionsRef.current
+            );
+            setActiveUplink({ tool: toolLabel, phase: 'synced' });
+            uplinkClearTimerRef.current = window.setTimeout(() => {
+              setActiveUplink(null);
+              uplinkClearTimerRef.current = null;
+            }, 1600);
+            return res;
+          } catch (err) {
+            setActiveUplink(null);
+            throw err;
+          }
         },
       },
       'view_edit'
@@ -1600,15 +1640,35 @@ export default function App() {
   }, []);
 
   const handleTestFionaToast = useCallback(() => {
+    if (uplinkClearTimerRef.current !== null) {
+      window.clearTimeout(uplinkClearTimerRef.current);
+    }
+    setActiveUplink({ tool: 'COMMS CHANNEL TEST', phase: 'executing' });
     pushFiona({
-      mood: 'loadout_updated',
-      headline: 'COMMS CHANNEL TEST',
-      message: 'Just updated your loadout, Endmin — take a look!',
-      diffs: [
-        { label: 'PERLICA ART 3/3', tone: 'yellow' },
-        { label: 'ESSENCE 6/6/3', tone: 'ok' },
-      ],
+      mood: 'info',
+      phase: 'computing',
+      headline: 'PRTS UPLINK CHECK',
+      message: 'Syncing tactical channel telemetry with PAC Orbital Array, Endmin...',
+      diffs: [{ label: 'SYNCING', tone: 'yellow' }],
     });
+    uplinkClearTimerRef.current = window.setTimeout(() => {
+      setFionaHighlightKey((k) => k + 1);
+      setActiveUplink({ tool: 'COMMS CHANNEL TEST', phase: 'synced' });
+      pushFiona({
+        mood: 'loadout_updated',
+        phase: 'complete',
+        headline: 'COMMS CHANNEL LOCKED',
+        message: 'PRTS telemetry lock confirmed, Endmin — ready for tactical directives!',
+        diffs: [
+          { label: 'PERLICA ART 3/3', tone: 'yellow' },
+          { label: 'ESSENCE 6/6/3', tone: 'ok' },
+        ],
+      });
+      uplinkClearTimerRef.current = window.setTimeout(() => {
+        setActiveUplink(null);
+        uplinkClearTimerRef.current = null;
+      }, 1500);
+    }, 680);
   }, [pushFiona]);
 
   const inspectKitOp = inspectKitOpId ? OPERATORS_BY_ID.get(inspectKitOpId) || null : null;
@@ -1760,12 +1820,41 @@ export default function App() {
     <div className="min-h-screen bg-ef-void text-ef-ink">
       {/* COMMAND HEADER */}
       <header className="sticky top-0 z-30 border-b border-ef-border bg-ef-void/95 backdrop-blur-md">
-        {/* 3px Top Accent Bar: 72px Hazard Stripe Fading into Steel Hairline */}
-        <div className="flex h-[3px] w-full">
-          <div className="ef-hazard-bar w-[72px] shrink-0" />
-          <div className="h-full w-16 bg-gradient-to-r from-ef-yellow/40 to-ef-border" />
-          <div className="h-full flex-1 bg-ef-border" />
+        {/* 3px Top Accent Bar (0px CLS): transforms into live PAC Orbital Uplink shuttle when AI or solver runs */}
+        <div className="relative flex h-[3px] w-full overflow-hidden bg-ef-border">
+          {activeUplink?.phase === 'executing' || isComputing ? (
+            <div className="ef-uplink-shuttle" />
+          ) : (
+            <>
+              <div className="ef-hazard-bar w-[72px] shrink-0" />
+              <div className="h-full w-16 bg-gradient-to-r from-ef-yellow/40 to-ef-border" />
+              <div className="h-full flex-1 bg-ef-border" />
+            </>
+          )}
         </div>
+
+        {/* Retracting Top-Center PAC Orbital Uplink Pill (0px CLS, pointer-events-none) */}
+        {activeUplink && (
+          <div
+            aria-live="polite"
+            className="pointer-events-none absolute top-full left-1/2 z-40 -translate-x-1/2"
+          >
+            <div
+              className={`inline-flex items-center gap-1.5 border border-t-0 px-2.5 py-0.5 font-mono text-[9.5px] font-bold uppercase tracking-[0.14em] shadow-lg transition-all duration-150 ${
+                activeUplink.phase === 'executing'
+                  ? 'border-ef-yellow/70 bg-ef-void/95 text-ef-yellow'
+                  : 'border-ef-paper/80 bg-ef-paper text-ef-void'
+              }`}
+            >
+              <span className={activeUplink.phase === 'executing' ? 'ef-pulse-beacon' : ''}>◆</span>
+              <span>
+                {activeUplink.phase === 'executing'
+                  ? `PAC UPLINK // EXECUTING: ${activeUplink.tool}`
+                  : 'PROTOCOL SYNCHRONIZED'}
+              </span>
+            </div>
+          </div>
+        )}
 
         <div className="mx-auto flex min-h-[54px] max-w-[1600px] flex-wrap items-center justify-between gap-2 px-3 py-1.5 lg:flex-nowrap lg:gap-2 xl:gap-3 xl:px-4">
           {/* Left: Endfield Protocol Terminal Brand */}
@@ -2041,6 +2130,7 @@ export default function App() {
             onCopyShareLink={handleShareBaseline}
             shareCopied={shareCopied}
             onShareTeam={handleShareTeam}
+            fionaHighlightKey={fionaHighlightKey}
           />
         )}
 
@@ -2804,52 +2894,66 @@ export default function App() {
                     </div>
                   </div>
                 ) : (
-                  <div className={`space-y-2 transition-opacity ${isOptimizerBusy ? 'opacity-80' : 'opacity-100'}`}>
-                    {isOptimizerBusy && (
-                      <div className="ef-scanline border border-ef-yellow/60 bg-ef-yellow/10 px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-ef-yellow">
-                        <span className="ef-pulse-beacon mr-1.5 inline-block h-1.5 w-1.5 bg-ef-yellow" />
-                        SCANNING SQUAD MATRIX · COMPUTING OPTIMAL LOADOUTS...
-                      </div>
-                    )}
-                    {optimizerTeams.map((team, idx) => {
-                      const active = selectedTeam?.id === team.id;
-                      const hiddenOnMobile = !mobileSquadsOpen && !active && idx > 2;
-                      const hiddenOnDesktop = !showAllSquads && !active && idx >= 5;
-                      const pilotMember =
-                        team.members.find((m) => m.operator.id === team.controlledId) ||
-                        team.members[0];
-                      const ordered4 = [...team.members].sort((a, b) =>
-                        a.operator.id === team.controlledId
-                          ? -1
-                          : b.operator.id === team.controlledId
-                            ? 1
-                            : b.dps.total - a.dps.total
-                      );
-                      const pilotShare = Math.round(
-                        (pilotMember.dps.total / Math.max(1, team.totalDps)) * 100
-                      );
-                      const relPct = Math.min(100, (team.totalDps / topTeamDps) * 100);
-                      const delta = baselineDps ? formatDeltaPct(team.totalDps, baselineDps) : null;
-                      const rankLabel = String(idx + 1).padStart(2, '0');
+                  <EndfieldTargetLock
+                    triggerKey={fionaHighlightKey}
+                    badge="SOLVE LOCKED"
+                    scrollOnTrigger
+                  >
+                    <div
+                      className={`space-y-2 transition-opacity ${isOptimizerBusy ? 'opacity-72' : 'opacity-100'}`}
+                    >
+                      {isOptimizerBusy && (
+                        <div className="ef-scanline border border-ef-yellow/60 bg-ef-yellow/10 px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-ef-yellow">
+                          <span className="ef-pulse-beacon mr-1.5 inline-block h-1.5 w-1.5 bg-ef-yellow" />
+                          SCANNING SQUAD MATRIX · COMPUTING OPTIMAL LOADOUTS...
+                        </div>
+                      )}
+                      {optimizerTeams.map((team, idx) => {
+                        const active = selectedTeam?.id === team.id;
+                        const hiddenOnMobile = !mobileSquadsOpen && !active && idx > 2;
+                        const hiddenOnDesktop = !showAllSquads && !active && idx >= 5;
+                        const pilotMember =
+                          team.members.find((m) => m.operator.id === team.controlledId) ||
+                          team.members[0];
+                        const ordered4 = [...team.members].sort((a, b) =>
+                          a.operator.id === team.controlledId
+                            ? -1
+                            : b.operator.id === team.controlledId
+                              ? 1
+                              : b.dps.total - a.dps.total
+                        );
+                        const pilotShare = Math.round(
+                          (pilotMember.dps.total / Math.max(1, team.totalDps)) * 100
+                        );
+                        const relPct = Math.min(100, (team.totalDps / topTeamDps) * 100);
+                        const delta = baselineDps ? formatDeltaPct(team.totalDps, baselineDps) : null;
+                        const rankLabel = String(idx + 1).padStart(2, '0');
 
-                      return (
-                        <button
-                          key={team.id}
-                          onClick={() => setSelectedTeamId(team.id)}
-                          className={`relative w-full p-3 text-left transition ${
-                            hiddenOnMobile && hiddenOnDesktop
-                              ? 'hidden'
-                              : hiddenOnMobile
-                                ? 'hidden lg:block'
-                                : hiddenOnDesktop
-                                  ? 'block lg:hidden'
-                                  : ''
-                          } ${
-                            active
-                              ? 'ef-frame border border-ef-yellow bg-ef-elevated'
-                              : 'border border-ef-border/60 bg-ef-panel/90 hover:border-ef-border-hi hover:bg-ef-elevated/60'
-                          }`}
-                        >
+                        return (
+                          <button
+                            key={team.id}
+                            onClick={() => setSelectedTeamId(team.id)}
+                            style={
+                              idx < 6
+                                ? { animationDelay: `${idx * 38}ms` }
+                                : undefined
+                            }
+                            className={`relative w-full p-3 text-left transition ${
+                              idx < 6 ? 'ef-row-stagger' : ''
+                            } ${
+                              hiddenOnMobile && hiddenOnDesktop
+                                ? 'hidden'
+                                : hiddenOnMobile
+                                  ? 'hidden lg:block'
+                                  : hiddenOnDesktop
+                                    ? 'block lg:hidden'
+                                    : ''
+                            } ${
+                              active
+                                ? 'ef-frame border border-ef-yellow bg-ef-elevated'
+                                : 'border border-ef-border/60 bg-ef-panel/90 hover:border-ef-border-hi hover:bg-ef-elevated/60'
+                            }`}
+                          >
                           {/* Top Row: Index Square + Total DPS + % vs Baseline */}
                           <div className="flex items-center justify-between gap-2">
                             <div className="flex items-center gap-2.5">
@@ -2988,7 +3092,8 @@ export default function App() {
                         )}
                       </button>
                     )}
-                  </div>
+                    </div>
+                  </EndfieldTargetLock>
                 )}
               </div>
 

@@ -1,7 +1,7 @@
 {
   "meta": {
     "source": "rmxlinux/EndfieldData",
-    "compiledAt": "2027-01-01T03:35:49.128Z",
+    "compiledAt": "2027-01-02T03:41:06.067Z",
     "operatorCount": 36,
     "weaponCount": 87,
     "gearSuitCount": 15,
@@ -356,7 +356,36 @@
             "duration": 10,
             "spell_vul_rate_per_will": 0.0002,
             "spell_vul_rate_potential": 0
-          }
+          },
+          "maxLevel": 2,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 0,
+              "desc": "When Arcane's Intellect ≥ Will, switch skill type to Array Arcana: INT. If not, then switch to Array Arcana: WILL. Attribute requirements for the 2 types of Array Arcana only include effects from operator levels, talents, potentials, and attribute bonuses provided by equipped gear and weapons.",
+              "bb": {
+                "lv": 1,
+                "enhance_rate": 0,
+                "spell_vul_rate": 0,
+                "duration": 10,
+                "spell_vul_rate_per_will": 0,
+                "spell_vul_rate_potential": 0
+              }
+            },
+            {
+              "level": 2,
+              "breakStage": 2,
+              "desc": "When Arcane's Intellect ≥ Will, switch skill type to Array Arcana: INT. If not, then switch to Array Arcana: WILL. Ultimate Gloompurge improved: Array Arcana: INT: - During the ultimate, Arcane gains 24% Arts Amp. Array Arcana: WILL: - When Gloompurger Array (ultimate sequence 1) and Gloompurge Arcana (ultimate sequence 2) deal DMG to the enemy, they also apply [Will × 0.02%] Nature Susceptibility and Cryo Susceptibility (max: 12.8%) for 10s. This effect cannot stack. Attribute requirements for the 2 types of Array Arcana only include effects from operator levels, talents, potentials, and attribute bonuses provided by equipped gear and weapons.",
+              "bb": {
+                "lv": 2,
+                "enhance_rate": 0.24,
+                "spell_vul_rate": 0.128,
+                "duration": 10,
+                "spell_vul_rate_per_will": 0.0002,
+                "spell_vul_rate_potential": 0
+              }
+            }
+          ]
         },
         {
           "id": "chr_0032_lizhiyan_talent_2_2",
@@ -366,7 +395,30 @@
             "lv": 2,
             "duration_add": 10,
             "corrupt_rate": 0.1
-          }
+          },
+          "maxLevel": 2,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 1,
+              "desc": "Corrosion applied by Arcane lasts 5s longer, and Max Resistance Reduction is increased to 1.05 times the original.",
+              "bb": {
+                "lv": 1,
+                "duration_add": 5,
+                "corrupt_rate": 0.05
+              }
+            },
+            {
+              "level": 2,
+              "breakStage": 3,
+              "desc": "Corrosion applied by Arcane lasts 10s longer, and Max Resistance Reduction is increased to 1.1 times the original.",
+              "bb": {
+                "lv": 2,
+                "duration_add": 10,
+                "corrupt_rate": 0.1
+              }
+            }
+          ]
         }
       ],
       "potentials": [
@@ -703,7 +755,43 @@
             "heal_value": 90,
             "sheep_num": 3,
             "effect_prob": 0.1
-          }
+          },
+          "maxLevel": 3,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 0,
+              "desc": "The battle skill Dolly Rush creates 3 Shadows of Mr. Dolly after hitting the enemy. The copies of Mr. Dolly scattered by the ultimate Wooly Party also have a 10% chance to create Shadows of Mr. Dolly when they fall to the ground. When the controlled operator touches a Shadow of Mr. Dolly, Ardelia restores the said operator's HP by [45 + Will×0.38]. If the controlled operator is already at max HP, then restore the HP of the teammate with lowest percentage HP. Shadows of Mr. Dolly last for 10s and up to 10 can exist in the battlefield.",
+              "bb": {
+                "heal_scale": 0.38,
+                "heal_value": 45,
+                "sheep_num": 3,
+                "effect_prob": 0.1
+              }
+            },
+            {
+              "level": 2,
+              "breakStage": 1,
+              "desc": "The battle skill Dolly Rush creates 3 Shadows of Mr. Dolly after hitting the enemy. The copies of Mr. Dolly scattered by the ultimate Wooly Party also have a 10% chance to create Shadows of Mr. Dolly when they fall to the ground. When the controlled operator touches a Shadow of Mr. Dolly, Ardelia restores the said operator's HP by [63 + Will×0.53]. If the controlled operator is already at max HP, then restore the HP of the teammate with lowest percentage HP. Shadows of Mr. Dolly last for 10s and up to 10 can exist in the battlefield.",
+              "bb": {
+                "heal_scale": 0.53,
+                "heal_value": 63,
+                "sheep_num": 3,
+                "effect_prob": 0.1
+              }
+            },
+            {
+              "level": 3,
+              "breakStage": 2,
+              "desc": "The battle skill Dolly Rush creates 3 Shadows of Mr. Dolly after hitting the enemy. The copies of Mr. Dolly scattered by the ultimate Wooly Party also have a 10% chance to create Shadows of Mr. Dolly when they fall to the ground. When the controlled operator touches a Shadow of Mr. Dolly, Ardelia restores the said operator's HP by [90 + Will×0.75]. If the controlled operator is already at max HP, then restore the HP of the teammate with lowest percentage HP. Shadows of Mr. Dolly last for 10s and up to 10 can exist in the battlefield.",
+              "bb": {
+                "heal_scale": 0.75,
+                "heal_value": 90,
+                "sheep_num": 3,
+                "effect_prob": 0.1
+              }
+            }
+          ]
         },
         {
           "id": "chr_0025_ardelia_talent_2_1",
@@ -711,7 +799,18 @@
           "desc": "Battle skill Dolly Rush improved: Triggering the additional effect while an enemy with Corrosion is nearby immediately casts the battle skill again. This effect can only trigger once per active battle skill casting.",
           "bb": {
             "talent1": 1
-          }
+          },
+          "maxLevel": 1,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 2,
+              "desc": "Battle skill Dolly Rush improved: Triggering the additional effect while an enemy with Corrosion is nearby immediately casts the battle skill again. This effect can only trigger once per active battle skill casting.",
+              "bb": {
+                "talent1": 1
+              }
+            }
+          ]
         }
       ],
       "potentials": [
@@ -1086,7 +1185,36 @@
             "duration": 60,
             "max_stack": 12,
             "crush_damage": 0.2
-          }
+          },
+          "maxLevel": 2,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 1,
+              "desc": "When Argent Flow applies Electrification, this Electrification also increases all types of DMG Taken of the target for the same duration, and he also applies Sunderization stack(s) on the target, the number of stacks is equal to the Electrification Status Level and maxes out at 12. Sunderization lasts for 60s. When dealing Crush DMG to a target with Sunderization, this Crush DMG is increased to 1.2 times the original and detonates all Sunderization stacks. The explosion deals [Number of Sunderization stacks × 220% ATK] of Electric DMG to the target and 40% of that DMG to other enemies near the said target. When the explosion DMG of Sunderization is dealt to another enemy with Sunderization, it also detonates all Sunderization stacks of that enemy.",
+              "bb": {
+                "duration_add": 4,
+                "atk_scale": 2.2,
+                "other_damage_percent": 0.4,
+                "duration": 60,
+                "max_stack": 12,
+                "crush_damage": 0.2
+              }
+            },
+            {
+              "level": 2,
+              "breakStage": 2,
+              "desc": "When Argent Flow applies Electrification, this Electrification also increases all types of DMG Taken of the target for the same duration, and he also applies Sunderization stack(s) on the target, the number of stacks is equal to the Electrification Status Level and maxes out at 12. Sunderization lasts for 60s. When dealing Crush DMG to a target with Sunderization, this Crush DMG is increased to 1.2 times the original and detonates all Sunderization stacks. The explosion deals [Number of Sunderization stacks × 330% ATK] of Electric DMG to the target and 40% of that DMG to other enemies near the said target. When the explosion DMG of Sunderization is dealt to another enemy with Sunderization, it also detonates all Sunderization stacks of that enemy.",
+              "bb": {
+                "duration_add": 6,
+                "atk_scale": 3.3,
+                "other_damage_percent": 0.4,
+                "duration": 60,
+                "max_stack": 12,
+                "crush_damage": 0.2
+              }
+            }
+          ]
         },
         {
           "id": "chr_0037_minghe_talent_2_2",
@@ -1096,7 +1224,30 @@
             "yuanshi_add": 45,
             "damage_up": 0.006,
             "duration": 20
-          }
+          },
+          "maxLevel": 2,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 2,
+              "desc": "Battle skill Bolt Rush improved: The entire team gains Arts Intensity +30 for 20s. For every point of Arts Intensity that Argent Flow has, increase Sunderization explosion DMG by another 0.4%.",
+              "bb": {
+                "yuanshi_add": 30,
+                "damage_up": 0.004,
+                "duration": 20
+              }
+            },
+            {
+              "level": 2,
+              "breakStage": 3,
+              "desc": "Battle skill Bolt Rush improved: The entire team gains Arts Intensity +45 for 20s. For every point of Arts Intensity that Argent Flow has, increase Sunderization explosion DMG by another 0.6%.",
+              "bb": {
+                "yuanshi_add": 45,
+                "damage_up": 0.006,
+                "duration": 20
+              }
+            }
+          ]
         }
       ],
       "potentials": [
@@ -1505,7 +1656,32 @@
             "combo_duration": 15,
             "heal_base": 60,
             "heal_sub_multi": 0.3
-          }
+          },
+          "maxLevel": 2,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 1,
+              "desc": "Combo skill Heartstake Thorn improved: When hitting an enemy with hovering Firefang Vesperwings, Camille restores [30 + Intellect × 0.15] HP to himself and grants a Link buff for 15s. When casting Hunter Pursuit, this effect can be triggered even when hitting a target with no hovering Vesperwings.",
+              "bb": {
+                "talent_0": 1,
+                "combo_duration": 15,
+                "heal_base": 30,
+                "heal_sub_multi": 0.15
+              }
+            },
+            {
+              "level": 2,
+              "breakStage": 2,
+              "desc": "Combo skill Heartstake Thorn improved: When hitting an enemy with hovering Firefang Vesperwings, Camille restores [60 + Intellect × 0.3] HP to himself and grants a Link buff for 15s. When casting Hunter Pursuit, this effect can be triggered even when hitting a target with no hovering Vesperwings.",
+              "bb": {
+                "talent_0": 1,
+                "combo_duration": 15,
+                "heal_base": 60,
+                "heal_sub_multi": 0.3
+              }
+            }
+          ]
         },
         {
           "id": "chr_0033_camille_talent_2_2",
@@ -1515,7 +1691,30 @@
             "atk_up": 0.04,
             "duration": 40,
             "teammate_rate": 0.25
-          }
+          },
+          "maxLevel": 2,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 2,
+              "desc": "Whenever Camille restores HP via a skill, he gains Heat DMG Dealt +2% (max stacks: 5) for 40s while other operators in the team gain 25% of this effect. This effect can reach 5 stacks. If Camille is already at Max HP, each trigger gives 2 stacks of the effect.",
+              "bb": {
+                "atk_up": 0.02,
+                "duration": 40,
+                "teammate_rate": 0.25
+              }
+            },
+            {
+              "level": 2,
+              "breakStage": 3,
+              "desc": "Whenever Camille restores HP via a skill, he gains Heat DMG Dealt +4% (max stacks: 5) for 40s while other operators in the team gain 25% of this effect. This effect can reach 5 stacks. If Camille is already at Max HP, each trigger gives 2 stacks of the effect.",
+              "bb": {
+                "atk_up": 0.04,
+                "duration": 40,
+                "teammate_rate": 0.25
+              }
+            }
+          ]
         }
       ],
       "potentials": [
@@ -1849,7 +2048,28 @@
           "bb": {
             "talent1": 1,
             "shelterrate": 0.5
-          }
+          },
+          "maxLevel": 2,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 1,
+              "desc": "When casting the battle skill Forward March and the combo skill Frontline Support, Ember gains 30% Protection and is less likely to be interrupted.",
+              "bb": {
+                "talent1": 1,
+                "shelterrate": 0.3
+              }
+            },
+            {
+              "level": 2,
+              "breakStage": 2,
+              "desc": "When casting the battle skill Forward March and the combo skill Frontline Support, Ember gains 50% Protection and is less likely to be interrupted.",
+              "bb": {
+                "talent1": 1,
+                "shelterrate": 0.5
+              }
+            }
+          ]
         },
         {
           "id": "chr_0009_azrila_talent_2_2",
@@ -1858,7 +2078,28 @@
           "bb": {
             "attack": 0.09,
             "duration": 7
-          }
+          },
+          "maxLevel": 2,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 2,
+              "desc": "When Ember receives DMG from the enemy, she gains ATK +6% for 7s. This effect can reach 3 stacks.",
+              "bb": {
+                "attack": 0.06,
+                "duration": 7
+              }
+            },
+            {
+              "level": 2,
+              "breakStage": 3,
+              "desc": "When Ember receives DMG from the enemy, she gains ATK +9% for 7s. This effect can reach 3 stacks.",
+              "bb": {
+                "attack": 0.09,
+                "duration": 7
+              }
+            }
+          ]
         }
       ],
       "potentials": [
@@ -2190,13 +2431,43 @@
           "id": "chr_0002_endminm_talent_1_2",
           "name": "Essence Disintegration",
           "desc": "Hitting at least 2 targets with the battle skill or ultimate shortens combo skill cooldown by {0,0:0.0}s.",
-          "bb": {}
+          "bb": {},
+          "maxLevel": 2,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 1,
+              "desc": "Hitting at least 2 targets with the battle skill or ultimate shortens combo skill cooldown by {0,0:0.0}s.",
+              "bb": {}
+            },
+            {
+              "level": 2,
+              "breakStage": 2,
+              "desc": "Hitting at least 2 targets with the battle skill or ultimate shortens combo skill cooldown by {0,0:0.0}s.",
+              "bb": {}
+            }
+          ]
         },
         {
           "id": "chr_0002_endminm_talent_2_2",
           "name": "Realspace Stasis",
           "desc": "Enemies sealed by Originium Crystals take {0,0:0%} more Physical DMG.",
-          "bb": {}
+          "bb": {},
+          "maxLevel": 2,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 2,
+              "desc": "Enemies sealed by Originium crystals take {0,0:0%} more Physical DMG.",
+              "bb": {}
+            },
+            {
+              "level": 2,
+              "breakStage": 3,
+              "desc": "Enemies sealed by Originium Crystals take {0,0:0%} more Physical DMG.",
+              "bb": {}
+            }
+          ]
         }
       ],
       "potentials": [
@@ -2524,7 +2795,26 @@
           "desc": "When fighting in the battlefield, all allied guards, casters, and supporters gain Ultimate Gain Efficiency +7%.",
           "bb": {
             "add": 0.07
-          }
+          },
+          "maxLevel": 2,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 1,
+              "desc": "When fighting in the battlefield, all allied guards, casters, and supporters gain Ultimate Gain Efficiency +4%.",
+              "bb": {
+                "add": 0.04
+              }
+            },
+            {
+              "level": 2,
+              "breakStage": 2,
+              "desc": "When fighting in the battlefield, all allied guards, casters, and supporters gain Ultimate Gain Efficiency +7%.",
+              "bb": {
+                "add": 0.07
+              }
+            }
+          ]
         },
         {
           "id": "chr_0013_aglina_talent_2_2",
@@ -2533,7 +2823,28 @@
           "bb": {
             "heal_scale": 0.9,
             "heal_const": 108
-          }
+          },
+          "maxLevel": 2,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 2,
+              "desc": "Battle skill Arcane Staff: Gravity Mode and combo skill Arcane Staff: Matrix Displacement improved: Hitting at least 2 enemies with either the combo skill or the last sequence of the battle skill restores [72 + Intellect×0.6] HP to the controlled operator. If the controlled operator is already at max HP, then restore the HP of the teammate with lowest percentage HP.",
+              "bb": {
+                "heal_scale": 0.6,
+                "heal_const": 72
+              }
+            },
+            {
+              "level": 2,
+              "breakStage": 3,
+              "desc": "Battle skill Arcane Staff: Gravity Mode and combo skill Arcane Staff: Matrix Displacement improved: Hitting at least 2 enemies with either the combo skill or the last sequence of the battle skill restores [108 + Intellect×0.9] HP to the controlled operator. If the controlled operator is already at max HP, then restore the HP of the teammate with lowest percentage HP.",
+              "bb": {
+                "heal_scale": 0.9,
+                "heal_const": 108
+              }
+            }
+          ]
         }
       ],
       "potentials": [
@@ -2899,7 +3210,38 @@
             "atk_up": 0.015,
             "duration": 15,
             "stack": 3
-          }
+          },
+          "maxLevel": 3,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 0,
+              "desc": "Kay starts with 3 Weapons. When the battle ends, Kay salvages all thrown Weapons. Salvaging a Weapon grants Kay 1 stack of Hot Edgy Naives.",
+              "bb": {}
+            },
+            {
+              "level": 2,
+              "breakStage": 1,
+              "desc": "Kay starts with 3 Weapons. When the battle ends, Kay salvages all thrown Weapons. Salvaging a Weapon grants Kay 1 stack of Hot Edgy Naives and grants the entire team Arts DMG Dealt +1%, with Nature DMG Dealt getting another +1%. Duration: 15s. Max stacks for this effect: 3.",
+              "bb": {
+                "talent_1": 1,
+                "atk_up": 0.01,
+                "duration": 15,
+                "stack": 3
+              }
+            },
+            {
+              "level": 3,
+              "breakStage": 3,
+              "desc": "Kay starts with 3 Weapons. When the battle ends, Kay salvages all thrown Weapons. Salvaging a Weapon grants Kay 1 stack of Hot Edgy Naives and grants the entire team Arts DMG Dealt +1.5%, with Nature DMG Dealt getting another +1.5%. Duration: 15s. Max stacks for this effect: 3.",
+              "bb": {
+                "talent_1": 1,
+                "atk_up": 0.015,
+                "duration": 15,
+                "stack": 3
+              }
+            }
+          ]
         },
         {
           "id": "chr_0040_sweetpie_talent_2_2",
@@ -2908,7 +3250,28 @@
           "bb": {
             "talent_2": 1,
             "cd": 20
-          }
+          },
+          "maxLevel": 2,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 2,
+              "desc": "When an enemy is Staggered or triggers a Stagger Node, it drops 1 Picnic Waffle. Effect only triggers once every 30s. Picnic Waffle has the same effects as Picnic Snack.",
+              "bb": {
+                "talent_2": 1,
+                "cd": 30
+              }
+            },
+            {
+              "level": 2,
+              "breakStage": 3,
+              "desc": "When an enemy is Staggered or triggers a Stagger Node, it drops 1 Picnic Waffle. Effect only triggers once every 20s. Picnic Waffle has the same effects as Picnic Snack.",
+              "bb": {
+                "talent_2": 1,
+                "cd": 20
+              }
+            }
+          ]
         }
       ],
       "potentials": [
@@ -3335,7 +3698,40 @@
             "ignore_fire_resist": -20,
             "ignore_fire_resist_duration": 20,
             "max_stack": 4
-          }
+          },
+          "maxLevel": 3,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 0,
+              "desc": "After the controlled operator's Final Strike or Finisher hits the enemy, Laevatain absorbs Heat Infliction from nearby enemies. Every stack of Heat Infliction absorbed gives Laevatain 1 stack of Melting Flame (max stacks: 4). After reaching 4 stacks, DMG dealt by Laevatain ignores 10 Heat Resistance of the enemy for 20s. Laevatain also absorbs Heat Infliction from enemies defeated nearby.",
+              "bb": {
+                "ignore_fire_resist": -10,
+                "ignore_fire_resist_duration": 20,
+                "max_stack": 4
+              }
+            },
+            {
+              "level": 2,
+              "breakStage": 1,
+              "desc": "After the controlled operator's Final Strike or Finisher hits the enemy, Laevatain absorbs Heat Infliction from nearby enemies. Every stack of Heat Infliction absorbed gives Laevatain 1 stack of Melting Flame (max stacks: 4). After reaching 4 stacks, DMG dealt by Laevatain ignores 15 Heat Resistance of the enemy for 20s. Laevatain also absorbs Heat Infliction from enemies defeated nearby.",
+              "bb": {
+                "ignore_fire_resist": -15,
+                "ignore_fire_resist_duration": 20,
+                "max_stack": 4
+              }
+            },
+            {
+              "level": 3,
+              "breakStage": 3,
+              "desc": "After the controlled operator's Final Strike or Finisher hits the enemy, Laevatain absorbs Heat Infliction from nearby enemies. Every stack of Heat Infliction absorbed gives Laevatain 1 stack of Melting Flame (max stacks: 4). After reaching 4 stacks, DMG dealt by Laevatain ignores 20 Heat Resistance of the enemy for 20s. Laevatain also absorbs Heat Infliction from enemies defeated nearby.",
+              "bb": {
+                "ignore_fire_resist": -20,
+                "ignore_fire_resist_duration": 20,
+                "max_stack": 4
+              }
+            }
+          ]
         },
         {
           "id": "chr_0016_laevat_talent_2_2",
@@ -3348,7 +3744,36 @@
             "duration": 8,
             "cd": 120,
             "shelter_real": 0.9
-          }
+          },
+          "maxLevel": 2,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 2,
+              "desc": "When HP drops below 40%, gain 90% Protection and restore 5% Max HP per second for 4s. This effect can only trigger once every 120s.",
+              "bb": {
+                "hp_threshold": 0.4,
+                "heal_max_hp": 0.05,
+                "shelter": 0.9,
+                "duration": 4,
+                "cd": 120,
+                "shelter_real": 0.9
+              }
+            },
+            {
+              "level": 2,
+              "breakStage": 3,
+              "desc": "When HP drops below 40%, gain 90% Protection and restore 5% Max HP per second for 8s. This effect can only trigger once every 120s.",
+              "bb": {
+                "hp_threshold": 0.4,
+                "heal_max_hp": 0.05,
+                "shelter": 0.9,
+                "duration": 8,
+                "cd": 120,
+                "shelter_real": 0.9
+              }
+            }
+          ]
         }
       ],
       "potentials": [
@@ -3677,7 +4102,28 @@
           "bb": {
             "crystal_up": 0.04,
             "duration": 15
-          }
+          },
+          "maxLevel": 2,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 1,
+              "desc": "After Last Rite consumes any Arts Infliction, she applies Cryo Susceptibility to the target with the effect of [Number of Arts Infliction stacks consumed × 2%] for 15s. This effect cannot stack.",
+              "bb": {
+                "crystal_up": 0.02,
+                "duration": 15
+              }
+            },
+            {
+              "level": 2,
+              "breakStage": 2,
+              "desc": "After Last Rite consumes any Arts Infliction, she applies Cryo Susceptibility to the target with the effect of [Number of Arts Infliction stacks consumed × 4%] for 15s. This effect cannot stack.",
+              "bb": {
+                "crystal_up": 0.04,
+                "duration": 15
+              }
+            }
+          ]
         },
         {
           "id": "chr_0026_lastrite_talent_2_2",
@@ -3686,7 +4132,28 @@
           "bb": {
             "talent_2": 1,
             "rate": 1.5
-          }
+          },
+          "maxLevel": 2,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 2,
+              "desc": "Ultimate Vigil Services improved: When the ultimate deals DMG to an enemy with Cryo Susceptibility, the effect of that Cryo Susceptibility is 1.2 times the original.",
+              "bb": {
+                "talent_2": 1,
+                "rate": 1.2
+              }
+            },
+            {
+              "level": 2,
+              "breakStage": 3,
+              "desc": "Ultimate Vigil Services improved: When the ultimate deals DMG to an enemy with Cryo Susceptibility, the effect of that Cryo Susceptibility is 1.5 times the original.",
+              "bb": {
+                "talent_2": 1,
+                "rate": 1.5
+              }
+            }
+          ]
         }
       ],
       "potentials": [
@@ -4020,7 +4487,26 @@
           "desc": "Every point of Intellect and Will further grants ATK +0.15%.",
           "bb": {
             "atk_up": 0.0015
-          }
+          },
+          "maxLevel": 2,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 1,
+              "desc": "Every point of Intellect and Will further grants ATK +0.10%.",
+              "bb": {
+                "atk_up": 0.001
+              }
+            },
+            {
+              "level": 2,
+              "breakStage": 2,
+              "desc": "Every point of Intellect and Will further grants ATK +0.15%.",
+              "bb": {
+                "atk_up": 0.0015
+              }
+            }
+          ]
         },
         {
           "id": "chr_0015_lifeng_talent_2_2",
@@ -4028,7 +4514,26 @@
           "desc": "Applying Knock Down also deals 100% ATK of Physical DMG.",
           "bb": {
             "atk_scale_talent2": 1
-          }
+          },
+          "maxLevel": 2,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 2,
+              "desc": "Applying Knock Down also deals 50% ATK of Physical DMG.",
+              "bb": {
+                "atk_scale_talent2": 0.5
+              }
+            },
+            {
+              "level": 2,
+              "breakStage": 3,
+              "desc": "Applying Knock Down also deals 100% ATK of Physical DMG.",
+              "bb": {
+                "atk_scale_talent2": 1
+              }
+            }
+          ]
         }
       ],
       "potentials": [
@@ -4458,7 +4963,32 @@
             "shelter": -0.2,
             "healtaken_rate": 0.2,
             "shelter_duration": 3
-          }
+          },
+          "maxLevel": 2,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 1,
+              "desc": "During Vocalist Stance or Cosmovoice Stance, operators within the area of effect (AOE) gain Treatment Received Bonus +10% and DMG Taken -10%. These effects persist for 3s after leaving the AOE.",
+              "bb": {
+                "talent_a": 1,
+                "shelter": -0.1,
+                "healtaken_rate": 0.1,
+                "shelter_duration": 3
+              }
+            },
+            {
+              "level": 2,
+              "breakStage": 2,
+              "desc": "During Vocalist Stance or Cosmovoice Stance, operators within the area of effect (AOE) gain Treatment Received Bonus +20% and DMG Taken -20%. These effects persist for 3s after leaving the AOE.",
+              "bb": {
+                "talent_a": 1,
+                "shelter": -0.2,
+                "healtaken_rate": 0.2,
+                "shelter_duration": 3
+              }
+            }
+          ]
         },
         {
           "id": "chr_0035_liino_talent_2_2",
@@ -4468,7 +4998,30 @@
             "talent_b": 1,
             "atb_return": 10,
             "atb_return_duration": 30
-          }
+          },
+          "maxLevel": 2,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 2,
+              "desc": "For 30s after casting Liino's combo skill Delightful Harmonics, casting a battle skill of an Electric or Nature operator returns 5 SP. This effect cannot stack and ends after triggering.",
+              "bb": {
+                "talent_b": 1,
+                "atb_return": 5,
+                "atb_return_duration": 30
+              }
+            },
+            {
+              "level": 2,
+              "breakStage": 3,
+              "desc": "For 30s after casting Liino's combo skill Delightful Harmonics, casting a battle skill of an Electric or Nature operator returns 10 SP. This effect cannot stack and ends after triggering.",
+              "bb": {
+                "talent_b": 1,
+                "atb_return": 10,
+                "atb_return_duration": 30
+              }
+            }
+          ]
         }
       ],
       "potentials": [
@@ -4847,7 +5400,28 @@
           "bb": {
             "talent": 1,
             "crushmultiadd_talent": 0.2
-          }
+          },
+          "maxLevel": 2,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 1,
+              "desc": "Battle skill move World Splitter improved: When hitting a target with Physical Susceptibility or Staggered, DMG Multiplier is increased to 1.1 times the original.",
+              "bb": {
+                "talent": 1,
+                "crushmultiadd_talent": 0.1
+              }
+            },
+            {
+              "level": 2,
+              "breakStage": 2,
+              "desc": "Battle skill move World Splitter improved: When hitting a target with Physical Susceptibility or Staggered, DMG Multiplier is increased to 1.2 times the original.",
+              "bb": {
+                "talent": 1,
+                "crushmultiadd_talent": 0.2
+              }
+            }
+          ]
         },
         {
           "id": "chr_0031_mifu_talent_2_2",
@@ -4858,7 +5432,32 @@
             "talent_shield_hppercent": 0.3,
             "talent_shield_duration": 10,
             "talent_shield_cd": 60
-          }
+          },
+          "maxLevel": 2,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 2,
+              "desc": "Combo skill improved: Casting the combo creates a shield with 15% Max HP and a duration of 10s. While the shield is active, Mi Fu becomes harder to interrupt. This effect can only trigger once every 60s.",
+              "bb": {
+                "talent": 1,
+                "talent_shield_hppercent": 0.15,
+                "talent_shield_duration": 10,
+                "talent_shield_cd": 60
+              }
+            },
+            {
+              "level": 2,
+              "breakStage": 3,
+              "desc": "Combo skill improved: Casting the combo creates a shield with 30% Max HP and a duration of 10s. While the shield is active, Mi Fu becomes harder to interrupt. This effect can only trigger once every 60s.",
+              "bb": {
+                "talent": 1,
+                "talent_shield_hppercent": 0.3,
+                "talent_shield_duration": 10,
+                "talent_shield_cd": 60
+              }
+            }
+          ]
         }
       ],
       "potentials": [
@@ -5233,7 +5832,34 @@
             "atk_up": 0.08,
             "physpell_up": 8,
             "max_stack_owner": 3
-          }
+          },
+          "maxLevel": 2,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 1,
+              "desc": "During battle, recovering 80 SP with his own skills grants Fervent Morale for 20s. Fervent Morale effects: ATK +4% and Arts Intensity +4. This effect can reach 3 stacks. Duration of each stack is counted separately.",
+              "bb": {
+                "atb_gain": 80,
+                "duration": 20,
+                "atk_up": 0.04,
+                "physpell_up": 4,
+                "max_stack_owner": 3
+              }
+            },
+            {
+              "level": 2,
+              "breakStage": 2,
+              "desc": "During battle, recovering 80 SP with his own skills grants Fervent Morale for 20s. Fervent Morale effects: ATK +8% and Arts Intensity +8. This effect can reach 3 stacks. Duration of each stack is counted separately.",
+              "bb": {
+                "atb_gain": 80,
+                "duration": 20,
+                "atk_up": 0.08,
+                "physpell_up": 8,
+                "max_stack_owner": 3
+              }
+            }
+          ]
         },
         {
           "id": "chr_0029_pograni_talent_2_2",
@@ -5241,7 +5867,26 @@
           "desc": "Ultimate Shieldguard Banner, Forward improved: Any operator triggering the ultimate's subsequent effects also gains Fervent Morale for 10s. Requires activation of talent: The Living Banner.",
           "bb": {
             "duration": 10
-          }
+          },
+          "maxLevel": 2,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 2,
+              "desc": "Ultimate Shieldguard Banner, Forward improved: Any operator triggering the ultimate's subsequent effects also gains Fervent Morale for 5s. Requires activation of talent: The Living Banner.",
+              "bb": {
+                "duration": 5
+              }
+            },
+            {
+              "level": 2,
+              "breakStage": 3,
+              "desc": "Ultimate Shieldguard Banner, Forward improved: Any operator triggering the ultimate's subsequent effects also gains Fervent Morale for 10s. Requires activation of talent: The Living Banner.",
+              "bb": {
+                "duration": 10
+              }
+            }
+          ]
         }
       ],
       "potentials": [
@@ -5636,7 +6281,32 @@
             "atk_scale_bleed": 0.3,
             "duration_bleed": 25,
             "damage_up": 0.12
-          }
+          },
+          "maxLevel": 2,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 1,
+              "desc": "Battle skill improved: After Wolven Ambrage deals DMG, Rossi applies Razor Clawmark to the target for 15s. This effect cannot stack. For the duration of Razor Clawmark, the target takes 25% ATK (Rossi's) of Physical DMG per second and suffers Physical DMG Taken and Heat DMG Taken +6%.",
+              "bb": {
+                "talent_1_1": 1,
+                "atk_scale_bleed": 0.25,
+                "duration_bleed": 15,
+                "damage_up": 0.06
+              }
+            },
+            {
+              "level": 2,
+              "breakStage": 2,
+              "desc": "Battle skill improved: After Wolven Ambrage deals DMG, Rossi applies Razor Clawmark to the target for 25s. This effect cannot stack. For the duration of Razor Clawmark, the target takes 30% ATK (Rossi's) of Physical DMG per second and suffers Physical DMG Taken and Heat DMG Taken +12%.",
+              "bb": {
+                "talent_1_2": 1,
+                "atk_scale_bleed": 0.3,
+                "duration_bleed": 25,
+                "damage_up": 0.12
+              }
+            }
+          ]
         },
         {
           "id": "chr_0028_wulfa_talent_2_2",
@@ -5648,7 +6318,34 @@
             "bleed_critical_damage_interval": 1,
             "heal_scale": 0.08,
             "talent2_burning_damage_scale": 1.5
-          }
+          },
+          "maxLevel": 2,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 2,
+              "desc": "When Rossi's skill deals Critical DMG to a Razor Clawmarked enemy, trigger another hit that deals 12% ATK (Rossi's) of Heat DMG and restores [Intellect × 0.04] HP to Rossi. If the target is also Combusted, then the aforementioned DMG and HP Restoration effects are increased to 1.5 times.",
+              "bb": {
+                "talent_2_1": 1,
+                "bleed_critical_damage_scale": 0.12,
+                "bleed_critical_damage_interval": 1,
+                "heal_scale": 0.04,
+                "talent2_burning_damage_scale": 1.5
+              }
+            },
+            {
+              "level": 2,
+              "breakStage": 3,
+              "desc": "When Rossi's skill deals Critical DMG to a Razor Clawmarked enemy, trigger another hit that deals 24% ATK (Rossi's) of Heat DMG and restores [Intellect × 0.08] HP to Rossi. If the target is also Combusted, then the aforementioned DMG and HP Restoration effects are increased to 1.5 times.",
+              "bb": {
+                "talent_2_2": 1,
+                "bleed_critical_damage_scale": 0.24,
+                "bleed_critical_damage_interval": 1,
+                "heal_scale": 0.08,
+                "talent2_burning_damage_scale": 1.5
+              }
+            }
+          ]
         }
       ],
       "potentials": [
@@ -6029,7 +6726,26 @@
           "desc": "Ultimate skill No One Spoils the Fun improved: After casting, Team Position 01 operator's combo skill cooldown length -20s.",
           "bb": {
             "coolDown": -20
-          }
+          },
+          "maxLevel": 2,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 1,
+              "desc": "Ultimate skill No One Spoils the Fun improved: After casting, Team Position 01 operator's combo skill cooldown length -10s.",
+              "bb": {
+                "coolDown": -10
+              }
+            },
+            {
+              "level": 2,
+              "breakStage": 2,
+              "desc": "Ultimate skill No One Spoils the Fun improved: After casting, Team Position 01 operator's combo skill cooldown length -20s.",
+              "bb": {
+                "coolDown": -20
+              }
+            }
+          ]
         },
         {
           "id": "chr_0036_jsspsi_talent_2_2",
@@ -6038,7 +6754,28 @@
           "bb": {
             "ratio_speed": 0.3,
             "duration_speedup": 5
-          }
+          },
+          "maxLevel": 2,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 2,
+              "desc": "When the Inksoul disappears, allied operators gain 15% Haste for 5s.",
+              "bb": {
+                "ratio_speed": 0.15,
+                "duration_speedup": 5
+              }
+            },
+            {
+              "level": 2,
+              "breakStage": 3,
+              "desc": "When the Inksoul disappears, allied operators gain 30% Haste for 5s.",
+              "bb": {
+                "ratio_speed": 0.3,
+                "duration_speedup": 5
+              }
+            }
+          ]
         }
       ],
       "potentials": [
@@ -6435,7 +7172,34 @@
             "ratio_speed": 0.2,
             "duration_talent1buff": 3,
             "range_talent1buff": 5
-          }
+          },
+          "maxLevel": 2,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 1,
+              "desc": "When within a 5-meter radius of a Whirlpool, allied operators gain 10% Haste while enemies suffer 20% Slow. These effects persist for 3s after leaving the area of effect.",
+              "bb": {
+                "talent1_speed": 1,
+                "ratio_speedreduction": 0.2,
+                "ratio_speed": 0.1,
+                "duration_talent1buff": 3,
+                "range_talent1buff": 5
+              }
+            },
+            {
+              "level": 2,
+              "breakStage": 2,
+              "desc": "When within a 5-meter radius of a Whirlpool, allied operators gain 20% Haste while enemies suffer 40% Slow. These effects persist for 3s after leaving the area of effect.",
+              "bb": {
+                "talent1_speed": 1,
+                "ratio_speedreduction": 0.4,
+                "ratio_speed": 0.2,
+                "duration_talent1buff": 3,
+                "range_talent1buff": 5
+              }
+            }
+          ]
         },
         {
           "id": "chr_0027_tangtang_talent_2_2",
@@ -6444,7 +7208,28 @@
           "bb": {
             "talent2": 1,
             "dmg_up_water_ult": 0.6
-          }
+          },
+          "maxLevel": 2,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 2,
+              "desc": "During OLDEN STARE, performing a dive attack with the controlled operator ends its evolution early and creates a Waterspout. All nearby Whirlpools are also consumed and converted into additional Waterspouts. Waterspouts created this way have the same effects as those created by the battle skill IMA WAVERIDAAH! and gain DMG Dealt +40%.",
+              "bb": {
+                "talent2": 1,
+                "dmg_up_water_ult": 0.4
+              }
+            },
+            {
+              "level": 2,
+              "breakStage": 3,
+              "desc": "During OLDEN STARE, performing a dive attack with the controlled operator ends its evolution early and creates a Waterspout. All nearby Whirlpools are also consumed and converted into additional Waterspouts. Waterspouts created this way have the same effects as those created by the battle skill IMA WAVERIDAAH! and gain DMG Dealt +60%.",
+              "bb": {
+                "talent2": 1,
+                "dmg_up_water_ult": 0.6
+              }
+            }
+          ]
         }
       ],
       "potentials": [
@@ -6935,7 +7720,40 @@
             "arrow_recover_time": 3,
             "energy_enterfight": 4,
             "atk_scale_enhence": 1.6
-          }
+          },
+          "maxLevel": 3,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 0,
+              "desc": "Whenever a Nature Burst is triggered on an enemy, Typhoeus gains 1 Sign. DMG dealt by attacks empowered by consuming Hunting Arrows is increased to 1.2 times the original. When entering battle, Typhoeus immediately gains 1 Sign(s). Typhoeus can have up to 4 Hunting Arrows and 8 Signs. If Nature Burst is simultaneously triggered on multiple enemies, this only counts as one instance of Nature Burst when tallying the Signs gained by Typhoeus.",
+              "bb": {
+                "arrow_recover_time": 3,
+                "energy_enterfight": 1,
+                "atk_scale_enhence": 1.2
+              }
+            },
+            {
+              "level": 2,
+              "breakStage": 1,
+              "desc": "Whenever a Nature Burst is triggered on an enemy, Typhoeus gains 1 Sign. DMG dealt by attacks empowered by consuming Hunting Arrows is increased to 1.4 times the original. When entering battle, Typhoeus immediately gains 2 Sign(s). Typhoeus can have up to 4 Hunting Arrows and 8 Signs. If Nature Burst is simultaneously triggered on multiple enemies, this only counts as one instance of Nature Burst when tallying the Signs gained by Typhoeus.",
+              "bb": {
+                "arrow_recover_time": 3,
+                "energy_enterfight": 2,
+                "atk_scale_enhence": 1.4
+              }
+            },
+            {
+              "level": 3,
+              "breakStage": 3,
+              "desc": "Whenever a Nature Burst is triggered on an enemy, Typhoeus gains 1 Sign. DMG dealt by attacks empowered by consuming Hunting Arrows is increased to 1.6 times the original. When entering battle, Typhoeus immediately gains 4 Sign(s). Typhoeus can have up to 4 Hunting Arrows and 8 Signs. If Nature Burst is simultaneously triggered on multiple enemies, this only counts as one instance of Nature Burst when tallying the Signs gained by Typhoeus.",
+              "bb": {
+                "arrow_recover_time": 3,
+                "energy_enterfight": 4,
+                "atk_scale_enhence": 1.6
+              }
+            }
+          ]
         },
         {
           "id": "chr_0034_typhoea_talent_2_2",
@@ -6944,7 +7762,28 @@
           "bb": {
             "damage_resist": 0.3,
             "sheild_cd": 18
-          }
+          },
+          "maxLevel": 2,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 2,
+              "desc": "When Hovering, Typhoeus activates a Protective Barrier that reduces her DMG Taken by 15% and makes her harder to interrupt while it is active. The Protective Barrier is shattered when Typhoeus takes DMG, and cannot be activated again for 30s afterwards.",
+              "bb": {
+                "damage_resist": 0.15,
+                "sheild_cd": 30
+              }
+            },
+            {
+              "level": 2,
+              "breakStage": 3,
+              "desc": "When Hovering, Typhoeus activates a Protective Barrier that reduces her DMG Taken by 30% and makes her harder to interrupt while it is active. The Protective Barrier is shattered when Typhoeus takes DMG, and cannot be activated again for 18s afterwards.",
+              "bb": {
+                "damage_resist": 0.3,
+                "sheild_cd": 18
+              }
+            }
+          ]
         }
       ],
       "potentials": [
@@ -7379,7 +8218,26 @@
           "desc": "Battle skill Brr-Brr-Bomb β improved: After applying Solidification, the next basic attack directly becomes a Final Strike with DMG Dealt +50%.",
           "bb": {
             "dmg_up": 0.5
-          }
+          },
+          "maxLevel": 2,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 1,
+              "desc": "Battle skill Brr-Brr-Bomb β improved: After applying Solidification, the next basic attack performed becomes a Final Strike.",
+              "bb": {
+                "dmg_up": 0
+              }
+            },
+            {
+              "level": 2,
+              "breakStage": 2,
+              "desc": "Battle skill Brr-Brr-Bomb β improved: After applying Solidification, the next basic attack directly becomes a Final Strike with DMG Dealt +50%.",
+              "bb": {
+                "dmg_up": 0.5
+              }
+            }
+          ]
         },
         {
           "id": "chr_0017_yvonne_talent_2_2",
@@ -7388,7 +8246,28 @@
           "bb": {
             "inflict_up": 0.2,
             "status_up": 0.4
-          }
+          },
+          "maxLevel": 2,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 2,
+              "desc": "Against enemies with active Cryo Infliction, gains Critical DMG Dealt +10%. Effect is doubled against enemies with Solidification.",
+              "bb": {
+                "inflict_up": 0.1,
+                "status_up": 0.2
+              }
+            },
+            {
+              "level": 2,
+              "breakStage": 3,
+              "desc": "Against enemies with active Cryo Infliction, gains Critical DMG Dealt +20%. Effect is doubled against enemies with Solidification.",
+              "bb": {
+                "inflict_up": 0.2,
+                "status_up": 0.4
+              }
+            }
+          ]
         }
       ],
       "potentials": [
@@ -7823,7 +8702,30 @@
             "enhance_rate": 0.02,
             "duration": 5,
             "base_rate": 0.18
-          }
+          },
+          "maxLevel": 2,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 1,
+              "desc": "Battle skill Mantra of Sundering improved: Casting the battle skill grants Zhuang Fangyi 9% Electric Amp for 5s. Scoring hits with the battle skill's Thunder Strike increases this effect by +1%. Every casting of the battle skill Mantra of Sundering again resets this Electric Amp effect.",
+              "bb": {
+                "enhance_rate": 0.01,
+                "duration": 5,
+                "base_rate": 0.09
+              }
+            },
+            {
+              "level": 2,
+              "breakStage": 2,
+              "desc": "Battle skill Mantra of Sundering improved: Casting the battle skill grants Zhuang Fangyi 18% Electric Amp for 5s. Scoring hits with the battle skill's Thunder Strike increases this effect by +2%. Every casting of the battle skill Mantra of Sundering again resets this Electric Amp effect.",
+              "bb": {
+                "enhance_rate": 0.02,
+                "duration": 5,
+                "base_rate": 0.18
+              }
+            }
+          ]
         },
         {
           "id": "chr_0030_zhuangfy_talent_2_2",
@@ -7834,7 +8736,32 @@
             "sword_rate": 0.01,
             "heal": 0.18,
             "duration": 99
-          }
+          },
+          "maxLevel": 2,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 2,
+              "desc": "Gains a 9% chance of immunity against DMG taken, with each Sunderblade nearby increasing this chance by +1%. After DMG Immunity is triggered, Zhuang Fangyi is also restored for 9% Max HP. The HP restoration effect can only trigger once every 99s.",
+              "bb": {
+                "base_rate": 0.09,
+                "sword_rate": 0.01,
+                "heal": 0.09,
+                "duration": 99
+              }
+            },
+            {
+              "level": 2,
+              "breakStage": 3,
+              "desc": "Gains a 9% chance of immunity against DMG taken, with each Sunderblade nearby increasing this chance by +1%. After DMG Immunity is triggered, Zhuang Fangyi is also restored for 18% Max HP. The HP restoration effect can only trigger once every 99s.",
+              "bb": {
+                "base_rate": 0.09,
+                "sword_rate": 0.01,
+                "heal": 0.18,
+                "duration": 99
+              }
+            }
+          ]
         }
       ],
       "potentials": [
@@ -8190,7 +9117,28 @@
           "bb": {
             "usp": 4,
             "usp_self": 8
-          }
+          },
+          "maxLevel": 2,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 1,
+              "desc": "After Solidification or Originium Crystals are applied to a nearby enemy, Alesh gains 3 Ultimate Energy. If the said Solidification is applied by Alesh, he gains an additional 6 Ultimate Energy. This effect can only trigger once every 3s.",
+              "bb": {
+                "usp": 3,
+                "usp_self": 6
+              }
+            },
+            {
+              "level": 2,
+              "breakStage": 2,
+              "desc": "After Solidification or Originium Crystals are applied to a nearby enemy, Alesh gains 4 Ultimate Energy. If the said Solidification is applied by Alesh, he gains an additional 8 Ultimate Energy. This effect can only trigger once every 3s.",
+              "bb": {
+                "usp": 4,
+                "usp_self": 8
+              }
+            }
+          ]
         },
         {
           "id": "chr_0024_deepfin_talent_2_2",
@@ -8200,7 +9148,30 @@
             "prob_add": 0.005,
             "prob_max": 0.3,
             "rate": 10
-          }
+          },
+          "maxLevel": 2,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 2,
+              "desc": "Combo skill Auger Angling improved: Every 10 Intellect grants Rare Fin catching chance +0.2% (max: +30%).",
+              "bb": {
+                "prob_add": 0.002,
+                "prob_max": 0.3,
+                "rate": 10
+              }
+            },
+            {
+              "level": 2,
+              "breakStage": 3,
+              "desc": "Combo skill Auger Angling improved: Every 10 Intellect grants Rare Fin catching chance +0.5% (max: +30%).",
+              "bb": {
+                "prob_add": 0.005,
+                "prob_max": 0.3,
+                "rate": 10
+              }
+            }
+          ]
         }
       ],
       "potentials": [
@@ -8543,7 +9514,32 @@
             "duration": 15,
             "pulse_up": 0.0008,
             "count": 3
-          }
+          },
+          "maxLevel": 2,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 1,
+              "desc": "Battle skill Tempestuous Arc improved: Triggering the additional effect 3 time(s) grants the team Electric DMG Dealt +0.05% for every point of Arclight's Intellect. This effect has a 15s duration and cannot stack.",
+              "bb": {
+                "talent_1": 1,
+                "duration": 15,
+                "pulse_up": 0.0005,
+                "count": 3
+              }
+            },
+            {
+              "level": 2,
+              "breakStage": 2,
+              "desc": "Battle skill Tempestuous Arc improved: Triggering the additional effect 3 time(s) grants the team Electric DMG Dealt +0.08% for every point of Arclight's Intellect. This effect has a 15s duration and cannot stack.",
+              "bb": {
+                "talent_1": 1,
+                "duration": 15,
+                "pulse_up": 0.0008,
+                "count": 3
+              }
+            }
+          ]
         },
         {
           "id": "chr_0007_ikut_talent_2_2",
@@ -8551,7 +9547,26 @@
           "desc": "50% chance to ignore an Arts Infliction applied on her.",
           "bb": {
             "prob": 0.5
-          }
+          },
+          "maxLevel": 2,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 2,
+              "desc": "30% chance to ignore an Arts Infliction applied on her.",
+              "bb": {
+                "prob": 0.3
+              }
+            },
+            {
+              "level": 2,
+              "breakStage": 3,
+              "desc": "50% chance to ignore an Arts Infliction applied on her.",
+              "bb": {
+                "prob": 0.5
+              }
+            }
+          ]
         }
       ],
       "potentials": [
@@ -8887,7 +9902,26 @@
           "desc": "After a thrown or returning Thunderlance or Thunderlance EX hits the enemy, Avywenna gains 4 Ultimate Energy.",
           "bb": {
             "talent0_usp": 4
-          }
+          },
+          "maxLevel": 2,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 1,
+              "desc": "After a thrown or returning Thunderlance or Thunderlance EX hits the enemy, Avywenna gains 3 Ultimate Energy.",
+              "bb": {
+                "talent0_usp": 3
+              }
+            },
+            {
+              "level": 2,
+              "breakStage": 2,
+              "desc": "After a thrown or returning Thunderlance or Thunderlance EX hits the enemy, Avywenna gains 4 Ultimate Energy.",
+              "bb": {
+                "talent0_usp": 4
+              }
+            }
+          ]
         },
         {
           "id": "chr_0012_avywen_talent_2_2",
@@ -8896,7 +9930,28 @@
           "bb": {
             "pulse_vul_rate": 0.1,
             "pulse_vul_duration": 10
-          }
+          },
+          "maxLevel": 2,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 2,
+              "desc": "Ultimate Thunderlance: Final Shock improved: Also applies 6% Electric Susceptibility for 10s to enemies it hits.",
+              "bb": {
+                "pulse_vul_rate": 0.06,
+                "pulse_vul_duration": 10
+              }
+            },
+            {
+              "level": 2,
+              "breakStage": 3,
+              "desc": "Ultimate Thunderlance: Final Shock improved: Also applies 10% Electric Susceptibility for 10s to enemies it hits.",
+              "bb": {
+                "pulse_vul_rate": 0.1,
+                "pulse_vul_duration": 10
+              }
+            }
+          ]
         }
       ],
       "potentials": [
@@ -9227,7 +10282,30 @@
             "atk": 0.08,
             "duration": 10,
             "max_stack": 5
-          }
+          },
+          "maxLevel": 2,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 1,
+              "desc": "After hitting an enemy with skills, Chen gains ATK +4% for 10s. This effect can reach 5 stacks.",
+              "bb": {
+                "atk": 0.04,
+                "duration": 10,
+                "max_stack": 5
+              }
+            },
+            {
+              "level": 2,
+              "breakStage": 2,
+              "desc": "After hitting an enemy with skills, Chen gains ATK +8% for 10s. This effect can reach 5 stacks.",
+              "bb": {
+                "atk": 0.08,
+                "duration": 10,
+                "max_stack": 5
+              }
+            }
+          ]
         },
         {
           "id": "chr_0005_chen_talent_2_2",
@@ -9235,7 +10313,26 @@
           "desc": "Interrupting the enemy's charge up deals another 10 Stagger.",
           "bb": {
             "poise": 10
-          }
+          },
+          "maxLevel": 2,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 2,
+              "desc": "Interrupting the enemy's charge up deals another 5 Stagger.",
+              "bb": {
+                "poise": 5
+              }
+            },
+            {
+              "level": 2,
+              "breakStage": 3,
+              "desc": "Interrupting the enemy's charge up deals another 10 Stagger.",
+              "bb": {
+                "poise": 10
+              }
+            }
+          ]
         }
       ],
       "potentials": [
@@ -9556,7 +10653,30 @@
             "dmg_up": 0.06,
             "stack": 4,
             "duration": 10
-          }
+          },
+          "maxLevel": 2,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 1,
+              "desc": "After consuming 1 Vulnerability stack, Da Pan gains Physical DMG Dealt +4% for 10s. This effect can reach 4 stacks.",
+              "bb": {
+                "dmg_up": 0.04,
+                "stack": 4,
+                "duration": 10
+              }
+            },
+            {
+              "level": 2,
+              "breakStage": 2,
+              "desc": "After consuming 1 Vulnerability stack, Da Pan gains Physical DMG Dealt +6% for 10s. This effect can reach 4 stacks.",
+              "bb": {
+                "dmg_up": 0.06,
+                "stack": 4,
+                "duration": 10
+              }
+            }
+          ]
         },
         {
           "id": "chr_0018_dapan_talent_2_2",
@@ -9567,7 +10687,32 @@
             "talent_1_stack": 2,
             "talent_1_duration": 20,
             "talent_1_cd_reduce": 0.4
-          }
+          },
+          "maxLevel": 2,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 2,
+              "desc": "Ultimate CHOP 'N DUNK! improved: For every enemy hit by the final sequence of the ultimate, gains 1 stack of Prep Ingredients for 20s (max stacks: 1). When Prep Ingredients is active, hitting an enemy with combo skills immediately shortens cooldown by 40% and consumes 1 stack of Prep Ingredients.",
+              "bb": {
+                "talent_1": 1,
+                "talent_1_stack": 1,
+                "talent_1_duration": 20,
+                "talent_1_cd_reduce": 0.4
+              }
+            },
+            {
+              "level": 2,
+              "breakStage": 3,
+              "desc": "Ultimate CHOP 'N DUNK! improved: For every enemy hit by the final sequence of the ultimate, gains 1 stack of Prep Ingredients for 20s (max stacks: 2). When Prep Ingredients is active, hitting an enemy with combo skills immediately shortens cooldown by 40% and consumes 1 stack of Prep Ingredients.",
+              "bb": {
+                "talent_1": 1,
+                "talent_1_stack": 2,
+                "talent_1_duration": 20,
+                "talent_1_cd_reduce": 0.4
+              }
+            }
+          ]
         }
       ],
       "potentials": [
@@ -9950,7 +11095,28 @@
           "bb": {
             "DashRecover_scale": 0.25,
             "DashRecover_scale2": 0.25
-          }
+          },
+          "maxLevel": 2,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 1,
+              "desc": "Entering the Temp DEF-Zone and Armed DEF-Zone grants the controlled operator an additional Stamina Regeneration +10%.",
+              "bb": {
+                "DashRecover_scale": 0.1,
+                "DashRecover_scale2": 0.1
+              }
+            },
+            {
+              "level": 2,
+              "breakStage": 2,
+              "desc": "Entering the Temp DEF-Zone and Armed DEF-Zone grants the controlled operator an additional Stamina Regeneration +25%.",
+              "bb": {
+                "DashRecover_scale": 0.25,
+                "DashRecover_scale2": 0.25
+              }
+            }
+          ]
         },
         {
           "id": "chr_0039_mimino_talent_2_2",
@@ -9960,7 +11126,30 @@
             "Shelter_scale": 0.08,
             "Shelter_scale2": 0.08,
             "delaytime": 1
-          }
+          },
+          "maxLevel": 2,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 2,
+              "desc": "Temp DEF-Zone and Armed DEF-Zone grant Protection with +5% bonus. After an operator leaves the Temp DEF-Zone or Armed DEF-Zone, DEF-Zone effects will persist for 0.5s.",
+              "bb": {
+                "Shelter_scale": 0.05,
+                "Shelter_scale2": 0.05,
+                "delaytime": 0.5
+              }
+            },
+            {
+              "level": 2,
+              "breakStage": 3,
+              "desc": "Temp DEF-Zone and Armed DEF-Zone grant Protection with +8% bonus. After an operator leaves the Temp DEF-Zone or Armed DEF-Zone, DEF-Zone effects will persist for 1s.",
+              "bb": {
+                "Shelter_scale": 0.08,
+                "Shelter_scale2": 0.08,
+                "delaytime": 1
+              }
+            }
+          ]
         }
       ],
       "potentials": [
@@ -10276,7 +11465,26 @@
           "desc": "DMG Dealt +30% to Staggered enemies.",
           "bb": {
             "dmg": 0.3
-          }
+          },
+          "maxLevel": 2,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 1,
+              "desc": "DMG Dealt +20% to Staggered enemies.",
+              "bb": {
+                "dmg": 0.2
+              }
+            },
+            {
+              "level": 2,
+              "breakStage": 2,
+              "desc": "DMG Dealt +30% to Staggered enemies.",
+              "bb": {
+                "dmg": 0.3
+              }
+            }
+          ]
         },
         {
           "id": "chr_0004_pelica_talent_2_1",
@@ -10284,7 +11492,18 @@
           "desc": "Combo skill Instant Protocol: Chain improved: When hitting a Vulnerable enemy, the hit chains 1 more time.",
           "bb": {
             "talent2": 1
-          }
+          },
+          "maxLevel": 1,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 3,
+              "desc": "Combo skill Instant Protocol: Chain improved: When hitting a Vulnerable enemy, the hit chains 1 more time.",
+              "bb": {
+                "talent2": 1
+              }
+            }
+          ]
         }
       ],
       "potentials": [
@@ -10639,7 +11858,30 @@
             "talent_1_usp": 10,
             "talent1_prob_up": 0.1,
             "talent_1_stack": 3
-          }
+          },
+          "maxLevel": 2,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 1,
+              "desc": "Battle skill I'M NOT SLEEPING! improved: After successfully blocking an enemy attack for the first time, the skill gives 6 additional Ultimate Energy. Chance for Ambassador's Special of the next ultimate NAUGHTY IS BANNED! is increased by 10%. This effect can reach 3 stacks.",
+              "bb": {
+                "talent_1_usp": 6,
+                "talent1_prob_up": 0.1,
+                "talent_1_stack": 3
+              }
+            },
+            {
+              "level": 2,
+              "breakStage": 2,
+              "desc": "Battle skill I'M NOT SLEEPING! improved: After successfully blocking an enemy attack for the first time, the skill gives 10 additional Ultimate Energy. Chance for Ambassador's Special of the next ultimate NAUGHTY IS BANNED! is increased by 10%. This effect can reach 3 stacks.",
+              "bb": {
+                "talent_1_usp": 10,
+                "talent1_prob_up": 0.1,
+                "talent_1_stack": 3
+              }
+            }
+          ]
         },
         {
           "id": "chr_0038_purrche_talent_2_2",
@@ -10648,7 +11890,28 @@
           "bb": {
             "dmg_down": 0.5,
             "cd": 90
-          }
+          },
+          "maxLevel": 2,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 2,
+              "desc": "When deployed in battle, all Max HP operators in the team take 50% less DMG from the next hit taken. For each operator, this effect can only trigger once every 180s.",
+              "bb": {
+                "dmg_down": 0.5,
+                "cd": 180
+              }
+            },
+            {
+              "level": 2,
+              "breakStage": 3,
+              "desc": "When deployed in battle, all Max HP operators in the team take 50% less DMG from the next hit taken. For each operator, this effect can only trigger once every 90s.",
+              "bb": {
+                "dmg_down": 0.5,
+                "cd": 90
+              }
+            }
+          ]
         }
       ],
       "potentials": [
@@ -10965,7 +12228,28 @@
           "bb": {
             "heal_up": 0.25,
             "rate": 0.55
-          }
+          },
+          "maxLevel": 2,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 1,
+              "desc": "Treatment Effect +15% for targets of 45% HP or below.",
+              "bb": {
+                "heal_up": 0.15,
+                "rate": 0.45
+              }
+            },
+            {
+              "level": 2,
+              "breakStage": 2,
+              "desc": "Treatment Effect +25% for targets of 55% HP or below.",
+              "bb": {
+                "heal_up": 0.25,
+                "rate": 0.55
+              }
+            }
+          ]
         },
         {
           "id": "chr_0014_aurora_talent_2_2",
@@ -10973,7 +12257,26 @@
           "desc": "Battle skill Saturated Defense improved: After successfully retaliating an enemy attack, Snowshine gains another 10 Ultimate Energy.",
           "bb": {
             "talent_2_sup": 10
-          }
+          },
+          "maxLevel": 2,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 2,
+              "desc": "Battle skill Saturated Defense improved: After successfully retaliating an enemy attack, Snowshine gains another 6 Ultimate Energy.",
+              "bb": {
+                "talent_2_sup": 6
+              }
+            },
+            {
+              "level": 2,
+              "breakStage": 3,
+              "desc": "Battle skill Saturated Defense improved: After successfully retaliating an enemy attack, Snowshine gains another 10 Ultimate Energy.",
+              "bb": {
+                "talent_2_sup": 10
+              }
+            }
+          ]
         }
       ],
       "potentials": [
@@ -11300,7 +12603,28 @@
           "bb": {
             "add": 0.3,
             "duration": 10
-          }
+          },
+          "maxLevel": 2,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 1,
+              "desc": "Whenever Wulfgard applies Combustion, he gains Scorching Fangs for 10s. This effect cannot stack. Scorching Fangs: While active, Wulfgard gains Heat DMG Dealt +20%.",
+              "bb": {
+                "add": 0.2,
+                "duration": 10
+              }
+            },
+            {
+              "level": 2,
+              "breakStage": 2,
+              "desc": "Whenever Wulfgard applies Combustion, he gains Scorching Fangs for 10s. This effect cannot stack. Scorching Fangs: While active, Wulfgard gains Heat DMG Dealt +30%.",
+              "bb": {
+                "add": 0.3,
+                "duration": 10
+              }
+            }
+          ]
         },
         {
           "id": "chr_0006_wolfgd_talent_2_2",
@@ -11309,7 +12633,28 @@
           "bb": {
             "returnskillpower": 10,
             "talent2": 1
-          }
+          },
+          "maxLevel": 2,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 2,
+              "desc": "Whenever the battle skill Thermite Tracers successfully consumes an Arts Reaction, return 5 SP.",
+              "bb": {
+                "returnskillpower": 5,
+                "talent2": 1
+              }
+            },
+            {
+              "level": 2,
+              "breakStage": 3,
+              "desc": "Whenever the battle skill Thermite Tracers successfully consumes an Arts Reaction, return 10 SP.",
+              "bb": {
+                "returnskillpower": 10,
+                "talent2": 1
+              }
+            }
+          ]
         }
       ],
       "potentials": [
@@ -11650,7 +12995,30 @@
             "exist_talent_1": 1,
             "cryst_up": 0.1,
             "duration": 5
-          }
+          },
+          "maxLevel": 2,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 1,
+              "desc": "Combo skill Stress Testing improved: Hitting an enemy with Cryo Infliction or Solidification also causes the enemy to suffer Cryo DMG Taken +7% for 5s. This effect cannot stack.",
+              "bb": {
+                "exist_talent_1": 1,
+                "cryst_up": 0.07,
+                "duration": 5
+              }
+            },
+            {
+              "level": 2,
+              "breakStage": 2,
+              "desc": "Combo skill Stress Testing improved: Hitting an enemy with Cryo Infliction or Solidification also causes the enemy to suffer Cryo DMG Taken +10% for 5s. This effect cannot stack.",
+              "bb": {
+                "exist_talent_1": 1,
+                "cryst_up": 0.1,
+                "duration": 5
+              }
+            }
+          ]
         },
         {
           "id": "chr_0011_seraph_talent_2_1",
@@ -11658,7 +13026,18 @@
           "desc": "Ultimate Stack Overflow improved: The ultimate also dispels Cryo Infliction and Solidification from the entire team.",
           "bb": {
             "exist_talent_2": 1
-          }
+          },
+          "maxLevel": 1,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 3,
+              "desc": "Ultimate Stack Overflow improved: The ultimate also dispels Cryo Infliction and Solidification from the entire team.",
+              "bb": {
+                "exist_talent_2": 1
+              }
+            }
+          ]
         }
       ],
       "potentials": [
@@ -11977,7 +13356,30 @@
             "sub_ratio": 0.015,
             "max_ratio": 0.75,
             "rate": 10
-          }
+          },
+          "maxLevel": 2,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 1,
+              "desc": "Combo skill Flash and Dash improved: For every 10 points of Intellect, SP Recovery +1.0% (max: 50%).",
+              "bb": {
+                "sub_ratio": 0.01,
+                "max_ratio": 0.5,
+                "rate": 10
+              }
+            },
+            {
+              "level": 2,
+              "breakStage": 2,
+              "desc": "Combo skill Flash and Dash improved: For every 10 points of Intellect, SP Recovery +1.5% (max: 75%).",
+              "bb": {
+                "sub_ratio": 0.015,
+                "max_ratio": 0.75,
+                "rate": 10
+              }
+            }
+          ]
         },
         {
           "id": "chr_0019_karin_talent_2_1",
@@ -11986,7 +13388,19 @@
           "bb": {
             "combo": 1,
             "imbue_scale": 0.2
-          }
+          },
+          "maxLevel": 1,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 3,
+              "desc": "Ultimate SQUAD! ON ME! improved: When ultimate is active, grants a Link buff.",
+              "bb": {
+                "combo": 1,
+                "imbue_scale": 0.2
+              }
+            }
+          ]
         }
       ],
       "potentials": [
@@ -12298,7 +13712,30 @@
             "healvalue": 108,
             "cd": 30,
             "multiplier": 0.9
-          }
+          },
+          "maxLevel": 2,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 1,
+              "desc": "After an Amped teammate's skill deals DMG, Antal restores the said teammate's HP by [72 + Strength×0.6]. This HP restoring effect triggers 1 time every 30s for each operator.",
+              "bb": {
+                "healvalue": 72,
+                "cd": 30,
+                "multiplier": 0.6
+              }
+            },
+            {
+              "level": 2,
+              "breakStage": 2,
+              "desc": "After an Amped teammate's skill deals DMG, Antal restores the said teammate's HP by [108 + Strength×0.9]. This HP restoring effect triggers 1 time every 30s for each operator.",
+              "bb": {
+                "healvalue": 108,
+                "cd": 30,
+                "multiplier": 0.9
+              }
+            }
+          ]
         },
         {
           "id": "chr_0023_antal_talent_2_2",
@@ -12308,7 +13745,30 @@
             "healvalue": 45,
             "probability": 0.3,
             "heal_scale": 0.38
-          }
+          },
+          "maxLevel": 2,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 2,
+              "desc": "Gains 30% chance of Physical DMG immunity and restores HP of self by [27 + Strength×0.23].",
+              "bb": {
+                "healvalue": 27,
+                "probability": 0.3,
+                "heal_scale": 0.23
+              }
+            },
+            {
+              "level": 2,
+              "breakStage": 3,
+              "desc": "Gains 30% chance of Physical DMG immunity and restores HP of self by [45 + Strength×0.38].",
+              "bb": {
+                "healvalue": 45,
+                "probability": 0.3,
+                "heal_scale": 0.38
+              }
+            }
+          ]
         }
       ],
       "potentials": [
@@ -12640,7 +14100,26 @@
           "desc": "For every 10 Will, DEF +1.2.",
           "bb": {
             "rate": 1.2
-          }
+          },
+          "maxLevel": 2,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 1,
+              "desc": "For every 10 Will, DEF +1.",
+              "bb": {
+                "rate": 1
+              }
+            },
+            {
+              "level": 2,
+              "breakStage": 2,
+              "desc": "For every 10 Will, DEF +1.2.",
+              "bb": {
+                "rate": 1.2
+              }
+            }
+          ]
         },
         {
           "id": "chr_0020_meurs_talent_2_2",
@@ -12649,7 +14128,28 @@
           "bb": {
             "talent_1": 2,
             "atk_scale_shockwave": 0.45
-          }
+          },
+          "maxLevel": 2,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 2,
+              "desc": "Ultimate Textbook Assault improved: Final hit creates 2 shockwave(s), each dealing 30% ATK of Physical DMG.",
+              "bb": {
+                "talent_1": 1,
+                "atk_scale_shockwave": 0.3
+              }
+            },
+            {
+              "level": 2,
+              "breakStage": 3,
+              "desc": "Ultimate Textbook Assault improved: Final hit creates 3 shockwave(s), each dealing 45% ATK of Physical DMG.",
+              "bb": {
+                "talent_1": 2,
+                "atk_scale_shockwave": 0.45
+              }
+            }
+          ]
         }
       ],
       "potentials": [
@@ -12962,7 +14462,26 @@
           "desc": "When triggering Shatter, the next battle skill Onomatopoeia cast returns 15 SP. This effect cannot stack.",
           "bb": {
             "atb": 15
-          }
+          },
+          "maxLevel": 2,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 1,
+              "desc": "When triggering Shatter, the next battle skill Onomatopoeia cast returns 7.5 SP. This effect cannot stack.",
+              "bb": {
+                "atb": 7.5
+              }
+            },
+            {
+              "level": 2,
+              "breakStage": 2,
+              "desc": "When triggering Shatter, the next battle skill Onomatopoeia cast returns 15 SP. This effect cannot stack.",
+              "bb": {
+                "atb": 15
+              }
+            }
+          ]
         },
         {
           "id": "chr_0021_whiten_talent_2_2",
@@ -12970,7 +14489,26 @@
           "desc": "Ignores Cryo Infliction and takes -20% Cryo DMG.",
           "bb": {
             "dmg_down": -0.2
-          }
+          },
+          "maxLevel": 2,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 2,
+              "desc": "Ignores Cryo Infliction and takes -10% Cryo DMG.",
+              "bb": {
+                "dmg_down": -0.1
+              }
+            },
+            {
+              "level": 2,
+              "breakStage": 3,
+              "desc": "Ignores Cryo Infliction and takes -20% Cryo DMG.",
+              "bb": {
+                "dmg_down": -0.2
+              }
+            }
+          ]
         }
       ],
       "potentials": [
@@ -13320,7 +14858,26 @@
           "desc": "Fluorite gains DMG Dealt +20% against Slowed targets.",
           "bb": {
             "dmg_up": 0.2
-          }
+          },
+          "maxLevel": 2,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 1,
+              "desc": "Fluorite gains DMG Dealt +10% against Slowed targets.",
+              "bb": {
+                "dmg_up": 0.1
+              }
+            },
+            {
+              "level": 2,
+              "breakStage": 2,
+              "desc": "Fluorite gains DMG Dealt +20% against Slowed targets.",
+              "bb": {
+                "dmg_up": 0.2
+              }
+            }
+          ]
         },
         {
           "id": "chr_0022_bounda_talent_2_2",
@@ -13330,7 +14887,30 @@
             "atk_up": 0.2,
             "probability": 0.2,
             "duration": 10
-          }
+          },
+          "maxLevel": 2,
+          "tiers": [
+            {
+              "level": 1,
+              "breakStage": 2,
+              "desc": "Grants 20% chance of Arts DMG immunity and grants Fluorite ATK +10% for 10s. This effect cannot stack.",
+              "bb": {
+                "atk_up": 0.1,
+                "probability": 0.2,
+                "duration": 10
+              }
+            },
+            {
+              "level": 2,
+              "breakStage": 3,
+              "desc": "Grants 20% chance of Arts DMG immunity and grants Fluorite ATK +20% for 10s. This effect cannot stack.",
+              "bb": {
+                "atk_up": 0.2,
+                "probability": 0.2,
+                "duration": 10
+              }
+            }
+          ]
         }
       ],
       "potentials": [

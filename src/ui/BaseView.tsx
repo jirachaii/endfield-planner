@@ -1,12 +1,11 @@
 import { useMemo, useState } from 'react';
 import {
-  Check,
   Clock,
   Heart,
   Layers,
   MapPin,
-  Plus,
   ShieldCheck,
+  SlidersHorizontal,
   Sparkles,
   Wrench,
   X,
@@ -37,7 +36,10 @@ import type {
   ReceptionTarget,
 } from '../types';
 import { getOperatorIconUrl } from './assets';
+import { BaseConfigModal } from './components/BaseConfigModal';
+import { EndfieldTargetLock } from './components/EndfieldTargetLock';
 import { SectionHeader } from './components/SectionHeader';
+import { useTelemetryRoll } from './hooks/useTelemetryRoll';
 
 export type BaseSubView = 'dijiang' | 'outposts';
 
@@ -555,6 +557,7 @@ export function BaseView({
 }: BaseViewProps) {
   const [trustPickerId, setTrustPickerId] = useState('');
   const [showCustomNodes, setShowCustomNodes] = useState(false);
+  const [configOpen, setConfigOpen] = useState(false);
 
   const hasAnySyncedInvestment = Object.keys(operatorInvestments).length > 0;
 
@@ -635,17 +638,6 @@ export function BaseView({
     });
   };
 
-  const toggleRegion = (region: string) => {
-    const exists = outpostSettings.unlockedRegions.includes(region);
-    if (exists && outpostSettings.unlockedRegions.length === 1) return;
-    onChangeOutpostSettings({
-      ...outpostSettings,
-      unlockedRegions: exists
-        ? outpostSettings.unlockedRegions.filter((r) => r !== region)
-        : [...outpostSettings.unlockedRegions, region],
-    });
-  };
-
   const stationableOwnedCount = useMemo(
     () => ownedOperators.filter((id) => !!BASE_DATA.operatorShipSkills[id]).length,
     [ownedOperators]
@@ -656,10 +648,15 @@ export function BaseView({
   ).length;
   const builtRoomCount = dijiangPlan.rooms.filter((r) => r.level > 0).length;
 
+  const rolledAvgProd = useTelemetryRoll(dijiangPlan.avgProductionEfficiencyPct);
+  const rolledProfitBonus = useTelemetryRoll(outpostPlan.totalProfitBonusPct);
+
   return (
-    <div
-      key={fionaHighlightKey > 0 ? `base-hl-${fionaHighlightKey}` : 'base-root'}
-      className={`space-y-4 ${fionaHighlightKey > 0 ? 'ef-fiona-spotlight' : ''}`}
+    <EndfieldTargetLock
+      triggerKey={fionaHighlightKey}
+      badge={subView === 'dijiang' ? 'DIJIANG LOCKED' : 'OUTPOSTS LOCKED'}
+      scrollOnTrigger
+      className="space-y-4"
     >
       {/* Top Sub-View Bar & Shared Pool Controls */}
       <div className="ef-frame border border-ef-border bg-ef-panel p-3.5">
@@ -692,6 +689,21 @@ export function BaseView({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {/* Configure Base & Outposts Modal Trigger */}
+            <button
+              type="button"
+              onClick={() => setConfigOpen(true)}
+              className="inline-flex items-center gap-1.5 border border-ef-yellow/55 bg-ef-yellow/10 px-2.5 py-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-ef-yellow transition hover:bg-ef-yellow hover:text-ef-void"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              <span>CONFIGURE BASE</span>
+              <span className="border border-current/35 px-1 py-0.2 text-[9px] tabular-nums">
+                {subView === 'dijiang'
+                  ? `${builtRoomCount}/5`
+                  : `${outpostPlan.assignments.length}/${BASE_DATA.outposts.length}`}
+              </span>
+            </button>
+
             {/* Shared Owned vs All Pool */}
             <div className="flex border border-ef-border bg-ef-well p-0.5 font-mono text-[10px]">
               <button
@@ -791,7 +803,7 @@ export function BaseView({
                 AVG PRODUCTION (24H)
               </div>
               <div className="mt-1 font-display text-2xl font-bold tabular-nums text-ef-yellow">
-                {dijiangPlan.avgProductionEfficiencyPct}%
+                {rolledAvgProd.toFixed(1)}%
               </div>
               <div className="mt-0.5 font-mono text-[10px] text-ef-muted">
                 MFG Sum {dijiangPlan.totalMfgEfficiencyPct}% · Growth {dijiangPlan.growthEfficiencyPct}%
@@ -870,32 +882,15 @@ export function BaseView({
               ))}
             </div>
 
-            {/* Room Target Selectors */}
+            {/* Room Target Selectors (Built Cabins Only — Configure levels via CONFIGURE BASE) */}
             <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-5">
-              {/* Control Nexus Level */}
+              {/* Control Nexus */}
               <div className="border border-ef-border bg-ef-well p-2.5">
                 <div className="flex items-center justify-between font-mono text-[10px] uppercase text-ef-muted">
                   <span className="font-bold text-ef-ink">Control Nexus</span>
-                  <select
-                    aria-label="Control Nexus Level"
-                    value={dijiangSettings.roomLevels.control_nexus}
-                    onChange={(e) =>
-                      onChangeDijiangSettings({
-                        ...dijiangSettings,
-                        roomLevels: {
-                          ...dijiangSettings.roomLevels,
-                          control_nexus: Number(e.target.value),
-                        },
-                      })
-                    }
-                    className="border border-ef-border-hi bg-ef-panel px-1.5 py-0.5 text-[10px] text-ef-yellow"
-                  >
-                    {[1, 2, 3, 4, 5].map((lv) => (
-                      <option key={lv} value={lv}>
-                        Lv{lv}
-                      </option>
-                    ))}
-                  </select>
+                  <span className="border border-ef-border-hi bg-ef-panel px-1.5 py-0.5 text-[9.5px] font-bold text-ef-yellow">
+                    LV {dijiangSettings.roomLevels.control_nexus}
+                  </span>
                 </div>
                 <div className="mt-1.5 font-mono text-[10px] text-ef-muted">
                   Global Mood Regen + Trust
@@ -903,185 +898,139 @@ export function BaseView({
               </div>
 
               {/* MFG #1 */}
-              <div className="border border-ef-border bg-ef-well p-2.5">
-                <div className="flex items-center justify-between font-mono text-[10px] uppercase text-ef-muted">
-                  <span className="font-bold text-ef-ink">MFG Cabin #1</span>
-                  <select
-                    aria-label="MFG Cabin 1 Level"
-                    value={dijiangSettings.roomLevels.mfg_1}
-                    onChange={(e) =>
-                      onChangeDijiangSettings({
-                        ...dijiangSettings,
-                        roomLevels: {
-                          ...dijiangSettings.roomLevels,
-                          mfg_1: Number(e.target.value),
-                        },
-                      })
-                    }
-                    className="border border-ef-border-hi bg-ef-panel px-1.5 py-0.5 text-[10px] text-ef-yellow"
-                  >
-                    {[0, 1, 2, 3].map((lv) => (
-                      <option key={lv} value={lv}>
-                        {lv === 0 ? 'Off' : `Lv${lv}`}
-                      </option>
+              {dijiangSettings.roomLevels.mfg_1 > 0 && (
+                <div className="border border-ef-border bg-ef-well p-2.5">
+                  <div className="flex items-center justify-between font-mono text-[10px] uppercase text-ef-muted">
+                    <span className="font-bold text-ef-ink">MFG Cabin #1</span>
+                    <span className="border border-ef-border-hi bg-ef-panel px-1.5 py-0.5 text-[9.5px] font-bold text-ef-yellow">
+                      LV {dijiangSettings.roomLevels.mfg_1}
+                    </span>
+                  </div>
+                  <div className="mt-1.5 flex gap-1">
+                    {MFG_TARGETS.map((t) => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() =>
+                          onChangeDijiangSettings({ ...dijiangSettings, mfg1Target: t.id })
+                        }
+                        className={`flex-1 border py-1 font-mono text-[10px] font-bold uppercase ${
+                          dijiangSettings.mfg1Target === t.id
+                            ? 'border-ef-yellow bg-ef-yellow/15 text-ef-yellow'
+                            : 'border-ef-border bg-ef-panel text-ef-muted hover:text-ef-ink'
+                        }`}
+                      >
+                        {t.label}
+                      </button>
                     ))}
-                  </select>
+                  </div>
                 </div>
-                <div className="mt-1.5 flex gap-1">
-                  {MFG_TARGETS.map((t) => (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() =>
-                        onChangeDijiangSettings({ ...dijiangSettings, mfg1Target: t.id })
-                      }
-                      className={`flex-1 border py-1 font-mono text-[10px] font-bold uppercase ${
-                        dijiangSettings.mfg1Target === t.id
-                          ? 'border-ef-yellow bg-ef-yellow/15 text-ef-yellow'
-                          : 'border-ef-border bg-ef-panel text-ef-muted hover:text-ef-ink'
-                      }`}
-                    >
-                      {t.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
+              )}
 
               {/* MFG #2 */}
-              <div className="border border-ef-border bg-ef-well p-2.5">
-                <div className="flex items-center justify-between font-mono text-[10px] uppercase text-ef-muted">
-                  <span className="font-bold text-ef-ink">MFG Cabin #2</span>
-                  <select
-                    aria-label="MFG Cabin 2 Level"
-                    value={dijiangSettings.roomLevels.mfg_2}
-                    onChange={(e) =>
-                      onChangeDijiangSettings({
-                        ...dijiangSettings,
-                        roomLevels: {
-                          ...dijiangSettings.roomLevels,
-                          mfg_2: Number(e.target.value),
-                        },
-                      })
-                    }
-                    className="border border-ef-border-hi bg-ef-panel px-1.5 py-0.5 text-[10px] text-ef-yellow"
-                  >
-                    {[0, 1, 2, 3].map((lv) => (
-                      <option key={lv} value={lv}>
-                        {lv === 0 ? 'Off' : `Lv${lv}`}
-                      </option>
+              {dijiangSettings.roomLevels.mfg_2 > 0 && (
+                <div className="border border-ef-border bg-ef-well p-2.5">
+                  <div className="flex items-center justify-between font-mono text-[10px] uppercase text-ef-muted">
+                    <span className="font-bold text-ef-ink">MFG Cabin #2</span>
+                    <span className="border border-ef-border-hi bg-ef-panel px-1.5 py-0.5 text-[9.5px] font-bold text-ef-yellow">
+                      LV {dijiangSettings.roomLevels.mfg_2}
+                    </span>
+                  </div>
+                  <div className="mt-1.5 flex gap-1">
+                    {MFG_TARGETS.map((t) => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() =>
+                          onChangeDijiangSettings({ ...dijiangSettings, mfg2Target: t.id })
+                        }
+                        className={`flex-1 border py-1 font-mono text-[10px] font-bold uppercase ${
+                          dijiangSettings.mfg2Target === t.id
+                            ? 'border-ef-yellow bg-ef-yellow/15 text-ef-yellow'
+                            : 'border-ef-border bg-ef-panel text-ef-muted hover:text-ef-ink'
+                        }`}
+                      >
+                        {t.label}
+                      </button>
                     ))}
-                  </select>
+                  </div>
                 </div>
-                <div className="mt-1.5 flex gap-1">
-                  {MFG_TARGETS.map((t) => (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() =>
-                        onChangeDijiangSettings({ ...dijiangSettings, mfg2Target: t.id })
-                      }
-                      className={`flex-1 border py-1 font-mono text-[10px] font-bold uppercase ${
-                        dijiangSettings.mfg2Target === t.id
-                          ? 'border-ef-yellow bg-ef-yellow/15 text-ef-yellow'
-                          : 'border-ef-border bg-ef-panel text-ef-muted hover:text-ef-ink'
-                      }`}
-                    >
-                      {t.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
+              )}
 
               {/* Growth Chamber */}
-              <div className="border border-ef-border bg-ef-well p-2.5">
-                <div className="flex items-center justify-between font-mono text-[10px] uppercase text-ef-muted">
-                  <span className="font-bold text-ef-ink">Growth Chamber</span>
-                  <select
-                    aria-label="Growth Chamber Level"
-                    value={dijiangSettings.roomLevels.growth}
-                    onChange={(e) =>
-                      onChangeDijiangSettings({
-                        ...dijiangSettings,
-                        roomLevels: {
-                          ...dijiangSettings.roomLevels,
-                          growth: Number(e.target.value),
-                        },
-                      })
-                    }
-                    className="border border-ef-border-hi bg-ef-panel px-1.5 py-0.5 text-[10px] text-ef-yellow"
-                  >
-                    {[0, 1, 2, 3].map((lv) => (
-                      <option key={lv} value={lv}>
-                        {lv === 0 ? 'Off' : `Lv${lv}`}
-                      </option>
+              {dijiangSettings.roomLevels.growth > 0 && (
+                <div className="border border-ef-border bg-ef-well p-2.5">
+                  <div className="flex items-center justify-between font-mono text-[10px] uppercase text-ef-muted">
+                    <span className="font-bold text-ef-ink">Growth Chamber</span>
+                    <span className="border border-ef-border-hi bg-ef-panel px-1.5 py-0.5 text-[9.5px] font-bold text-ef-yellow">
+                      LV {dijiangSettings.roomLevels.growth}
+                    </span>
+                  </div>
+                  <div className="mt-1.5 flex gap-1">
+                    {GROWTH_TARGETS.map((t) => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() =>
+                          onChangeDijiangSettings({ ...dijiangSettings, growthTarget: t.id })
+                        }
+                        className={`flex-1 border py-1 font-mono text-[9.5px] font-bold uppercase ${
+                          dijiangSettings.growthTarget === t.id
+                            ? 'border-ef-yellow bg-ef-yellow/15 text-ef-yellow'
+                            : 'border-ef-border bg-ef-panel text-ef-muted hover:text-ef-ink'
+                        }`}
+                      >
+                        {t.label.split(' ')[0]}
+                      </button>
                     ))}
-                  </select>
+                  </div>
                 </div>
-                <div className="mt-1.5 flex gap-1">
-                  {GROWTH_TARGETS.map((t) => (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() =>
-                        onChangeDijiangSettings({ ...dijiangSettings, growthTarget: t.id })
-                      }
-                      className={`flex-1 border py-1 font-mono text-[9.5px] font-bold uppercase ${
-                        dijiangSettings.growthTarget === t.id
-                          ? 'border-ef-yellow bg-ef-yellow/15 text-ef-yellow'
-                          : 'border-ef-border bg-ef-panel text-ef-muted hover:text-ef-ink'
-                      }`}
-                    >
-                      {t.label.split(' ')[0]}
-                    </button>
-                  ))}
-                </div>
-              </div>
+              )}
 
               {/* Reception Room */}
-              <div className="border border-ef-border bg-ef-well p-2.5">
-                <div className="flex items-center justify-between font-mono text-[10px] uppercase text-ef-muted">
-                  <span className="font-bold text-ef-ink">Reception Room</span>
+              {dijiangSettings.roomLevels.reception > 0 && (
+                <div className="border border-ef-border bg-ef-well p-2.5">
+                  <div className="flex items-center justify-between font-mono text-[10px] uppercase text-ef-muted">
+                    <span className="font-bold text-ef-ink">Reception Room</span>
+                    <span className="border border-ef-border-hi bg-ef-panel px-1.5 py-0.5 text-[9.5px] font-bold text-ef-yellow">
+                      LV {dijiangSettings.roomLevels.reception}
+                    </span>
+                  </div>
                   <select
-                    aria-label="Reception Room Level"
-                    value={dijiangSettings.roomLevels.reception}
+                    aria-label="Reception Room Target"
+                    value={dijiangSettings.receptionTarget}
                     onChange={(e) =>
                       onChangeDijiangSettings({
                         ...dijiangSettings,
-                        roomLevels: {
-                          ...dijiangSettings.roomLevels,
-                          reception: Number(e.target.value),
-                        },
+                        receptionTarget: e.target.value as ReceptionTarget,
                       })
                     }
-                    className="border border-ef-border-hi bg-ef-panel px-1.5 py-0.5 text-[10px] text-ef-yellow"
+                    className="mt-1.5 w-full border border-ef-border-hi bg-ef-panel px-2 py-1 font-mono text-[10px] text-ef-ink"
                   >
-                    {[0, 1, 2, 3].map((lv) => (
-                      <option key={lv} value={lv}>
-                        {lv === 0 ? 'Off' : `Lv${lv}`}
+                    <option value="speed">Fast Clue Speed (General)</option>
+                    {BASE_DATA.clues.map((c) => (
+                      <option key={c.id} value={`clue_${c.index}`}>
+                        Hunt Clue {c.index}: {c.name}
                       </option>
                     ))}
                   </select>
                 </div>
-                <select
-                  aria-label="Reception Room Target"
-                  value={dijiangSettings.receptionTarget}
-                  onChange={(e) =>
-                    onChangeDijiangSettings({
-                      ...dijiangSettings,
-                      receptionTarget: e.target.value as ReceptionTarget,
-                    })
-                  }
-                  className="mt-1.5 w-full border border-ef-border-hi bg-ef-panel px-2 py-1 font-mono text-[10px] text-ef-ink"
-                >
-                  <option value="speed">Fast Clue Speed (General)</option>
-                  {BASE_DATA.clues.map((c) => (
-                    <option key={c.id} value={`clue_${c.index}`}>
-                      Hunt Clue {c.index}: {c.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              )}
             </div>
+            {builtRoomCount < 5 && (
+              <div className="mt-2 flex items-center justify-between gap-2 font-mono text-[10px] text-ef-muted">
+                <span>
+                  {5 - builtRoomCount} unbuilt cabin{5 - builtRoomCount > 1 ? 's' : ''} hidden.
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setConfigOpen(true)}
+                  className="font-bold uppercase text-ef-yellow underline hover:brightness-110"
+                >
+                  Edit Cabin Levels
+                </button>
+              </div>
+            )}
 
             {/* Trust Farming Locks */}
             <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-ef-border/70 pt-3">
@@ -1349,45 +1298,21 @@ export function BaseView({
                 </button>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-mono text-[10px] font-bold uppercase text-ef-muted">
-                  REGIONS:
+              <div className="flex flex-wrap items-center gap-2 font-mono text-[10px]">
+                <span className="text-ef-muted">
+                  SHOWING{' '}
+                  <strong className="text-ef-cyan">
+                    {outpostPlan.assignments.length}/{BASE_DATA.outposts.length}
+                  </strong>{' '}
+                  UNLOCKED OUTPOSTS
                 </span>
-                {['Valley IV', 'Wuling'].map((reg) => {
-                  const active = outpostSettings.unlockedRegions.includes(reg);
-                  return (
-                    <button
-                      key={reg}
-                      type="button"
-                      onClick={() => toggleRegion(reg)}
-                      className={`inline-flex items-center gap-1 border px-2.5 py-1 font-mono text-[10.5px] font-bold uppercase transition ${
-                        active
-                          ? 'border-ef-cyan bg-ef-cyan/15 text-ef-cyan'
-                          : 'border-ef-border bg-ef-well text-ef-muted hover:text-ef-ink'
-                      }`}
-                    >
-                      {active ? <Check className="h-3 w-3" /> : <Plus className="h-3 w-3" />}
-                      {reg}
-                    </button>
-                  );
-                })}
-                {outpostSettings.unlockedOutpostIds &&
-                  outpostSettings.unlockedOutpostIds.length > 0 &&
-                  outpostSettings.unlockedOutpostIds.length < BASE_DATA.outposts.length && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onChangeOutpostSettings({
-                          ...outpostSettings,
-                          unlockedRegions: ['Valley IV', 'Wuling'],
-                          unlockedOutpostIds: undefined,
-                        })
-                      }
-                      className="border border-ef-border-hi bg-ef-well px-2 py-1 font-mono text-[10px] font-bold uppercase text-ef-muted hover:border-ef-yellow hover:text-ef-yellow"
-                    >
-                      SHOW ALL {BASE_DATA.outposts.length}
-                    </button>
-                  )}
+                <button
+                  type="button"
+                  onClick={() => setConfigOpen(true)}
+                  className="border border-ef-border-hi bg-ef-well px-2.5 py-1 text-[10px] font-bold uppercase text-ef-yellow transition hover:border-ef-yellow"
+                >
+                  EDIT UNLOCKS &amp; MAX LV
+                </button>
               </div>
             </div>
 
@@ -1405,7 +1330,7 @@ export function BaseView({
                   EXTRA STOCK BILLS
                 </div>
                 <div className="mt-0.5 font-display text-xl font-bold tabular-nums text-ef-ok">
-                  +{outpostPlan.totalProfitBonusPct}%
+                  +{Math.round(rolledProfitBonus)}%
                 </div>
               </div>
               <div className="border border-ef-border bg-ef-well p-2.5">
@@ -1463,6 +1388,24 @@ export function BaseView({
             })}
         </>
       )}
-    </div>
+      <BaseConfigModal
+        open={configOpen}
+        dijiangSettings={dijiangSettings}
+        outpostSettings={outpostSettings}
+        onSave={({ roomLevels, unlockedRegions, unlockedOutpostIds, maxedOutpostIds }) => {
+          onChangeDijiangSettings({
+            ...dijiangSettings,
+            roomLevels,
+          });
+          onChangeOutpostSettings({
+            ...outpostSettings,
+            unlockedRegions,
+            unlockedOutpostIds,
+            maxedOutpostIds,
+          });
+        }}
+        onClose={() => setConfigOpen(false)}
+      />
+    </EndfieldTargetLock>
   );
 }

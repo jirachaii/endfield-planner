@@ -4,6 +4,7 @@ import {
   optimizeDijiang,
 } from '../engine/dijiangOptimizer';
 import { optimizeOutposts } from '../engine/outpostOptimizer';
+import { simulateTeamTimeline } from '../engine/timelineSim';
 import {
   computeMemberAlternatives,
   computeUpgradeLadder,
@@ -84,6 +85,8 @@ export interface UndoStatePayload {
   baseline: BaselineSquad;
   savedPresets: SavedSquadPreset[];
   activePresetId: string | null;
+  dijiangSettings?: DijiangSettings;
+  outpostSettings?: OutpostSettings;
 }
 
 export interface UndoSnapshot {
@@ -294,7 +297,9 @@ export async function executeCopilotCommand(
                   level: inv.level,
                   promotion: inv.promotion,
                   attributeNodeStage: inv.attributeNodeStage ?? null,
+                  talentLevels: inv.talentLevels ?? null,
                   unlockedTalents: inv.unlockedTalents ?? null,
+                  dijiangSkillNodes: inv.dijiangSkillNodes ?? null,
                   skills: inv.skillLevels,
                   weapon: inv.equippedWeaponId
                     ? WEAPONS_BY_ID.get(inv.equippedWeaponId)?.name ?? inv.equippedWeaponId
@@ -383,6 +388,8 @@ export async function executeCopilotCommand(
           pilot: OPERATORS_BY_ID.get(p.controlledId)?.name ?? p.controlledId,
           teammates: p.teammateIds.map((id) => OPERATORS_BY_ID.get(id)?.name ?? id),
         })),
+        dijiangSettings: snap.dijiangSettings,
+        outpostSettings: snap.outpostSettings,
         rosterSummary: {
           ownedOperatorCount: ownedOpsDetail.length,
           totalOperatorsInDb: GAME_DATA.meta.operatorCount,
@@ -1115,8 +1122,14 @@ export async function executeCopilotCommand(
             ? { ...existing.gearArtificeBySlot }
             : undefined,
           attributeNodeStage: existing?.attributeNodeStage,
+          talentLevels: existing?.talentLevels
+            ? [existing.talentLevels[0], existing.talentLevels[1]]
+            : undefined,
           unlockedTalents: existing?.unlockedTalents
             ? [existing.unlockedTalents[0], existing.unlockedTalents[1]]
+            : undefined,
+          dijiangSkillNodes: existing?.dijiangSkillNodes
+            ? [existing.dijiangSkillNodes[0], existing.dijiangSkillNodes[1]]
             : undefined,
           source: 'manual',
           updatedAt: nowIso,
@@ -1140,9 +1153,32 @@ export async function executeCopilotCommand(
           fields.push(`Nodes ${inv.attributeNodeStage}/4`);
         }
 
-        if (Array.isArray(rec.unlockedTalents) && rec.unlockedTalents.length >= 2) {
+        if (Array.isArray(rec.talentLevels) && rec.talentLevels.length >= 2) {
+          const max0 = Math.max(1, op.talents[0]?.maxLevel ?? 2);
+          const max1 = Math.max(1, op.talents[1]?.maxLevel ?? 2);
+          const lv0 = clampInt(rec.talentLevels[0], 0, max0, 0);
+          const lv1 = clampInt(rec.talentLevels[1], 0, max1, 0);
+          inv.talentLevels = [lv0, lv1];
+          inv.unlockedTalents = [lv0 > 0, lv1 > 0];
+          fields.push(`Talents ${lv0}/${lv1}`);
+          diffs.push({ label: `${op.name} Tal ${lv0}/${lv1}`, tone: 'yellow' });
+        } else if (Array.isArray(rec.unlockedTalents) && rec.unlockedTalents.length >= 2) {
+          const max0 = Math.max(1, op.talents[0]?.maxLevel ?? 2);
+          const max1 = Math.max(1, op.talents[1]?.maxLevel ?? 2);
           inv.unlockedTalents = [Boolean(rec.unlockedTalents[0]), Boolean(rec.unlockedTalents[1])];
+          inv.talentLevels = [
+            inv.unlockedTalents[0] ? max0 : 0,
+            inv.unlockedTalents[1] ? max1 : 0,
+          ];
           fields.push(`Talents ${inv.unlockedTalents[0] ? '1' : '0'}/${inv.unlockedTalents[1] ? '1' : '0'}`);
+        }
+
+        if (Array.isArray(rec.dijiangSkillNodes) && rec.dijiangSkillNodes.length >= 2) {
+          const d0 = clampInt(rec.dijiangSkillNodes[0], 0, 2, 0);
+          const d1 = clampInt(rec.dijiangSkillNodes[1], 0, 2, 0);
+          inv.dijiangSkillNodes = [d0, d1];
+          fields.push(`Ship ${d0}/${d1}`);
+          diffs.push({ label: `${op.name} Ship ${d0}/${d1}`, tone: 'ok' });
         }
 
         if (rec.potential !== undefined) {
@@ -1559,9 +1595,164 @@ export async function executeCopilotCommand(
         };
       }
 
+      if (action === 'swap_pilot') {
+        const newPilotOp = resolveOperatorInput(String(args.pilot ?? ''));
+        if (!newPilotOp) {
+          throw new Error(`swap_pilot requires a valid \`pilot\` operator currently in your squad.`);
+        }
+        const curSquad = [snap.baseline.controlledId, ...snap.baseline.teammateIds];
+        if (!curSquad.includes(newPilotOp.id)) {
+          throw new Error(
+            `${newPilotOp.name} is not in the current baseline squad (${curSquad
+              .map((id) => OPERATORS_BY_ID.get(id)?.name ?? id)
+              .join(' / ')}).`
+          );
+        }
+        if (snap.baseline.controlledId === newPilotOp.id) {
+          actions.setTab('squad');
+          return { ok: true, action, pilot: newPilotOp.name, unchanged: true };
+        }
+        const nextTeammates = curSquad.filter((id) => id !== newPilotOp.id).slice(0, 3);
+        const undoId = actions.pushUndoSnapshot(`Swap pilot to ${newPilotOp.name}`);
+        actions.setBaseline({
+          ...snap.baseline,
+          controlledId: newPilotOp.id,
+          teammateIds: nextTeammates,
+        });
+        actions.setTab('squad');
+        actions.triggerFionaSpotlight();
+        actions.emitFiona({
+          mood: 'benchmark',
+          headline: `PILOT SWAPPED · ${newPilotOp.name.toUpperCase()}`,
+          message: `Swapped ${newPilotOp.name} into Slot 01 Controlled Pilot and recalculated your squad, Endmin!`,
+          diffs: [{ label: `PILOT → ${newPilotOp.name}`, tone: 'yellow' }],
+          undoId,
+          tool: 'manage_squads_and_sync',
+          logSummary: `Swapped pilot to ${newPilotOp.name}`,
+        });
+        return {
+          ok: true,
+          action,
+          undoId,
+          pilot: newPilotOp.name,
+          teammates: nextTeammates.map((id) => OPERATORS_BY_ID.get(id)?.name ?? id),
+        };
+      }
+
       throw new Error(
-        `Unknown action "${action}". Expected set_baseline, save_preset, load_preset, delete_preset, switch_tab, or sync_enka.`
+        `Unknown action "${action}". Expected set_baseline, swap_pilot, save_preset, load_preset, delete_preset, switch_tab, or sync_enka.`
       );
+    }
+
+    case 'simulate_combat_timeline': {
+      const durationSec = clampInt(args.durationSec, 10, 120, 30);
+      const initialSp = clampInt(args.initialSp, 0, 300, 200);
+      const mode = args.mode === 'basic_first' ? 'basic_first' : 'smart';
+
+      let targetSquad: BaselineSquad = snap.baseline;
+      if (args.pilot || args.teammates) {
+        const pilotOp = resolveOperatorInput(String(args.pilot ?? ''));
+        if (!pilotOp) throw new Error(`Unknown pilot "${String(args.pilot ?? '')}".`);
+        const rawMates = Array.isArray(args.teammates) ? args.teammates : [];
+        if (rawMates.length !== 3) {
+          throw new Error('simulate_combat_timeline requires 3 teammates when specifying a custom squad.');
+        }
+        const mateOps = rawMates.map((m) => {
+          const op = resolveOperatorInput(String(m ?? ''));
+          if (!op) throw new Error(`Unknown teammate "${String(m ?? '')}".`);
+          return op;
+        });
+        const { map: customWeapons } = resolveWeaponsMap(args.customWeapons);
+        const rawGear = sanitizeRawGearMap(args.customGear);
+        const gRes = rawGear
+          ? resolveCustomGearMap(rawGear)
+          : { resolved: {} as Record<string, CustomGearOverride> };
+        targetSquad = {
+          controlledId: pilotOp.id,
+          teammateIds: mateOps.map((m) => m.id),
+          customWeapons,
+          customGear: gRes.resolved,
+        };
+      }
+
+      const simSettings: OptimizerSettings = {
+        ...snap.settings,
+        useAccountInvestment:
+          typeof args.useAccountInvestment === 'boolean'
+            ? args.useAccountInvestment
+            : snap.useAccountInvestment,
+      };
+      const evalRes = evaluateBaselineSquad(targetSquad, simSettings);
+      const evalTeam = evalRes?.currentAsIs;
+      if (!evalTeam) {
+        throw new Error('Could not evaluate squad for combat timeline simulation.');
+      }
+
+      const sim = simulateTeamTimeline(evalTeam, simSettings, {
+        durationSec,
+        initialSp,
+        mode,
+      });
+
+      const navigateToTab = args.navigateToTab !== false;
+      if (navigateToTab) {
+        actions.setTab('squad');
+        actions.triggerFionaSpotlight();
+      }
+
+      const squadNames = evalTeam.members.map((m) => m.operator.name).join(' / ');
+      actions.emitFiona({
+        mood: 'benchmark',
+        headline: `COMBAT SIM · ${durationSec}S ${mode === 'smart' ? 'SMART' : 'BASIC-FIRST'}`,
+        message: `Simulated ${squadNames} for ${durationSec}s (${formatDpsShort(sim.totalDps)} DPS, Peak 5s ${formatDpsShort(sim.peakBurstDps5s)} DPS, ${sim.staggerCount} Staggers), Endmin!`,
+        diffs: [
+          { label: `${formatDpsShort(sim.totalDps)} DPS`, tone: 'yellow' },
+          { label: `PEAK ${formatDpsShort(sim.peakBurstDps5s)}`, tone: 'cyan' },
+          { label: `${sim.staggerCount} STAGGER`, tone: 'ok' },
+        ],
+        tool: 'simulate_combat_timeline',
+        logSummary: `Simulated ${durationSec}s ${mode} (${formatDpsShort(sim.totalDps)} DPS)`,
+      });
+
+      const keyEvents = sim.events
+        .filter((e) => e.kind !== 'dot' && e.kind !== 'proc')
+        .slice(0, 24)
+        .map((e) => ({
+          t: e.t,
+          operator: e.actorName,
+          kind: e.kind,
+          label: e.label,
+          damage: Math.round(e.damage),
+          spDelta: e.spDelta,
+          enemyState: e.enemyStateSnap,
+        }));
+
+      const totalSimDps = Math.max(1, sim.totalDps);
+      return {
+        squad: squadNames,
+        mode: sim.mode,
+        durationSec: sim.durationSec,
+        initialSp: sim.initialSp,
+        totalDps: Math.round(sim.totalDps),
+        steadyStateDps: Math.round(sim.steadyStateDps),
+        deltaVsSteadyPct: sim.deltaPct,
+        peakBurstDps5s: Math.round(sim.peakBurstDps5s),
+        peakBurstWindowStartSec: sim.peakBurstWindowStart,
+        spGenerated: Math.round(sim.spGenerated),
+        spSpent: Math.round(sim.spSpent),
+        spOvercapped: Math.round(sim.spOvercapped),
+        staggerCount: sim.staggerCount,
+        staggerUptimePct: Math.round(sim.staggerUptime * 100),
+        reactionCounts: sim.reactionCounts,
+        members: sim.members.map((m) => ({
+          name: m.operatorName,
+          role: m.isControlled ? 'PILOT' : 'AI',
+          dps: Math.round(m.dps.total),
+          sharePct: Math.round((m.dps.total / totalSimDps) * 100),
+          casts: m.casts,
+        })),
+        keyEvents,
+      };
     }
 
     case 'optimize_dijiang': {
@@ -1639,9 +1830,21 @@ export async function executeCopilotCommand(
           next.roomLevels.reception = clampInt(rawLevels.reception, 0, 3, next.roomLevels.reception);
         }
       }
+      const rawCustomNodes = asRecord(args.customNodeUnlocks);
+      if (rawCustomNodes) {
+        for (const [opKey, val] of Object.entries(rawCustomNodes)) {
+          const op = resolveOperatorInput(opKey);
+          if (!op || !Array.isArray(val) || val.length < 2) continue;
+          next.customNodeUnlocks[op.id] = [
+            clampInt(val[0], 0, 2, 0),
+            clampInt(val[1], 0, 2, 0),
+          ];
+        }
+      }
 
       const plan = optimizeDijiang(next, snap.ownedOperators, snap.operatorInvestments);
       const navigateToTab = args.navigateToTab !== false;
+      const undoId = actions.pushUndoSnapshot(`Dijiang shifts (${next.priorityPreset})`);
       actions.setDijiangSettings(next);
       if (navigateToTab) {
         actions.setTab('base');
@@ -1663,9 +1866,10 @@ export async function executeCopilotCommand(
         headline: 'OMV DIJIANG SHIFTS OPTIMIZED',
         message:
           trustNames.length > 0
-            ? `Optimized all 5 cabins (${plan.avgProductionEfficiencyPct}% avg prod) with ${trustNames.join(', ')} locked in Control Nexus for Trust, Endmin!`
-            : `Optimized all 5 Dijiang cabins (${plan.avgProductionEfficiencyPct}% avg 24h prod, ${formatHoursMinutes(plan.fullRecoveryHours)} full rest), Endmin!`,
+            ? `Optimized your Dijiang cabins (${plan.avgProductionEfficiencyPct}% avg prod) with ${trustNames.join(', ')} locked in Control Nexus for Trust, Endmin!`
+            : `Optimized your Dijiang cabins (${plan.avgProductionEfficiencyPct}% avg 24h prod, ${formatHoursMinutes(plan.fullRecoveryHours)} full rest), Endmin!`,
         diffs,
+        undoId,
         tool: 'optimize_dijiang',
         logSummary: `Optimized Dijiang (${next.priorityPreset}, ${plan.avgProductionEfficiencyPct}% avg prod)`,
       });
@@ -1750,8 +1954,32 @@ export async function executeCopilotCommand(
         next.maxedOutpostIds = matchedIds;
       }
 
+      if (Array.isArray(args.unlockedOutposts)) {
+        const matchedIds: string[] = [];
+        for (const rawName of args.unlockedOutposts) {
+          const q = String(rawName ?? '').trim().toLowerCase();
+          const hit = BASE_DATA.outposts.find(
+            (o) => o.id.toLowerCase() === q || o.name.toLowerCase().includes(q)
+          );
+          if (hit && !matchedIds.includes(hit.id)) matchedIds.push(hit.id);
+        }
+        if (matchedIds.length > 0) {
+          next.unlockedOutpostIds =
+            matchedIds.length >= BASE_DATA.outposts.length ? undefined : matchedIds;
+          const derivedRegions = [
+            ...new Set(
+              BASE_DATA.outposts
+                .filter((o) => matchedIds.includes(o.id))
+                .map((o) => o.region)
+            ),
+          ];
+          if (derivedRegions.length > 0) next.unlockedRegions = derivedRegions;
+        }
+      }
+
       const plan = optimizeOutposts(next, snap.ownedOperators);
       const navigateToTab = args.navigateToTab !== false;
+      const undoId = actions.pushUndoSnapshot(`Outpost liaisons (${plan.assignments.length} outposts)`);
       actions.setOutpostSettings(next);
       if (navigateToTab) {
         actions.setTab('base');
@@ -1768,6 +1996,7 @@ export async function executeCopilotCommand(
           { label: `+${plan.totalProfitBonusPct}% BILLS`, tone: 'ok' },
           { label: `+${plan.totalSpeedBonusPct}% SPEED`, tone: 'cyan' },
         ],
+        undoId,
         tool: 'optimize_outposts',
         logSummary: `Optimized ${plan.assignments.length} outposts (+${plan.totalProfitBonusPct}% Bills)`,
       });

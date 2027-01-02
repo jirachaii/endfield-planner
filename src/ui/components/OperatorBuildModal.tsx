@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { BookOpen, Check, RotateCcw, Save, Shield, Sparkles, Swords, X } from 'lucide-react';
+import { BookOpen, RotateCcw, Save, Shield, Sparkles, Swords, X } from 'lucide-react';
 import { BASE_DATA, levelToBreakStage } from '../../engine/dijiangOptimizer';
 import { GAME_DATA, WEAPONS_BY_ID } from '../../engine/optimizer';
 import type {
@@ -11,6 +11,7 @@ import type {
 } from '../../types';
 import { ELEMENT_STYLES, RARITY_COLORS } from '../constants';
 import { ElementIcon, GearPartIcon, ProfessionIcon, WeaponTypeIcon } from '../icons/EndfieldIcons';
+import { playSfx } from '../sfx/endfieldSfx';
 import { EssenceIcon, GearIcon, WeaponIcon } from './ItemIcon';
 import { OperatorPlate } from './OperatorPlate';
 
@@ -98,6 +99,102 @@ function inferDijiangNodes(
   return out;
 }
 
+const ROMAN_RANKS = ['—', 'I', 'II', 'III'] as const;
+
+function inferTalentLevels(
+  op: OperatorRaw | null,
+  inv: OperatorInvestment | undefined
+): [number, number] {
+  const max0 = Math.max(1, op?.talents[0]?.maxLevel ?? 2);
+  const max1 = Math.max(1, op?.talents[1]?.maxLevel ?? 2);
+  if (inv?.talentLevels) {
+    return [
+      Math.max(0, Math.min(max0, Math.round(inv.talentLevels[0] ?? 0))),
+      Math.max(0, Math.min(max1, Math.round(inv.talentLevels[1] ?? 0))),
+    ];
+  }
+  if (inv?.unlockedTalents) {
+    return [inv.unlockedTalents[0] ? max0 : 0, inv.unlockedTalents[1] ? max1 : 0];
+  }
+  const lv = inv?.level ?? 90;
+  const brk = inv?.promotion !== undefined ? inv.promotion : levelToBreakStage(lv);
+  const pickForSlot = (idx: 0 | 1, maxLv: number): number => {
+    const tiers = op?.talents[idx]?.tiers;
+    if (tiers && tiers.length > 0) {
+      let best = 0;
+      for (const t of tiers) {
+        if (brk >= t.breakStage) best = Math.max(best, t.level);
+      }
+      return Math.min(maxLv, best);
+    }
+    return idx === 0 ? (lv >= 20 ? maxLv : 0) : lv >= 60 ? maxLv : 0;
+  };
+  return [pickForSlot(0, max0), pickForSlot(1, max1)];
+}
+
+/** Authentic Endfield Ability Matrix circular arc medallion (0..maxLevel segments) */
+function AbilityMatrixMedallion({
+  rank,
+  maxRank,
+}: {
+  rank: number;
+  maxRank: number;
+}) {
+  const clampedMax = Math.max(1, Math.min(3, maxRank));
+  const clampedRank = Math.max(0, Math.min(clampedMax, rank));
+  const isMax = clampedRank >= clampedMax;
+  const isPartial = clampedRank > 0 && !isMax;
+  const r = 14.5;
+  const circ = 2 * Math.PI * r;
+  const gap = clampedMax === 1 ? 0 : 4;
+  const segLen = Math.max(2, (circ - gap * clampedMax) / clampedMax);
+
+  return (
+    <div
+      className="relative flex h-9 w-9 shrink-0 items-center justify-center"
+      aria-hidden="true"
+    >
+      <svg viewBox="0 0 36 36" className="h-9 w-9 -rotate-90">
+        {Array.from({ length: clampedMax }).map((_, i) => {
+          const filled = i < clampedRank;
+          const offset = -(i * (segLen + gap));
+          return (
+            <circle
+              key={i}
+              cx="18"
+              cy="18"
+              r={r}
+              fill="none"
+              strokeWidth={filled ? 2.8 : 2}
+              strokeDasharray={`${segLen} ${circ}`}
+              strokeDashoffset={offset}
+              className="transition-all duration-150"
+              stroke={
+                filled
+                  ? isMax
+                    ? '#FFE600'
+                    : '#ECEEF0'
+                  : 'rgba(255,255,255,0.16)'
+              }
+            />
+          );
+        })}
+      </svg>
+      <span
+        className={`absolute font-mono text-[10.5px] font-bold tracking-tight ${
+          isMax
+            ? 'text-ef-yellow'
+            : isPartial
+              ? 'text-ef-ink'
+              : 'text-ef-dim'
+        }`}
+      >
+        {ROMAN_RANKS[clampedRank] ?? clampedRank}
+      </span>
+    </div>
+  );
+}
+
 export function OperatorBuildModal({
   operator,
   owned,
@@ -112,11 +209,8 @@ export function OperatorBuildModal({
   const [pot, setPot] = useState<number>(potential);
   const [level, setLevel] = useState<number>(investment?.level ?? 90);
   const [attrStage, setAttrStage] = useState<number>(inferAttrNodeStage(investment));
-  const [unlockedTalents, setUnlockedTalents] = useState<[boolean, boolean]>(
-    investment?.unlockedTalents ?? [
-      (investment?.level ?? 90) >= 20,
-      (investment?.level ?? 90) >= 60,
-    ]
+  const [talentLevels, setTalentLevels] = useState<[number, number]>(() =>
+    inferTalentLevels(operator, investment)
   );
   const [dijiangNodes, setDijiangNodes] = useState<[number, number]>(() =>
     inferDijiangNodes(operator?.id, investment)
@@ -158,7 +252,7 @@ export function OperatorBuildModal({
     const lv = investment?.level ?? 90;
     setLevel(lv);
     setAttrStage(inferAttrNodeStage(investment));
-    setUnlockedTalents(investment?.unlockedTalents ?? [lv >= 20, lv >= 60]);
+    setTalentLevels(inferTalentLevels(operator, investment));
     setDijiangNodes(inferDijiangNodes(operator.id, investment));
     setSkills({
       basic: investment?.skillLevels.basic ?? 9,
@@ -235,11 +329,18 @@ export function OperatorBuildModal({
     const promo = levelToBreakStage(clampedLv);
 
     const shipSlots = BASE_DATA.operatorShipSkills[operator.id];
+    const maxT0 = Math.max(1, operator.talents[0]?.maxLevel ?? 2);
+    const maxT1 = Math.max(1, operator.talents[1]?.maxLevel ?? 2);
+    const clampedTalents: [number, number] = [
+      Math.max(0, Math.min(maxT0, Math.round(talentLevels[0] ?? 0))),
+      Math.max(0, Math.min(maxT1, Math.round(talentLevels[1] ?? 0))),
+    ];
     const nextInv: OperatorInvestment = {
       level: clampedLv,
       promotion: Math.max(promo, attrStage),
       attributeNodeStage: attrStage,
-      unlockedTalents,
+      talentLevels: clampedTalents,
+      unlockedTalents: [clampedTalents[0] > 0, clampedTalents[1] > 0],
       ...(shipSlots && shipSlots.length > 0
         ? { dijiangSkillNodes: [dijiangNodes[0], dijiangNodes[1]] as [number, number] }
         : {}),
@@ -382,7 +483,12 @@ export function OperatorBuildModal({
                         onClick={() => {
                           setLevel(lv);
                           setAttrStage(lv >= 85 ? 4 : lv >= 80 ? 3 : lv >= 60 ? 2 : lv >= 40 ? 1 : 0);
-                          setUnlockedTalents([lv >= 20, lv >= 60]);
+                          setTalentLevels(
+                            inferTalentLevels(operator, {
+                              level: lv,
+                              skillLevels: skills,
+                            })
+                          );
                         }}
                         className={`border px-1.5 py-0.5 font-bold transition ${
                           level === lv
@@ -465,45 +571,106 @@ export function OperatorBuildModal({
                 </div>
               </div>
 
-              {/* Combat Talents */}
+              {/* Combat Talents — Ability Matrix Multi-Level Medallions */}
               {operator.talents.length > 0 && (
                 <div className="space-y-1.5 border-t border-ef-border/70 pt-2.5">
-                  <div className="font-mono text-[10px] uppercase text-ef-muted">
-                    COMBAT TALENT NODES
+                  <div className="flex items-center justify-between gap-2 font-mono text-[10px]">
+                    <span className="uppercase text-ef-muted">COMBAT TALENT NODES</span>
+                    {investment?.talentLevels && (
+                      <span className="text-[9px] font-bold uppercase text-ef-ok">
+                        {investment.source === 'skport'
+                          ? 'SYNCED · SKPORT'
+                          : investment.source === 'enka'
+                            ? 'SYNCED · ENKA'
+                            : 'CUSTOM SAVED'}
+                      </span>
+                    )}
                   </div>
                   {operator.talents.slice(0, 2).map((tal, idx) => {
-                    const active = unlockedTalents[idx] ?? true;
+                    const maxLv = Math.max(1, tal.maxLevel ?? 2);
+                    const curLv = Math.max(0, Math.min(maxLv, talentLevels[idx] ?? 0));
+                    const isMax = curLv >= maxLv;
+                    const isPartial = curLv > 0 && !isMax;
+                    const activeTier =
+                      tal.tiers?.find((t) => t.level === curLv) ??
+                      (curLv > 0 ? tal.tiers?.[tal.tiers.length - 1] : undefined);
+                    const nextTier = tal.tiers?.find((t) => t.level === Math.max(1, curLv));
+                    const tierDesc = activeTier?.desc ?? tal.desc;
+                    const rankOptions = Array.from({ length: maxLv + 1 }, (_, i) => i);
+
                     return (
-                      <button
+                      <div
                         key={tal.id}
-                        type="button"
-                        onClick={() =>
-                          setUnlockedTalents((prev) =>
-                            idx === 0 ? [!prev[0], prev[1]] : [prev[0], !prev[1]]
-                          )
-                        }
-                        title={tal.desc}
-                        className={`flex w-full items-center justify-between gap-2 border px-2.5 py-1.5 text-left font-mono text-[10.5px] transition ${
-                          active
-                            ? 'border-ef-ok/50 bg-ef-ok/10 text-ef-ink'
-                            : 'border-ef-border bg-ef-panel/70 text-ef-dim'
+                        title={tierDesc}
+                        className={`relative flex items-center justify-between gap-2.5 overflow-hidden border px-2.5 py-2 font-mono transition ${
+                          isMax
+                            ? 'ef-halftone-max border-ef-yellow/55 bg-ef-panel/90'
+                            : isPartial
+                              ? 'ef-halftone-partial border-ef-border-hi bg-ef-panel/85'
+                              : 'border-ef-border bg-ef-panel/65'
                         }`}
                       >
-                        <span className="truncate font-semibold">{tal.name}</span>
-                        <span
-                          className={`inline-flex shrink-0 items-center gap-1 text-[9px] font-bold uppercase ${
-                            active ? 'text-ef-ok' : 'text-ef-dim'
-                          }`}
-                        >
-                          {active ? (
-                            <>
-                              <Check className="h-3 w-3" /> UNLOCKED
-                            </>
-                          ) : (
-                            'LOCKED'
-                          )}
-                        </span>
-                      </button>
+                        <div className="relative z-10 flex min-w-0 items-center gap-2.5">
+                          <AbilityMatrixMedallion rank={curLv} maxRank={maxLv} />
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5">
+                              <span
+                                className={`truncate text-[10.5px] font-bold ${
+                                  curLv > 0 ? 'text-ef-ink' : 'text-ef-dim'
+                                }`}
+                              >
+                                {tal.name}
+                              </span>
+                              <span
+                                className={`shrink-0 text-[9px] font-bold ${
+                                  isMax
+                                    ? 'text-ef-yellow'
+                                    : isPartial
+                                      ? 'text-ef-ink'
+                                      : 'text-ef-dim'
+                                }`}
+                              >
+                                {curLv}/{maxLv}
+                              </span>
+                            </div>
+                            <div className="mt-0.5 truncate text-[9px] text-ef-muted">
+                              {curLv === 0
+                                ? `Locked${nextTier ? ` (E${nextTier.breakStage})` : ''} — ${nextTier?.desc ?? tal.desc}`
+                                : tierDesc}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="relative z-10 flex shrink-0 gap-0.5">
+                          {rankOptions.map((lv) => {
+                            const selected = curLv === lv;
+                            return (
+                              <button
+                                key={lv}
+                                type="button"
+                                aria-label={`${tal.name} ${lv === 0 ? 'OFF' : `Rank ${ROMAN_RANKS[lv]}`}`}
+                                onClick={() => {
+                                  playSfx('tick');
+                                  setTalentLevels((prev) =>
+                                    idx === 0 ? [lv, prev[1]] : [prev[0], lv]
+                                  );
+                                }}
+                                className={`border px-1.5 py-0.5 text-[9.5px] font-bold transition ${
+                                  selected
+                                    ? lv === 0
+                                      ? 'border-ef-border-hi bg-ef-elevated text-ef-ink'
+                                      : lv === maxLv
+                                        ? 'border-ef-yellow bg-ef-yellow text-ef-void'
+                                        : 'border-ef-ink bg-ef-ink text-ef-void'
+                                    : 'border-ef-border bg-ef-well text-ef-muted hover:border-ef-border-hi hover:text-ef-ink'
+                                }`}
+                              >
+                                {lv === 0 ? 'OFF' : ROMAN_RANKS[lv]}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
                     );
                   })}
                 </div>

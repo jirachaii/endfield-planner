@@ -228,8 +228,11 @@ test.describe('Endmin.dev Full Feature & Invariant E2E Suite', () => {
     await page.getByRole('button', { name: /^BUILD$/i }).first().click();
     await expect(page.getByRole('button', { name: /SAVE BUILD/i })).toBeVisible();
 
-    // Edit Attribute Node to 4/4, ALL 12 skills, ALL 3/3 ART, SAVE BUILD
+    // Edit Attribute Node to 4/4, multi-level Combat Talent Medallions (Perlica Obliteration Protocol II & Cycle Protocol I), ALL 12 skills, ALL 3/3 ART, SAVE BUILD
     await page.getByRole('button', { name: '4/4' }).click();
+    await page.getByRole('button', { name: 'Obliteration Protocol Rank I', exact: true }).click();
+    await page.getByRole('button', { name: 'Obliteration Protocol Rank II', exact: true }).click();
+    await page.getByRole('button', { name: 'Cycle Protocol Rank I', exact: true }).click();
     await page.getByRole('button', { name: /^ALL 12$/i }).click();
     await page.getByRole('button', { name: /^ALL 3\/3 ART$/i }).click();
     await page.getByRole('button', { name: /SAVE BUILD/i }).click();
@@ -344,7 +347,15 @@ test.describe('Endmin.dev Full Feature & Invariant E2E Suite', () => {
     });
     expect(initRes.status()).toBe(200);
     const initJson = await initRes.json();
-    expect(initJson.result.serverInfo.version).toBe('2.2.0');
+    expect(initJson.result.serverInfo.version).toBe('2.3.0');
+
+    const toolsListRes = await request.post('/mcp', {
+      headers: { Accept: 'application/json, text/event-stream' },
+      data: { jsonrpc: '2.0', id: 101, method: 'tools/list', params: {} },
+    });
+    expect(toolsListRes.status()).toBe(200);
+    const toolsListJson = await toolsListRes.json();
+    expect(toolsListJson.result.tools.length).toBe(16);
 
     const pairRes = await request.post('/mcp', {
       headers: { Accept: 'application/json, text/event-stream' },
@@ -525,6 +536,19 @@ test.describe('Endmin.dev Full Feature & Invariant E2E Suite', () => {
     await page.getByRole('button', { name: /^MAX GROWTH$/i }).click();
     await page.getByRole('button', { name: /^BALANCED$/i }).click();
 
+    // Open CONFIGURE BASE modal, toggle MFG Cabin #2 OFF, save, and verify 4/5 cabins shown, then restore MAX ALL
+    await page.getByRole('button', { name: /CONFIGURE BASE/i }).click();
+    await expect(page.getByRole('dialog', { name: /Configure Base and Outposts/i })).toBeVisible();
+    await page.getByLabel('Manufacturing Cabin #2 OFF').click();
+    await page.getByRole('button', { name: /SAVE CONFIG/i }).click();
+    await expect(page.getByText(/4\/4 OK/i)).toBeVisible();
+    await expect(page.getByText(/1 unbuilt cabin hidden/i)).toBeVisible();
+
+    await page.getByRole('button', { name: /CONFIGURE BASE/i }).click();
+    await page.getByRole('button', { name: /^MAX ALL$/i }).click();
+    await page.getByRole('button', { name: /SAVE CONFIG/i }).click();
+    await expect(page.getByText(/5\/5 OK/i)).toBeVisible();
+
     // 2. Switch to 02 // OUTPOST LIAISONS [6]
     await page.getByRole('button', { name: /02 \/\/ OUTPOST LIAISONS/i }).click();
     await expect(page.getByText(/VALLEY IV OUTPOSTS/i)).toBeVisible();
@@ -574,6 +598,30 @@ test.describe('Endmin.dev Full Feature & Invariant E2E Suite', () => {
     const opPayload = JSON.parse((await opRes.json()).result.content[0].text);
     expect(opPayload.assignments.length).toBe(6);
     expect(opPayload.summary.totalProfitBonusPct).toBe(120);
+
+    // 4. Standalone MCP simulate_combat_timeline (16th tool)
+    const simRes = await request.post('/mcp', {
+      headers: { Accept: 'application/json, text/event-stream' },
+      data: {
+        jsonrpc: '2.0',
+        id: 22,
+        method: 'tools/call',
+        params: {
+          name: 'simulate_combat_timeline',
+          arguments: {
+            pilot: 'Perlica',
+            teammates: ['Avywenna', 'Arclight', 'Gilberta'],
+            durationSec: 30,
+            mode: 'smart',
+          },
+        },
+      },
+    });
+    expect(simRes.status()).toBe(200);
+    const simPayload = JSON.parse((await simRes.json()).result.content[0].text);
+    expect(simPayload.totalDps).toBeGreaterThan(20000);
+    expect(simPayload.members.length).toBe(4);
+    expect(simPayload.keyEvents.length).toBeGreaterThan(0);
 
     await assertCleanPage(page, wd, 'base-dijiang-and-outposts');
   });

@@ -236,9 +236,10 @@ export function AboutModal({
                   100% LOCAL-FIRST · NO ACCOUNTS OR TRACKING
                 </div>
                 <p className="mt-1 text-ef-ink">
-                  Endmin.dev has no logins, no ad trackers, and no cloud database storing your
-                  account. Your roster, potentials, builds, and saved teams stay right in your own
-                  browser.
+                  Endmin.dev has no logins, no ad trackers, no cookies, and no cloud database
+                  storing your account. Your roster, potentials, builds, and saved teams stay right
+                  in your own browser. We only use cookieless Cloudflare Web Analytics for
+                  aggregate, anonymous page-view counts and performance metrics.
                 </p>
               </div>
 

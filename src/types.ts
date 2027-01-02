@@ -639,6 +639,14 @@ export interface AccountSyncProfile {
   suggestedBaseline?: BaselineSquad;
   /** Optional live stamina info from SKPORT */
   stamina?: { current: number; max: number };
+  /** Synced OMV Dijiang cabin levels from SKPORT `detail.spaceShip.rooms` */
+  dijiangRoomLevels?: DijiangSettings['roomLevels'];
+  /** Synced Valley IV / Wuling outpost unlock & max-level flags from SKPORT `detail.domain` */
+  outpostSync?: {
+    unlockedRegions: string[];
+    unlockedOutpostIds: string[];
+    maxedOutpostIds: string[];
+  };
 }
 
 // ==================== STAGE 2: EVENT-DRIVEN COMBAT TIMELINE SIMULATOR ====================
@@ -892,4 +900,6 @@ export interface OutpostSettings {
   maxedOutpostIds: string[];
   /** Regions unlocked by the player */
   unlockedRegions: string[];
+  /** Optional explicit list of unlocked outpost IDs (empty/undefined = all outposts in unlockedRegions) */
+  unlockedOutpostIds?: string[];
 }

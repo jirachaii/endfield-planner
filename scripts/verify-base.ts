@@ -14,7 +14,7 @@ import {
   optimizeOutposts,
 } from '../src/engine/outpostOptimizer';
 import { GAME_DATA } from '../src/engine/optimizer';
-import { parseEnkaProfile } from '../src/sync/accountSync';
+import { parseEnkaProfile, parseSkportCard } from '../src/sync/accountSync';
 import type { DijiangSettings, OperatorInvestment, OutpostSettings } from '../src/types';
 
 let passed = 0;
@@ -99,6 +99,90 @@ const syncedArclightSkills = getOperatorActiveShipSkills(
 assert(
   syncedArclightSkills.every((s) => s.activeTier === null),
   `Dijiang engine honors synced [0, 0] nodes even on a Lv90 E4 operator`
+);
+
+// 1c. SKPORT full sync parsing (latestFactorySkillNodes + default_factory_skill_a/b + attrNodes + spaceShip.rooms + domain.settlements)
+const mockSkport = parseSkportCard({
+  role: { roleId: '6645092085', nickname: 'Jirachai' },
+  detail: {
+    base: { name: 'Jirachai', level: 60 },
+    spaceShip: {
+      rooms: [
+        { type: 0, level: 5 },
+        { type: 1, level: 3 },
+        { type: 1, level: 2 },
+        { type: 2, level: 3 },
+        { type: 5, level: 3 },
+      ],
+    },
+    domain: [
+      {
+        domainId: 'domain_1',
+        settlements: [
+          { id: 'stm_tundra_1', isFinalMaxLevel: true },
+          { id: 'stm_tundra_2', isFinalMaxLevel: true },
+          { id: 'stm_tundra_3', isFinalMaxLevel: false },
+        ],
+      },
+      {
+        domainId: 'domain_2',
+        settlements: [{ id: 'stm_hongs_1', isFinalMaxLevel: false }],
+      },
+    ],
+    chars: [
+      {
+        charData: { id: 'chr_0025_ardelia', name: 'Ardelia' },
+        level: 80,
+        evolvePhase: 4,
+        potentialLevel: 1,
+        talent: {
+          attrNodes: [],
+          latestPassiveSkillNodes: ['chr_0025_ardelia_passive_skill_0_3', 'chr_0025_ardelia_passive_skill_1_1'],
+          latestFactorySkillNodes: ['fac_chr_0025_ardelia_0_1', 'default_factory_skill_b'],
+          latestSpaceshipSkillNodes: ['spaceship_skill_chr_0025_ardelia_1_1'],
+        },
+      },
+      {
+        charData: { id: 'chr_0039_mimino', name: 'Mimino' },
+        level: 80,
+        evolvePhase: 4,
+        potentialLevel: 5,
+        talent: {
+          attrNodes: ['a', 'b'],
+          latestPassiveSkillNodes: ['chr_0039_mimino_passive_skill_0_1'],
+          latestFactorySkillNodes: ['default_factory_skill_a', 'default_factory_skill_b'],
+          latestSpaceshipSkillNodes: [],
+        },
+      },
+    ],
+  },
+});
+assert(
+  JSON.stringify(mockSkport.operatorInvestments['chr_0025_ardelia']?.dijiangSkillNodes) === '[1,0]',
+  `SKPORT sync parses Ardelia [fac_0_1, default_b] -> [1, 0]`
+);
+assert(
+  mockSkport.operatorInvestments['chr_0025_ardelia']?.attributeNodeStage === 0,
+  `SKPORT sync parses Ardelia attrNodes: [] -> attributeNodeStage 0`
+);
+assert(
+  JSON.stringify(mockSkport.operatorInvestments['chr_0039_mimino']?.dijiangSkillNodes) === '[0,0]' &&
+    mockSkport.operatorInvestments['chr_0039_mimino']?.attributeNodeStage === 2 &&
+    JSON.stringify(mockSkport.operatorInvestments['chr_0039_mimino']?.unlockedTalents) === '[true,false]',
+  `SKPORT sync parses Mimino [0, 0] ship nodes, 2/4 attr nodes, [true, false] combat talents`
+);
+assert(
+  mockSkport.dijiangRoomLevels?.control_nexus === 5 &&
+    mockSkport.dijiangRoomLevels?.mfg_1 === 3 &&
+    mockSkport.dijiangRoomLevels?.mfg_2 === 2 &&
+    mockSkport.dijiangRoomLevels?.growth === 3 &&
+    mockSkport.dijiangRoomLevels?.reception === 3,
+  `SKPORT sync parses exact Dijiang cabin levels from spaceShip.rooms`
+);
+assert(
+  JSON.stringify(mockSkport.outpostSync?.unlockedRegions) === '["Valley IV","Wuling"]' &&
+    JSON.stringify(mockSkport.outpostSync?.maxedOutpostIds) === '["stm_tundra_1","stm_tundra_2"]',
+  `SKPORT sync parses unlocked regions & isFinalMaxLevel outposts`
 );
 
 // Load Jordan's 22-op roster from skport-manifest.json if present, else synthesize

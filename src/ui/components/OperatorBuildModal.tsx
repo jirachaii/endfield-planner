@@ -232,7 +232,7 @@ export function OperatorBuildModal({
     const clampedLv = Math.max(1, Math.min(90, Math.round(level) || 1));
     const clampedWpnLv = Math.max(1, Math.min(90, Math.round(weaponLevel) || 1));
     const clampSk = (v: number) => Math.max(1, Math.min(12, Math.round(v) || 1));
-    const promo = clampedLv >= 85 ? 4 : clampedLv >= 80 ? 3 : clampedLv >= 60 ? 2 : clampedLv >= 40 ? 1 : 0;
+    const promo = levelToBreakStage(clampedLv);
 
     const shipSlots = BASE_DATA.operatorShipSkills[operator.id];
     const nextInv: OperatorInvestment = {
@@ -516,7 +516,11 @@ export function OperatorBuildModal({
                     <span className="uppercase text-ef-muted">DIJIANG SHIP TALENT NODES</span>
                     {investment?.dijiangSkillNodes && (
                       <span className="text-[9px] font-bold uppercase text-ef-ok">
-                        SYNCED / CUSTOM
+                        {investment.source === 'skport'
+                          ? 'SYNCED · SKPORT'
+                          : investment.source === 'enka'
+                            ? 'SYNCED · ENKA'
+                            : 'CUSTOM SAVED'}
                       </span>
                     )}
                   </div>

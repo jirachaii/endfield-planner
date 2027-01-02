@@ -600,7 +600,9 @@ function extractDijiangSkillNodes(
   const talent = asRecord(charObj.talent);
   const rawListCandidates: unknown[] = [
     talent?.latestFactorySkillNodes,
+    talent?.latestSpaceshipSkillNodes,
     charObj.latestFactorySkillNodes,
+    charObj.latestSpaceshipSkillNodes,
     charObj.factorySkillNodes,
     charObj.ownTalentNodes,
     charObj.talentNodes,
@@ -613,8 +615,13 @@ function extractDijiangSkillNodes(
 
   for (const cand of rawListCandidates) {
     if (!Array.isArray(cand)) continue;
-    // Empty `latestFactorySkillNodes: []` explicitly confirms 0 unlocked Dijiang nodes!
-    if (cand === talent?.latestFactorySkillNodes || cand === charObj.latestFactorySkillNodes || cand.length > 0) {
+    // Empty `latestFactorySkillNodes: []` or `latestSpaceshipSkillNodes: []` explicitly confirms 0 unlocked Dijiang nodes!
+    if (
+      cand === talent?.latestFactorySkillNodes ||
+      cand === talent?.latestSpaceshipSkillNodes ||
+      cand === charObj.latestFactorySkillNodes ||
+      cand.length > 0
+    ) {
       foundArray = true;
     }
     for (const item of cand) {
@@ -647,6 +654,41 @@ function extractDijiangSkillNodes(
   }
 
   return foundArray ? levels : undefined;
+}
+
+/**
+ * Extracts exact Attribute Talent Node stage (`0..4`) and Combat Talent unlocks (`[bool, bool]`)
+ * from Enka/SKPORT `talent.attrNodes` and `talent.latestPassiveSkillNodes`.
+ */
+function extractCombatAndAttrTalents(charObj: Record<string, unknown>): {
+  attributeNodeStage?: number;
+  unlockedTalents?: [boolean, boolean];
+} {
+  const talent = asRecord(charObj.talent);
+  if (!talent) return {};
+
+  let attributeNodeStage: number | undefined;
+  if (Array.isArray(talent.attrNodes)) {
+    const valid = talent.attrNodes.filter(
+      (n) => typeof n === 'string' && n.trim().length > 0 && !/^default_/i.test(n.trim())
+    );
+    attributeNodeStage = Math.max(0, Math.min(4, valid.length));
+  }
+
+  let unlockedTalents: [boolean, boolean] | undefined;
+  if (Array.isArray(talent.latestPassiveSkillNodes)) {
+    let t0 = false;
+    let t1 = false;
+    for (const item of talent.latestPassiveSkillNodes) {
+      if (typeof item !== 'string') continue;
+      if (/^default_/i.test(item.trim())) continue;
+      if (/_passive_skill_0_/i.test(item)) t0 = true;
+      else if (/_passive_skill_1_/i.test(item)) t1 = true;
+    }
+    unlockedTalents = [t0, t1];
+  }
+
+  return { attributeNodeStage, unlockedTalents };
 }
 
 /**
@@ -819,9 +861,10 @@ export function parseEnkaProfile(raw: unknown): AccountSyncProfile {
       }
     }
 
-    // 4. Resolve 4 equip slots + per-slot artifice rank + unlocked Dijiang skill-tree nodes
+    // 4. Resolve 4 equip slots + per-slot artifice rank + unlocked Dijiang & combat talent nodes
     const { equippedGear, gearArtificeBySlot } = extractEnkaEquips(c);
     const dijiangSkillNodes = extractDijiangSkillNodes(c);
+    const { attributeNodeStage, unlockedTalents } = extractCombatAndAttrTalents(c);
 
     if (!ownedOperators.includes(op.id)) {
       ownedOperators.push(op.id);
@@ -831,6 +874,8 @@ export function parseEnkaProfile(raw: unknown): AccountSyncProfile {
     operatorInvestments[op.id] = {
       level,
       promotion,
+      ...(attributeNodeStage !== undefined ? { attributeNodeStage } : {}),
+      ...(unlockedTalents ? { unlockedTalents } : {}),
       ...(dijiangSkillNodes ? { dijiangSkillNodes } : {}),
       skillLevels,
       equippedWeaponId: validWpn?.id,
@@ -1186,6 +1231,7 @@ export function parseSkportCard(raw: { role?: unknown; detail?: unknown } | unkn
     }
 
     const dijiangSkillNodes = extractDijiangSkillNodes(c);
+    const { attributeNodeStage, unlockedTalents } = extractCombatAndAttrTalents(c);
 
     if (!ownedOperators.includes(op.id)) {
       ownedOperators.push(op.id);
@@ -1195,6 +1241,8 @@ export function parseSkportCard(raw: { role?: unknown; detail?: unknown } | unkn
     operatorInvestments[op.id] = {
       level,
       promotion,
+      ...(attributeNodeStage !== undefined ? { attributeNodeStage } : {}),
+      ...(unlockedTalents ? { unlockedTalents } : {}),
       ...(dijiangSkillNodes ? { dijiangSkillNodes } : {}),
       skillLevels,
       equippedWeaponId: validWpn?.id,
@@ -1220,6 +1268,68 @@ export function parseSkportCard(raw: { role?: unknown; detail?: unknown } | unkn
     }
   }
 
+  // Extract OMV Dijiang cabin levels from `detail.spaceShip.rooms`
+  let dijiangRoomLevels: AccountSyncProfile['dijiangRoomLevels'];
+  const spaceShip = asRecord(detail.spaceShip);
+  if (spaceShip && Array.isArray(spaceShip.rooms) && spaceShip.rooms.length > 0) {
+    let control_nexus = 1;
+    const mfgLevels: number[] = [];
+    let growth = 0;
+    let reception = 0;
+    for (const rawRoom of spaceShip.rooms) {
+      const r = asRecord(rawRoom);
+      if (!r) continue;
+      const rType = Number(r.type);
+      const rLv = clampInt(r.level ?? 1, 0, 5, 1);
+      if (rType === 0) control_nexus = Math.max(control_nexus, clampInt(rLv, 1, 5, 1));
+      else if (rType === 1) mfgLevels.push(clampInt(rLv, 0, 3, 1));
+      else if (rType === 2) growth = Math.max(growth, clampInt(rLv, 0, 3, 0));
+      else if (rType === 5) reception = Math.max(reception, clampInt(rLv, 0, 3, 0));
+    }
+    mfgLevels.sort((a, b) => b - a);
+    dijiangRoomLevels = {
+      control_nexus,
+      mfg_1: mfgLevels[0] ?? 1,
+      mfg_2: mfgLevels[1] ?? 0,
+      growth,
+      reception,
+    };
+  }
+
+  // Extract Valley IV / Wuling outpost unlock & max-level flags from `detail.domain`
+  let outpostSync: AccountSyncProfile['outpostSync'];
+  if (Array.isArray(detail.domain) && detail.domain.length > 0) {
+    const unlockedRegions: string[] = [];
+    const unlockedOutpostIds: string[] = [];
+    const maxedOutpostIds: string[] = [];
+    for (const rawDom of detail.domain) {
+      const d = asRecord(rawDom);
+      if (!d) continue;
+      const domId = String(d.domainId ?? '');
+      const regionName =
+        domId === 'domain_1' ? 'Valley IV' : domId === 'domain_2' ? 'Wuling' : '';
+      if (regionName && !unlockedRegions.includes(regionName)) {
+        unlockedRegions.push(regionName);
+      }
+      if (Array.isArray(d.settlements)) {
+        for (const rawStm of d.settlements) {
+          const st = asRecord(rawStm);
+          if (!st) continue;
+          const sid = String(st.id ?? '').trim();
+          if (sid) {
+            if (!unlockedOutpostIds.includes(sid)) unlockedOutpostIds.push(sid);
+            if (st.isFinalMaxLevel === true && !maxedOutpostIds.includes(sid)) {
+              maxedOutpostIds.push(sid);
+            }
+          }
+        }
+      }
+    }
+    if (unlockedRegions.length > 0) {
+      outpostSync = { unlockedRegions, unlockedOutpostIds, maxedOutpostIds };
+    }
+  }
+
   return {
     source: 'skport',
     playerName,
@@ -1238,6 +1348,8 @@ export function parseSkportCard(raw: { role?: unknown; detail?: unknown } | unkn
     weaponCopyPotentials,
     operatorInvestments,
     stamina,
+    ...(dijiangRoomLevels ? { dijiangRoomLevels } : {}),
+    ...(outpostSync ? { outpostSync } : {}),
   };
 }
 
@@ -1467,12 +1579,18 @@ export function mergeSyncIntoRoster(
       nextInv.gearArtificeBySlot ?? prevInv?.gearArtificeBySlot;
     const preserveDijiangNodes =
       nextInv.dijiangSkillNodes ?? prevInv?.dijiangSkillNodes;
+    const preserveAttrStage =
+      nextInv.attributeNodeStage ?? prevInv?.attributeNodeStage;
+    const preserveUnlockedTalents =
+      nextInv.unlockedTalents ?? prevInv?.unlockedTalents;
 
     operatorInvestments[opId] = {
       ...prevInv,
       ...nextInv,
       essenceRanks: preserveEssence,
       gearArtificeBySlot: preserveArtifice,
+      ...(preserveAttrStage !== undefined ? { attributeNodeStage: preserveAttrStage } : {}),
+      ...(preserveUnlockedTalents ? { unlockedTalents: preserveUnlockedTalents } : {}),
       ...(preserveDijiangNodes ? { dijiangSkillNodes: preserveDijiangNodes } : {}),
     };
   }

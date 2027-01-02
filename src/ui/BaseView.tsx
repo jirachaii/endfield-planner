@@ -252,11 +252,7 @@ function CabinCard({
   onInspectOperator?: (opId: string) => void;
 }) {
   if (room.level <= 0) {
-    return (
-      <div className="border border-dashed border-ef-border bg-ef-panel/40 p-4 font-mono text-xs text-ef-muted">
-        {room.label} — Not built (set Cabin Lv &gt;= 1 above to include)
-      </div>
-    );
+    return null;
   }
 
   const pctA = Math.max(0, Math.min(100, (room.shiftAHours / 24) * 100));
@@ -690,7 +686,7 @@ export function BaseView({
                     : 'text-ef-muted hover:text-ef-ink'
                 }`}
               >
-                02 // OUTPOST LIAISONS [6]
+                02 // OUTPOST LIAISONS [{outpostPlan.assignments.length}]
               </button>
             </div>
           </div>
@@ -1256,7 +1252,7 @@ export function BaseView({
 
             <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
               {dijiangPlan.rooms
-                .filter((r) => r.roomId !== 'control_nexus')
+                .filter((r) => r.roomId !== 'control_nexus' && r.level > 0)
                 .map((room) => (
                   <CabinCard
                     key={room.roomId}
@@ -1375,6 +1371,23 @@ export function BaseView({
                     </button>
                   );
                 })}
+                {outpostSettings.unlockedOutpostIds &&
+                  outpostSettings.unlockedOutpostIds.length > 0 &&
+                  outpostSettings.unlockedOutpostIds.length < BASE_DATA.outposts.length && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onChangeOutpostSettings({
+                          ...outpostSettings,
+                          unlockedRegions: ['Valley IV', 'Wuling'],
+                          unlockedOutpostIds: undefined,
+                        })
+                      }
+                      className="border border-ef-border-hi bg-ef-well px-2 py-1 font-mono text-[10px] font-bold uppercase text-ef-muted hover:border-ef-yellow hover:text-ef-yellow"
+                    >
+                      SHOW ALL {BASE_DATA.outposts.length}
+                    </button>
+                  )}
               </div>
             </div>
 

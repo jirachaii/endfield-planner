@@ -947,6 +947,23 @@ export default function App() {
     if (Object.keys(merged.operatorInvestments).length > 0) {
       setUseAccountInvestment(true);
     }
+    if (profile.dijiangRoomLevels) {
+      setDijiangSettings((prev) => ({
+        ...prev,
+        roomLevels: { ...profile.dijiangRoomLevels! },
+      }));
+    }
+    if (profile.outpostSync) {
+      setOutpostSettings((prev) => ({
+        ...prev,
+        unlockedRegions: [...profile.outpostSync!.unlockedRegions],
+        unlockedOutpostIds:
+          profile.outpostSync!.unlockedOutpostIds.length > 0
+            ? [...profile.outpostSync!.unlockedOutpostIds]
+            : undefined,
+        maxedOutpostIds: [...profile.outpostSync!.maxedOutpostIds],
+      }));
+    }
     if (applyToBenchmark && profile.suggestedBaseline) {
       setBaseline(profile.suggestedBaseline);
       setActivePresetId(null);

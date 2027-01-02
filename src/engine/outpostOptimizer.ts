@@ -140,9 +140,15 @@ export function optimizeOutposts(
   const ownedSet = new Set(ownedOperators);
   const maxedSet = new Set(settings.maxedOutpostIds);
   const regionSet = new Set(settings.unlockedRegions);
+  const unlockedOutpostSet =
+    settings.unlockedOutpostIds && settings.unlockedOutpostIds.length > 0
+      ? new Set(settings.unlockedOutpostIds)
+      : null;
 
   const outposts = BASE_DATA.outposts.filter(
-    (o) => regionSet.size === 0 || regionSet.has(o.region)
+    (o) =>
+      (regionSet.size === 0 || regionSet.has(o.region)) &&
+      (!unlockedOutpostSet || unlockedOutpostSet.has(o.id))
   );
 
   // Exclude Endministrator? Wait: check if Endministrator has tags — Endmin only has blocTagId: tag_power_endfield.

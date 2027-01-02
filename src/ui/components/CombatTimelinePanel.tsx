@@ -456,7 +456,7 @@ export function CombatTimelinePanel({ team, settings }: CombatTimelinePanelProps
   const openerDeltaPct =
     sim && altSimDps && altSimDps > 0 ? (sim.totalDps - altSimDps) / altSimDps : null;
 
-  const clusterThreshold = zoomed ? 0.45 : durationSec === 60 ? 1.5 : 0.85;
+  const clusterThreshold = zoomed ? 0.5 : durationSec === 60 ? 1.7 : 1.15;
 
   const renderBeatCard = (beat: CombatBeat, showNav: boolean) => {
     const prevBeat = beat.index > 0 ? beats[beat.index - 1] : null;
@@ -837,6 +837,10 @@ export function CombatTimelinePanel({ team, settings }: CombatTimelinePanelProps
                   );
                 }
               )}
+              <span className="inline-flex items-center gap-1">
+                <span className="inline-block h-3.5 w-4 border border-ef-yellow/60 bg-ef-yellow/25" />
+                Stagger 1.3×
+              </span>
             </div>
           </div>
 
@@ -849,6 +853,20 @@ export function CombatTimelinePanel({ team, settings }: CombatTimelinePanelProps
                   LANE / TIME
                 </div>
                 <div className="relative h-5 flex-1 border-b border-ef-border font-mono text-[11px] font-bold text-slate-200">
+                  {sim.staggerWindows
+                    .filter((w) => !w.isNode)
+                    .map((w, wIdx) => (
+                      <span
+                        key={`ruler-stag-${wIdx}`}
+                        style={{
+                          left: `${(w.startSec / sim.durationSec) * 100}%`,
+                          width: `${((w.endSec - w.startSec) / sim.durationSec) * 100}%`,
+                        }}
+                        className="pointer-events-none absolute inset-y-0 flex items-center justify-center border-x border-ef-yellow/50 bg-ef-yellow/20 font-mono text-[9px] font-bold tracking-wider text-ef-yellow"
+                      >
+                        STAGGER 1.3×
+                      </span>
+                    ))}
                   {ticks.map((s) => {
                     const pct = (s / sim.durationSec) * 100;
                     const alignCls =
